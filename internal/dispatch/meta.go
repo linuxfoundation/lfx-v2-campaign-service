@@ -83,6 +83,12 @@ type metaConfig struct {
 	// bidding, and is refused while META_WEBSITE_LEADS_ENABLED is not "true"; empty keeps leads'
 	// other mappings. Refused on any other objective.
 	ConversionEvent string `json:"conversionEvent"`
+	// CustomConversionID is the custom conversion a conversions or leads ad set optimizes for (#1139),
+	// in place of PixelID and ConversionEvent; meta.NormalizeCustomConversion's rules. On leads it makes
+	// a website leads campaign. Refused while META_CUSTOM_CONVERSION_ENABLED is not "true", the only flag
+	// it needs. It names a resource of the shared ad account, so only global_marketing_ops may send it
+	// (service.MetaMarketingOpsInputs). omitempty keeps the snapshot of a config without it as it was.
+	CustomConversionID string `json:"customConversionId,omitempty"`
 	// Format is the creative format (#550 gap 10): "" or "single" keeps one ad per variant;
 	// "carousel" builds one ad whose 2-10 cards are the variants. Refused while
 	// META_CAROUSEL_ENABLED is not "true" (checkMetaFormat). "boost" (#1136) builds one ad from
@@ -114,7 +120,7 @@ type metaConfig struct {
 	AttributionSetting *meta.AttributionSetting `json:"attributionSetting,omitempty"`
 	// LeadFormID is an existing Instant Form of the connection's Page (#550, gap 8). With the leads
 	// objective it makes the campaign a real lead ad (OUTCOME_LEADS, the form on every creative);
-	// empty keeps leads' interim traffic mapping, unless ConversionEvent is set. Refused on any other
+	// empty keeps leads' interim traffic mapping, unless ConversionEvent or CustomConversionID is set. Refused on any other
 	// objective, with manual bidding (metaBidPlan), with a button a form cannot carry, and while META_LEAD_FORMS_ENABLED is
 	// not "true". meta.NormalizeLeadForm checks the id shape; the client reads the form before the
 	// first write.
@@ -168,8 +174,8 @@ func metaCreativeOptionDisabled(field, env string) error {
 		domain.ErrCreateConfigInvalid, field, env, field, env))
 }
 
-// checkMetaCreativeOptions refuses a callToAction, conversionEvent, optimizationGoal or leadFormId the create
-// cannot send (#550):
+// checkMetaCreativeOptions refuses a callToAction, customConversionId, conversionEvent, optimizationGoal or
+// leadFormId the create cannot send (#550, #1139):
 // either one while its deployment flag is off — read per call, and only the exact value "true"
 // enables it — and otherwise a value the client's allow-lists refuse. A blank value is absent.
 func checkMetaCreativeOptions(cfg metaConfig) error {
@@ -181,10 +187,22 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 			return err
 		}
 	}
+	// Manual bidding beside a custom conversion is metaBidPlan's refusal.
+	if strings.TrimSpace(cfg.CustomConversionID) != "" {
+		if os.Getenv(constants.EnvMetaCustomConversionEnabled) != "true" {
+			return metaCreativeOptionDisabled("customConversionId", constants.EnvMetaCustomConversionEnabled)
+		}
+		if _, err := meta.NormalizeCustomConversion(meta.CampaignInput{
+			Objective: cfg.Objective, CustomConversionID: cfg.CustomConversionID,
+			PixelID: cfg.PixelID, ConversionEvent: cfg.ConversionEvent, LeadFormID: cfg.LeadFormID,
+		}); err != nil {
+			return err
+		}
+	}
 	if strings.TrimSpace(cfg.ConversionEvent) != "" {
 		// On the leads objective the event has its own flag (#1134), and only that one.
 		env := constants.EnvMetaConversionEventEnabled
-		if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent) {
+		if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent, cfg.CustomConversionID) {
 			env = constants.EnvMetaWebsiteLeadsEnabled
 		}
 		if os.Getenv(env) != "true" {
@@ -1309,6 +1327,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// (#550). Gated above.
 		CallToAction:    cfg.CallToAction,
 		ConversionEvent: cfg.ConversionEvent,
+		// The custom conversion as the caller sent it; the client checks it again (#1139). Gated above.
+		CustomConversionID: cfg.CustomConversionID,
 		// The traffic optimization goal as the caller sent it; the client normalizes it (#550). Gated above.
 		OptimizationGoal: cfg.OptimizationGoal,
 		// The awareness frequency cap; the client checks it again (#550). Gated above.
@@ -1618,7 +1638,8 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// Conversions (#550 gap 6). The Insights edge has no scalar conversions field: they arrive
 	// in the `actions` list as {action_type, value}, and which action type counts is a per-campaign
 	// choice. That choice IS recorded for a campaign this service created with the conversions
-	// objective or as a website leads campaign (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
+	// objective or as a website leads campaign (CampaignResult.ConversionEvent, #559, or
+	// CustomConversionID, #1139), so only such a campaign, and only while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
 	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
@@ -1666,9 +1687,9 @@ func metaUsesLeadForm(campaign *model.Campaign) bool {
 }
 
 // metaConversionActionType returns the Insights action_type whose count is this campaign's
-// conversions: the one for the conversion event its create result records
-// (meta.CampaignResult.ConversionEvent, set only when this service created the ad set with the
-// conversions objective or as a website leads campaign), and only while META_CONVERSIONS_METRICS_ENABLED is "true". "" means
+// conversions: the one for the custom conversion (#1139) or the conversion event its create result
+// records (meta.CampaignResult.CustomConversionID, ConversionEvent, set only when this service created
+// the ad set with the conversions objective or as a website leads campaign), and only while META_CONVERSIONS_METRICS_ENABLED is "true". "" means
 // conversions are not read.
 func metaConversionActionType(campaign *model.Campaign) string {
 	if os.Getenv(constants.EnvMetaConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.Result) == 0 {
@@ -1679,6 +1700,9 @@ func metaConversionActionType(campaign *model.Campaign) string {
 		return ""
 	}
 	t, ok := meta.ConversionActionType(blob.ConversionEvent)
+	if blob.CustomConversionID != "" {
+		t, ok = meta.CustomConversionActionType(blob.CustomConversionID)
+	}
 	if !ok {
 		return ""
 	}
@@ -1848,7 +1872,7 @@ func metaRunStatus(status string) (string, error) {
 // Kept verbatim: Objective (refused by the client unless it names a known objective),
 // CallToAction, ConversionEvent, OptimizationGoal and Format (#550: refused unless allow-listed, so
 // only their casing can differ from what was sent), BoostPost (#1136: refused unless a numeric post id),
-// InstagramUserID (refused unless numeric), Variants[].ImageAssetID and VideoAssetID (stored
+// InstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID and VideoAssetID (stored
 // asset keys; the snapshot guard reads both),
 // numbers, flags and dates. ImageBytes, ImageMIME, VideoBytes and VideoMIME are json:"-" and
 // never reach the snapshot.
@@ -2343,9 +2367,9 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 }
 
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
-// and since #550 the call-to-action, conversion event, optimization goal, lead form and creative
+// and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an
@@ -2461,15 +2485,29 @@ func decodeMetaConfigObject[T any](config json.RawMessage, key, shape string) (*
 }
 
 // checkMetaStringFieldShape refuses a metaConfig whose instagramUserId, dsaBeneficiary, dsaPayor,
-// callToAction, conversionEvent or format is present with a non-string JSON type (null is absent, as encoding/json reads it). PreflightCreate
+// callToAction, conversionEvent, customConversionId or format is present with a non-string JSON type (null is absent, as encoding/json reads it). PreflightCreate
 // decodes best-effort and ignores type errors, so without this `"instagramUserId": true` or
 // `"dsaBeneficiary": 1` on an EU target would read as absent and fail open into a 202 — then fail
 // the job on Dispatch's strict decode. Keys are matched case-insensitively, as encoding/json
 // matches them. A config that is not an object envelope is left to Dispatch.
+//
+// pixelId and leadFormId are checked only beside a customConversionId (#1139), which refuses both: a
+// wrong-typed one would decode to "" and skip that 400. Without one they are left to Dispatch.
 func checkMetaStringFieldShape(config json.RawMessage) error {
 	platformCfg, keys := metaConfigFields(config)
+	customConversion := false
 	for _, k := range keys {
-		for _, want := range metaStringConfigKeys {
+		var id string
+		if strings.EqualFold(k, "customConversionId") && json.Unmarshal(platformCfg[k], &id) == nil && strings.TrimSpace(id) != "" {
+			customConversion = true
+		}
+	}
+	for _, k := range keys {
+		wants := metaStringConfigKeys
+		if customConversion {
+			wants = append([]string{"pixelId", "leadFormId"}, wants...)
+		}
+		for _, want := range wants {
 			if !strings.EqualFold(k, want) {
 				continue
 			}
@@ -2548,9 +2586,10 @@ func metaBidPlan(cfg metaConfig) (bidPlan, error) {
 	if strings.TrimSpace(cfg.LeadFormID) != "" {
 		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which an Instant Form lead ad (leadFormId) cannot carry; use automatic bidding")
 	}
-	// Nor does a website leads ad set, which optimizes for the conversion event (#1134).
-	if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent) {
-		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which a website leads campaign (objective leads with conversionEvent) cannot carry; use automatic bidding")
+	// Nor does a website leads ad set, which optimizes for the conversion event (#1134) or the custom
+	// conversion (#1139).
+	if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent, cfg.CustomConversionID) {
+		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which a website leads campaign (objective leads with conversionEvent or customConversionId) cannot carry; use automatic bidding")
 	}
 	// The cap is per LINK CLICK, so the ad set must optimize for link clicks too (#550, gap 11).
 	if strings.EqualFold(strings.TrimSpace(cfg.OptimizationGoal), meta.OptimizationLandingPageViews) {

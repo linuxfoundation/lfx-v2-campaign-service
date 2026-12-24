@@ -294,6 +294,20 @@ func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 		"lead form differs": {row: result(`{"AccountID":"act_777","AdSetID":"888","LeadFormID":"1"}`), is: domain.ErrMetaAdAddUnfit, want: "lead form"},
 		"website leads snapshot, no event in the result": {row: snapshot(websiteLeadsSnapshot), is: domain.ErrMetaAdAddUnfit, want: "disagree on whether it collects leads"},
 		"lead form snapshot, an event in the result":     {lead: true, row: result(`{"AccountID":"act_777","AdSetID":"888","ConversionEvent":"LEAD"}`), is: domain.ErrMetaAdAddUnfit, want: "disagree on whether it collects leads"},
+		"custom conversion snapshot, none in the result": {row: snapshot(`{"objective":"leads","customConversionId":"7788","variants":[{}]}`), is: domain.ErrMetaAdAddUnfit, want: "do not name the same custom conversion"},
+		"custom conversion result, none in the snapshot": {row: result(`{"AccountID":"act_777","AdSetID":"888","CustomConversionID":"7788"}`), is: domain.ErrMetaAdAddUnfit, want: "do not name the same custom conversion"},
+		"another custom conversion": {row: func(c *model.Campaign, _ *model.CampaignBrief) {
+			c.ConfigSnapshot = []byte(`{"objective":"conversions","customConversionId":"7788","variants":[{}]}`)
+			c.Result = []byte(`{"AccountID":"act_777","AdSetID":"888","CustomConversionID":"99"}`)
+		}, is: domain.ErrMetaAdAddUnfit, want: "do not name the same custom conversion"},
+		"custom conversion beside a lead form": {row: func(c *model.Campaign, _ *model.CampaignBrief) {
+			c.ConfigSnapshot = []byte(`{"objective":"leads","leadFormId":"1","customConversionId":"7788","variants":[{}]}`)
+			c.Result = []byte(`{"AccountID":"act_777","AdSetID":"888","CustomConversionID":"7788"}`)
+		}, is: domain.ErrMetaAdAddUnfit, want: "disagree on whether it collects leads"},
+		"custom conversion, another live objective": {row: func(c *model.Campaign, _ *model.CampaignBrief) {
+			c.ConfigSnapshot = []byte(`{"objective":"conversions","customConversionId":"7788","variants":[{"Headline":"H"}]}`)
+			c.Result = []byte(`{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","CustomConversionID":"7788"}`)
+		}, answers: map[string]metaAddAnswer{"GET /555": leadsCampaign}, is: domain.ErrMetaAdAddUnfit, want: "another objective", reads: -1},
 		"button flag off": {env: constants.EnvMetaCallToActionEnabled, is: domain.ErrMetaAdAddUnfit, want: constants.EnvMetaCallToActionEnabled},
 		"unknown button":  {row: snapshot(`{"callToAction":"NOPE","variants":[{}]}`), is: domain.ErrMetaAdAddUnfit, want: "callToAction"},
 		"blank headline":  {add: func(a *model.MetaAdAdd) { a.Headline = "  " }, is: domain.ErrMetaAdAddInvalid, want: "the new ad must have non-empty"},

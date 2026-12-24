@@ -91,9 +91,9 @@ func (e *AdAddError) Error() string {
 }
 
 // CampaignObjectiveOf is the ODAX objective the create gives a campaign of objective (as the config
-// carries it), with or without an Instant Form or a conversion event. ok is false for an objective the
-// create refuses.
-func CampaignObjectiveOf(objective, leadFormID, conversionEvent string) (odax string, ok bool) {
+// carries it), with or without an Instant Form, a conversion event or a custom conversion. ok is false
+// for an objective the create refuses.
+func CampaignObjectiveOf(objective, leadFormID, conversionEvent, customConversionID string) (odax string, ok bool) {
 	p, ok := objectiveParams[defaultObjective(strings.ToLower(strings.TrimSpace(objective)))]
 	if !ok {
 		return "", false
@@ -101,7 +101,7 @@ func CampaignObjectiveOf(objective, leadFormID, conversionEvent string) (odax st
 	if strings.TrimSpace(leadFormID) != "" {
 		return leadFormObjectiveParams.CampaignObjective, true
 	}
-	if IsWebsiteLeads(objective, conversionEvent) {
+	if IsWebsiteLeads(objective, conversionEvent, customConversionID) {
 		return websiteLeadObjectiveParams.CampaignObjective, true
 	}
 	return p.CampaignObjective, true

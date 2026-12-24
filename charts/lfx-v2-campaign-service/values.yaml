@@ -809,7 +809,8 @@ app:
     # and the daily performance read (#1009): for a campaign this service
     # created with the conversions objective or as a website leads campaign
     # (#1134), the Insights read also requests
-    # `actions` and reports the recorded event's action type as conversions.
+    # `actions` and reports the action type of the recorded event, or of the
+    # recorded custom conversion (#1139), as conversions.
     # Read-only, but the event-to-action-type mapping has not been checked
     # against a live account and a wrong one would publish a false zero. While
     # off, Meta conversions stay unavailable, as before. Any value other than
@@ -1134,6 +1135,16 @@ app:
     # such a create needs global_marketing_ops. Any value other than "true" is
     # treated as off.
     META_WEBSITE_LEADS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to metaConfig.customConversionId on the conversions and
+    # leads objectives (#1139): the ad set optimizes for that custom conversion
+    # instead of a pixel's event. The only flag the field needs. Off by default until
+    # the payload, which Meta's docs do not confirm, is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying the
+    # field is refused with a 400 before any job exists. The field needs
+    # global_marketing_ops. Any value other than "true" is treated as off.
+    META_CUSTOM_CONVERSION_ENABLED:
       value: "false"
 
     # Opt this deployment IN to metaConfig.optimizationGoal (#550):

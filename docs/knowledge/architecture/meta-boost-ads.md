@@ -24,7 +24,7 @@ an existing post cannot honour, rather than dropping it:
 |---|---|
 | `variants` (copy, images, video, `linkUrl`) | the post is promoted as it is |
 | `leadFormId`, `callToAction` | a form and a button are parts of a new post |
-| `conversionEvent`, `pixelId`, objective `conversions` | nothing proves the post leads to the pixel's site |
+| `conversionEvent`, `pixelId`, `customConversionId`, objective `conversions` | nothing proves the post leads to the pixel's site |
 | objective `leads` | it sends people to a form or the registration page |
 | manual `bidding` | it pays per link click, which Meta allows only with a `call_to_action` |
 | `advantageCreative` true | Meta would change the post |

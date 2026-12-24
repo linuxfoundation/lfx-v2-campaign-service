@@ -107,7 +107,7 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	}
 	return meta.CampaignInput{
 		Objective: cfg.Objective, OptimizationGoal: cfg.OptimizationGoal,
-		PixelID: cfg.PixelID, ConversionEvent: cfg.ConversionEvent, LeadFormID: cfg.LeadFormID,
+		PixelID: cfg.PixelID, ConversionEvent: cfg.ConversionEvent, CustomConversionID: cfg.CustomConversionID, LeadFormID: cfg.LeadFormID,
 		GeoTargets: cfg.GeoTargets, Placements: metaPlacements(cfg), Targeting: t, BrandSafety: bs,
 		SpecialAdCategories: cfg.SpecialAdCategories, SpecialAdCategoryCountries: cfg.SpecialAdCategoryCountries,
 	}, nil

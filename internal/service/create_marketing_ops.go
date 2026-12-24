@@ -378,9 +378,10 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // connection's Page, which for a project without its own connection is the shared LF Page holding
 // every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences and
 // brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835), and pixelId
-// on a website leads campaign (#1134: the leads objective with a conversionEvent), as its picker
-// list-meta-pixels is. pixelId on the conversions objective predates this gate and is not gated. That
-// ad account and Page are shared by every foundation, as the Google Ads account is, so only
+// on a website leads campaign (#1134: the leads objective with a conversionEvent or a
+// customConversionId), as its picker list-meta-pixels is. pixelId on the conversions objective predates
+// this gate and is not gated. customConversionId (#1139), a custom conversion of the ad account, is
+// gated on every objective. That ad account and Page are shared by every foundation, as the Google Ads account is, so only
 // global_marketing_ops may send them; list-meta-lead-forms, the form picker, is gated the same way.
 // Age, gender and advantageAudience name no account resource and are not gated.
 //
@@ -388,8 +389,8 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // caller of this create may already publish ads of any copy as that Page. The client refuses, before
 // anything is created, a post that is not published there, so naming one reaches only what is public.
 //
-// leadFormId, and pixelId where it is gated, counts when it holds any value but null or "" (whitespace included, a number
-// included), so a malformed id is still gated rather than passed to the 400 check first.
+// leadFormId, customConversionId, and pixelId where it is gated, count when they hold any value but
+// null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.
 //
 // Any non-empty list counts, whatever its entries hold, exactly as GoogleAdsMarketingOpsInputs
 // counts, and the envelope is decoded the way the dispatcher's unmarshalPlatformConfig decodes it.
@@ -408,9 +409,10 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		return nil
 	}
 	var cfg struct {
-		LeadFormID json.RawMessage `json:"leadFormId"`
-		PixelID    json.RawMessage `json:"pixelId"`
-		Targeting  *struct {
+		LeadFormID         json.RawMessage `json:"leadFormId"`
+		PixelID            json.RawMessage `json:"pixelId"`
+		CustomConversionID json.RawMessage `json:"customConversionId"`
+		Targeting          *struct {
 			CustomAudiences         []string `json:"customAudiences"`
 			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
 		} `json:"targeting"`
@@ -419,22 +421,26 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		} `json:"brandSafety"`
 	}
 	_ = json.Unmarshal(raw, &cfg) // a partial decode is still inspected, as for Google
-	// The dispatcher decodes both ids into strings, where a later `null` under a case variant
+	// The dispatcher decodes these ids into strings, where a later `null` under a case variant
 	// of the key leaves an earlier value in place while the RawMessage above ends as null. Decode them
 	// the dispatcher's way too, so that pair is still gated.
 	var asDispatched struct {
-		Objective       string `json:"objective"`
-		ConversionEvent string `json:"conversionEvent"`
-		LeadFormID      string `json:"leadFormId"`
-		PixelID         string `json:"pixelId"`
+		Objective          string `json:"objective"`
+		ConversionEvent    string `json:"conversionEvent"`
+		LeadFormID         string `json:"leadFormId"`
+		PixelID            string `json:"pixelId"`
+		CustomConversionID string `json:"customConversionId"`
 	}
 	_ = json.Unmarshal(raw, &asDispatched)
 	var set []string
 	if metaIDSet(cfg.LeadFormID, asDispatched.LeadFormID) {
 		set = append(set, "leadFormId")
 	}
-	if meta.IsWebsiteLeads(asDispatched.Objective, asDispatched.ConversionEvent) && metaIDSet(cfg.PixelID, asDispatched.PixelID) {
+	if meta.IsWebsiteLeads(asDispatched.Objective, asDispatched.ConversionEvent, asDispatched.CustomConversionID) && metaIDSet(cfg.PixelID, asDispatched.PixelID) {
 		set = append(set, "pixelId")
+	}
+	if metaIDSet(cfg.CustomConversionID, asDispatched.CustomConversionID) {
+		set = append(set, "customConversionId")
 	}
 	if cfg.Targeting != nil {
 		if len(cfg.Targeting.CustomAudiences) > 0 {

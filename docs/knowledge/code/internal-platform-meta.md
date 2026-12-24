@@ -31,7 +31,7 @@ destination ON_AD and a page_id promoted object, and every creative's button ope
 `CampaignInput.LeadFormID` under "Delivery options" below. With `CampaignInput.ConversionEvent` and
 `PixelID` (#1134, `website_leads.go`) it is a website leads campaign: OUTCOME_LEADS, an
 OFFSITE_CONVERSIONS ad set with destination WEBSITE and a pixel promoted object — see "Website leads"
-below. With neither it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
 contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
 which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
 optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.
@@ -621,7 +621,7 @@ value fails the read rather than publishing an authoritative zero. Rows are summ
 across campaigns with an overflow check; CTR is computed after aggregation; order is impressions
 descending then values. Any failure — including any one breakdown's — returns no rows. No
 conversions: Meta has no scalar conversions metric (the campaign metrics read takes them from a
-recorded event's action type; see below).
+recorded event's or custom conversion's action type; see below).
 
 The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — every
 requested breakdown (at most three), up to 20 sequential pages each, and any 429 backoff — the
@@ -1397,7 +1397,7 @@ link-click cap after the account read, and `metaBidPlan` refuses it synchronousl
 account preflight, before any write, `checkLeadForm` reads `GET /{form}?fields=id,page,status`: a
 form of another Page or not ACTIVE is a refusal; a failed read or an answer that does not name the
 form and its Page is an error. Without a form, leads reads nothing and keeps the interim traffic
-mapping, unless a conversion event is named (next). The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
+mapping, unless a conversion event or a custom conversion is named (next). The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
 `PreflightCreate` and `Dispatch` and type-checks it with the `metaStringConfigKeys`;
 `service.MetaMarketingOpsInputs` puts any value but null or `""` behind `global_marketing_ops`,
 because for a project without its own connection the Page is the shared LF Page that holds every
@@ -1420,6 +1420,25 @@ behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT
 lists every foundation's pixels); the conversions objective's `pixelId` is not gated. Without an
 event every leads request is as before. Not verified live: the ad set payload, and which events Meta
 takes for OUTCOME_LEADS (its developer pages do not list them).
+
+**Custom conversion (#1139, `custom_conversion.go`).** `CustomConversionID`
+(`metaConfig.customConversionId`) makes a conversions or leads ad set optimize for a custom conversion
+instead of a pixel's event: OFFSITE_CONVERSIONS billed on impressions, with
+`promoted_object: {"custom_conversion_id"}` alone, so the conversions objective's pixel is not required.
+On leads it is a website leads campaign (`IsWebsiteLeads`) in every other respect.
+`NormalizeCustomConversion` refuses, before any request, another objective, a malformed id, and one
+beside `PixelID`, `ConversionEvent`, `LeadFormID` or a manual bid; `CheckBoost` refuses it on a boost. A
+cost cap is allowed, and an `AttributionSetting` on conversions only. `CampaignResult.CustomConversionID`
+records the id under `ConversionEvent`'s rule (only when this run created the ad set), and
+`ConversionEvent` is then empty. The dispatcher gates the field behind `META_CUSTOM_CONVERSION_ENABLED`
+(default off) alone, and `service.MetaMarketingOpsInputs` puts any value but null or `""` behind
+`global_marketing_ops` on every objective.
+
+Meta's reference lists `custom_conversion_id` but does not say what must accompany it. Third parties
+report that the id alone works for OUTCOME_SALES and OUTCOME_LEADS, and that Meta refuses it beside a
+pixel and an event (the sources are in `custom_conversion.go`). Meta's docs do not confirm this and it is
+not verified live. An ad set is also reported to read back with `pixel_id` and `custom_event_type` OTHER
+added, so a read-back must not be compared with the exact shape sent; nothing here reads one back.
 
 **Per-ad status (gap 14, `ad_status.go`).** `GetAdState` reads
 `GET /{ad}?fields=id,adset_id,campaign_id,account_id,status` (id echoed, every field present and
@@ -1741,6 +1760,9 @@ entry whose `action_type` is the one asked for. `ConversionActionType` maps a re
 - SUBMIT_APPLICATION: `offsite_conversion.fb_pixel_submit_application`
 - SUBSCRIBE: `subscribe_website`
 
+`CustomConversionActionType` does so for a recorded custom conversion (#1139):
+`offsite_conversion.custom.<id>`, and none for a malformed stored id.
+
 The following are a measured zero: a row with no matching entry, a row with no `actions` (Meta
 omits empty lists), and no delivery (`data: []`). These fail the read as a malformed row
 (`transportError`) and never publish a number: two entries for the type, a null or non-list
@@ -1751,7 +1773,8 @@ text never echoes a value.
 
 `MetaDispatcher.ReadMetrics` uses it only for a campaign whose stored create result records a
 conversion event (`CampaignResult.ConversionEvent`, set when this service created the ad set with
-the conversions objective or for website leads), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
+the conversions objective or for website leads) or a custom conversion (`CustomConversionID`, #1139, which
+is then the only thing counted), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
 into `no_conversions` as for every channel. Any other Meta campaign stays
 `ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.
@@ -1764,6 +1787,7 @@ Not verified live: no Meta call was made, and the action-type mapping is from th
 `OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
 does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery (an empty list, or a row without impressions) all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
 `META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose
-create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set). The editable config
+create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set), so
+never for a website leads or custom conversion campaign. The editable config
 snapshot is not used, so a campaign created before #987 reports no `Leads`.
 ThruPlay is not read: Meta's reference does not document the shape of its field.

@@ -128,6 +128,7 @@ func TestEstimateMetaAdsAudience_SharedResourcesNeedMarketingOps(t *testing.T) {
 	audiences := map[string]any{"targeting": map[string]any{"customAudiences": []any{"111"}}}
 	excluded := map[string]any{"targeting": map[string]any{"excludedCustomAudiences": []any{"111"}}}
 	form := map[string]any{"leadFormId": "555"}
+	custom := map[string]any{"objective": "conversions", "customConversionId": "7788"}
 	lists := map[string]any{"brandSafety": map[string]any{"excludedPublisherListIds": []any{"111"}}}
 	ctx := ctxWithActor(&model.Actor{Username: "ed"})
 	for _, tc := range []struct {
@@ -140,6 +141,8 @@ func TestEstimateMetaAdsAudience_SharedResourcesNeedMarketingOps(t *testing.T) {
 		{"audiences denied", audiences, &fakeMarketingOps{}, "403"},
 		{"exclusions denied", excluded, &fakeMarketingOps{}, "403"},
 		{"lead form denied", form, &fakeMarketingOps{}, "403"},
+		{"custom conversion denied", custom, &fakeMarketingOps{}, "403"},
+		{"custom conversion, check failed", custom, &fakeMarketingOps{err: errors.New("nats down")}, "503"},
 		{"block lists denied", lists, &fakeMarketingOps{}, "403"},
 		{"check failed", audiences, &fakeMarketingOps{err: errors.New("nats down")}, "503"},
 		{"no checker", audiences, nil, "503"},
