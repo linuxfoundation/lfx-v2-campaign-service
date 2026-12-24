@@ -1147,6 +1147,13 @@ const (
 	// payload is verified against a live ad account.
 	EnvMetaCarouselEnabled = "META_CAROUSEL_ENABLED"
 
+	// EnvMetaDynamicCreativeEnabled opts a deployment IN to metaConfig.dynamicCreative (#1154): one Meta
+	// ad carrying several images and texts, from which Meta picks the combination, in place of
+	// metaConfig.variants. Only the exact value "true" enables it; off, a create carrying one is refused
+	// with a 400 before any job exists. Off until the ad set and the asset_feed_spec creative are verified
+	// against a live ad account.
+	EnvMetaDynamicCreativeEnabled = "META_DYNAMIC_CREATIVE_ENABLED"
+
 	// EnvMetaBoostPostEnabled opts a deployment IN to metaConfig.format "boost" (#1136): one Meta ad that
 	// promotes metaConfig.boostPost, an existing post of the connection's Page. Only the exact value
 	// "true" enables it; unset or any other value fails closed, and a create carrying either is refused

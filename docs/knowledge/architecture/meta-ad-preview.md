@@ -52,7 +52,7 @@ a Graph error message, is reported without the message (`withoutPreviewText`).
 ## Failures
 
 `classifyMetaAdSetError` with verb `preview_ad`, log and upstream metric op `read_meta_ad_preview`. Not
-exactly one row, a repeated JSON key, an oversized body, an unusable snippet and any Meta refusal are 503
+exactly one row (Meta's page does not say how many a dynamic creative ad, #1154, gets), a repeated JSON key, an oversized body, an unusable snippet and any Meta refusal are 503
 with a fixed message.
 
 ## From Meta's docs only (not verified against a live account)

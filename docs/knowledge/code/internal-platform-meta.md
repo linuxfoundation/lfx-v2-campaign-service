@@ -1508,6 +1508,35 @@ loop: one creative by `object_story_id` with `url_tags`, read back by `checkBoos
 In an ad set reused by name `findBoostAd` returns the ad already promoting the post, so none is added.
 `CampaignResult.Format` and `BoostedPostID` record it. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
+## Dynamic creative (`dynamic_creative.go`, #1154)
+
+`CampaignInput.DynamicCreative` (`metaConfig.dynamicCreative`) replaces the variants: one ad whose creative
+holds 1-10 images, 1-5 primary texts and headlines and up to 5 descriptions. Meta picks the combination. It is
+a block of its own because a variant is one ad with one text of each kind, under shorter limits.
+
+- `NormalizeDynamicCreative` holds every rule, for the dispatcher and the client: conversions or website leads
+  (`IsWebsiteLeads`); no variants, other format, boost, Instant Form, Advantage+ creative opt-in or other
+  optimization goal; the limits; no blank or repeated value. `checkDynamicCreativeResolved` then requires the
+  stored bytes, refuses the same file twice and bounds the creative's name. All before the first request.
+- The ad set gains `is_dynamic_creative: true`. `createDynamicAd` uploads stored images through the
+  `uploadCache`, then sends one creative (`asset_feed_spec` beside an `object_story_spec` of only the Page and
+  Instagram account) and one ad. An `imageUrl` goes to Meta as `url`; this service never fetches it.
+- A failed image creates no creative, and the campaign is `created_degraded` with the reason in Steps.
+- An ad set found by name is a conflict: Meta allows one ad per such ad set.
+- `CampaignResult.DynamicCreative` and `AdResult.DynamicImageHashes` record it.
+
+Meta does not let such an ad be deleted or archived by itself. This client deletes and archives nothing, so
+no path changes; a creative left behind by a failed ad is named in Steps, as for a variant.
+
+Without the option every request is unchanged (`TestCreateCampaign_NoDynamicCreativeChangesNothing`).
+
+**From Meta's docs only** (Dynamic Creative and Asset Feed Spec options, read 2026-12-24), not verified against
+a live account: the whole payload; an image by `url`, since the page also says images should be in the account's
+image library; the Advantage+ features sent as OPT_OUT beside `asset_feed_spec` where
+`META_ADVANTAGE_CREATIVE_ENABLED` is on; a cost cap, an attribution window and each placement on such an ad set;
+and how many rows the ad preview returns. Meta's pages do not cover Instant Forms or Advantage+ creative here,
+so both are refused.
+
 ## Audience targeting (`targeting.go`, #550)
 
 `CampaignInput.Targeting` (`metaConfig.targeting`) adds an age range, a gender, custom audiences to

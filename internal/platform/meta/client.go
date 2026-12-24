@@ -2953,6 +2953,10 @@ type CampaignInput struct {
 	// <page id>_<post id>. Refused with any other format (CheckBoost), and read before the first write
 	// (checkBoostPost).
 	BoostPost string
+	// DynamicCreative makes ONE ad of several images and texts (metaConfig.dynamicCreative, #1154) in
+	// place of Variants, in an ad set marked is_dynamic_creative. Refused before any request by
+	// NormalizeDynamicCreative's rules; nil changes nothing.
+	DynamicCreative *DynamicCreative
 	// Targeting is the optional audience targeting (metaConfig.targeting, #550): age, gender,
 	// custom audiences to include and exclude, and the Advantage+ audience flag. Nil or zero adds
 	// nothing to the ad set's targeting. It is validated (NormalizeAudienceTargeting) before any
@@ -3096,6 +3100,9 @@ type CampaignResult struct {
 	Format string `json:",omitempty"`
 	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
 	BoostedPostID string `json:",omitempty"`
+	// DynamicCreative reports that the ad set was made for a dynamic creative (#1154). Meta takes one ad
+	// in it, which cannot be deleted or archived by itself. Set on a partial result too.
+	DynamicCreative bool `json:",omitempty"`
 	// Ads carries one entry per SUCCESSFULLY-created ad (so len(Ads) == AdCount), in
 	// variant order, each with its ad/creative ids and the image_hash attached to its
 	// creative. A per-variant failure contributes a Steps line, not an Ads entry.
@@ -3127,6 +3134,9 @@ type AdResult struct {
 	// CardVideoIDs is a carousel ad's per-card video id, in card order ("" for an image card), #1144.
 	// Empty for a carousel without a video card.
 	CardVideoIDs []string `json:",omitempty"`
+	// DynamicImageHashes is a dynamic creative ad's image_hash per image, in order ("" for an imageUrl),
+	// #1154.
+	DynamicImageHashes []string `json:",omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -3155,7 +3165,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// A boost (#1136) promotes an existing post and takes no variants (CheckBoost).
 	boost := IsBoostFormat(in.Format)
-	if len(in.Variants) == 0 && !boost {
+	if len(in.Variants) == 0 && !boost && in.DynamicCreative == nil {
 		return nil, domain.PreflightRefusalf("at least one ad variant is required for Meta campaign creation")
 	}
 	// The creative format (#550 gap 10): a carousel's cards are checked as a whole here, before
@@ -3165,6 +3175,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if err := CheckBoost(in); err != nil {
+		return nil, err
+	}
+	// A dynamic creative (#1154) takes the place of the variants.
+	if in.DynamicCreative, err = NormalizeDynamicCreative(in); err != nil {
+		return nil, err
+	}
+	if err := checkDynamicCreativeResolved(in.DynamicCreative, in.EventName); err != nil {
 		return nil, err
 	}
 	carousel := format == FormatCarousel
@@ -3869,6 +3886,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			Ads:          ads,
 			VideoIDs:     vids,
 			Format:       resultFormat,
+			// On a partial result too: Meta may hold the ad set.
+			DynamicCreative: in.DynamicCreative != nil,
 		}
 	}
 
@@ -3893,6 +3912,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	if websiteLeads {
 		adSetBody["destination_type"] = DestinationWebsite
+	}
+	if in.DynamicCreative != nil {
+		adSetBody["is_dynamic_creative"] = true
 	}
 	// The awareness frequency cap (#550, gap 18), checked with the deterministic inputs above.
 	if in.FrequencyCap != nil {
@@ -4001,6 +4023,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return partialResult(), fmt.Errorf("meta ad set lookup UNCONFIRMED (reused campaign %s, PAUSED; cannot confirm ad set %q is absent; verify in Meta Ads Manager before retrying): %w", campaignID, adSetName, errors.Join(errLookupAmbiguous, adSetLookupErr))
 		}
 	}
+	// Meta allows one ad per dynamic creative ad set, and only in an ad set made as one. A reused ad set
+	// is not known to be either, so it is a conflict (nothing was created by this call).
+	if in.DynamicCreative != nil && existingAdSetID != "" {
+		return nil, fmt.Errorf("meta dynamic creative: ad set %s of reused campaign %s already exists, and its ad cannot be added to it; finish it in Meta Ads Manager: %w", existingAdSetID, campaignID, errLookupConflict)
+	}
 	adSetCreated := false
 	if existingAdSetID != "" {
 		adSetID = existingAdSetID
@@ -4078,6 +4105,27 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		r := partialResult()
 		r.BidApplied, r.BoostedPostID = adSetCreated, in.BoostPost
+		return r, nil
+	}
+	// A dynamic creative (#1154) is ONE ad too.
+	if in.DynamicCreative != nil {
+		ad, derr := c.createDynamicAd(ctx, in, adSetID, uploads)
+		switch {
+		case derr != nil && ctx.Err() != nil:
+			orphan := ""
+			if ad.CreativeID != "" {
+				orphan = "; orphaned creative: " + ad.CreativeID
+			}
+			return partialResult(), fmt.Errorf("meta campaign aborted while creating the dynamic creative ad (campaign %s created, PAUSED%s): %w", campaignID, orphan, ctx.Err())
+		case derr != nil:
+			steps = append(steps, dynamicFailureSteps(derr, ad, in.DynamicCreative.Images)...)
+		default:
+			adCount, ads = 1, append(ads, ad)
+			steps = append(steps, fmt.Sprintf("Dynamic creative ad created: %s (creative: %s, %d images) → %s", ad.AdID, ad.CreativeID, len(in.DynamicCreative.Images), displayMetaUTMURL(in, 0)))
+		}
+		r := partialResult()
+		r.BidApplied, r.CustomConversionID = adSetCreated, in.CustomConversionID
+		r.ConversionEvent, _ = promotedObject["custom_event_type"].(string)
 		return r, nil
 	}
 	// A carousel (#550 gap 10) is ONE ad whose cards are the variants, in place of the loop below.

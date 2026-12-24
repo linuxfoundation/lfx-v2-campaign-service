@@ -243,6 +243,10 @@ in to `metaConfig.format: "boost"` with `boostPost`, one ad promoting an existin
 Page. Off, a create carrying either is refused with a 400 before any job exists. See
 [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
+`META_DYNAMIC_CREATIVE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1154): it opts a cluster
+in to `metaConfig.dynamicCreative`, one ad of several images and texts. Off, a create carrying one is refused
+with a 400 before any job exists. See [internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_AUDIENCE_TARGETING_ENABLED` is the same kind of gate for Meta, defaulting to `"false"`
 (#550): it opts a cluster in to `metaConfig.targeting` (age, gender, custom audiences to include
 and exclude, and the Advantage+ audience flag on the ad set). Each custom audience is read and must

@@ -63,6 +63,8 @@ func TestPlatformConfigsNameTheirAssetUnderOneKey(t *testing.T) {
 		"reddit-carousel": redditConfig{CarouselCards: []redditCarouselCard{{ImageAssetID: assetID}}},
 		"microsoft":       microsoftConfig{ImageAssetID: assetID},
 		"meta":            metaConfig{Variants: []meta.AdVariant{{ImageAssetID: assetID}}},
+		// A Meta dynamic creative's image (#1154) names its asset under the first key.
+		"meta-dynamic": metaConfig{DynamicCreative: &meta.DynamicCreative{Images: []meta.DynamicImage{{ImageAssetID: assetID}}}},
 		// The Meta video variant (#550) names its asset under the second key.
 		"meta-video": metaConfig{Variants: []meta.AdVariant{{VideoAssetID: assetID}}},
 		"linkedin":   linkedinConfig{Variants: []linkedin.CreativeVariant{{ImageAssetID: assetID}}},

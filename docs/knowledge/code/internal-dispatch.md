@@ -2861,6 +2861,7 @@ Before any write, in this order:
 - The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
   carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
+  So is a dynamic creative (`metaIsDynamicCreative`, #1154): Meta allows one ad in its ad set.
   A custom conversion must be the result's too (#1139). A website leads snapshot (#1134) needs a
   conversion event or a custom conversion in the result, and a lead form one must have neither.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
@@ -6681,6 +6682,13 @@ compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created
 `boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`
 and `Dispatch`. `metaRequestedAds` is one. `metaIsBoost` (result or snapshot) makes `metaAdAddSnapshot`
 refuse the campaign. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+
+**Meta dynamic creative (`meta_dynamic_creative.go`, #1154).** `checkMetaDynamicCreative`
+(`META_DYNAMIC_CREATIVE_ENABLED`, then `meta.NormalizeDynamicCreative`) runs in `PreflightCreate`, on the value
+`decodeMetaDynamicCreative` read by itself, and in `Dispatch`. The images go through the variants' stored-asset
+resolver (`resolveNamedAssets`): same brief scope, reservation and type check. `metaRequestedAds` is one. The
+snapshot keeps the block with URLs and texts redacted as a variant's are. See
+[internal/platform/meta](internal-platform-meta.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`
