@@ -206,6 +206,12 @@ func TestPrepareAudienceEstimate_RefusesInTheCreatesWords(t *testing.T) {
 	defer srv.Close()
 	young := 12
 	for name, edit := range map[string]func(*CampaignInput){
+		"right column, awareness": func(in *CampaignInput) {
+			in.Objective, in.Placements.FacebookRightColumn = "awareness", new(true)
+		},
+		"in-stream, conversions": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.Placements.FacebookInstreamVideo = "conversions", "4242", new(true)
+		},
 		"objective":                    func(in *CampaignInput) { in.Objective = "fame" },
 		"no usable country":            func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
 		"regulated only":               func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },
