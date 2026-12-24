@@ -152,6 +152,11 @@ cluster in to the goals that flag does not cover, on traffic, awareness and lead
 create carrying one is refused with a 400 before any job exists. See
 [internal/platform/meta](../code/internal-platform-meta.md).
 
+`META_AD_SETS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1161), for `metaConfig.adSets` (2 to 5 ad
+sets in one campaign, running the same ads). Off, a create carrying the field is refused with a 400 before any job
+exists. An entry's targeting also needs the flags of the fields it uses. Pausing, resuming and reading a campaign made
+this way do not need it. See [internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.

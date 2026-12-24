@@ -1169,6 +1169,16 @@ app:
     META_MORE_OPTIMIZATION_GOALS_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to metaConfig.adSets (#1161): 2 to 5 ad sets in one
+    # campaign, each with its own name, budget and audience, all running the same
+    # ads. Off by default until the payloads are verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying
+    # the field is refused with a 400 before any job exists. An entry's targeting
+    # also needs the flags of the fields it uses, and its custom audiences need
+    # global_marketing_ops. Any value other than "true" is treated as off.
+    META_AD_SETS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.frequencyCap (#550): an
     # impressions-per-person cap on the awareness objective's ad set
     # (frequency_control_specs). Off by default until the payload is verified

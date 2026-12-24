@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -62,12 +64,12 @@ func (d *MetaDispatcher) ToggleMetaAdStatus(ctx context.Context, projectID strin
 	if err != nil {
 		return nil, err
 	}
-	if metaStatus == meta.StatusActive && metaAdSetID(campaign) == "" {
+	if metaStatus == meta.StatusActive && len(model.MetaRecordedAdSetIDs(campaign.Result)) == 0 {
 		return nil, fmt.Errorf("%w: %s: meta campaign %s records no ad set of its own — it was ADOPTED, which does not verify targeting, or never fully provisioned — so this service will not activate anything under it; activate in Meta Ads Manager",
 			domain.ErrCampaignNotProvisioned, op, campaign.PlatformCampaignID)
 	}
-	if metaStatus == meta.StatusActive && adSetID != metaAdSetID(campaign) {
-		return nil, fmt.Errorf("%s: ad set %s is not the ad set this service created for campaign %s, so its ads are not activated here: %w",
+	if metaStatus == meta.StatusActive && !model.MetaAdSetRecorded(campaign.Result, adSetID) {
+		return nil, fmt.Errorf("%s: ad set %s is not an ad set this service created for campaign %s, so its ads are not activated here: %w",
 			op, adSetID, campaign.PlatformCampaignID, domain.ErrMetaAdNotRecorded)
 	}
 
@@ -125,7 +127,7 @@ func (d *MetaDispatcher) ToggleMetaAdStatus(ctx context.Context, projectID strin
 //
 // An ad the record names but Meta no longer lists under the ad set is read like any other: if it
 // moved, the identity check refuses rather than guesses.
-func verifyMetaHeldAdsPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetID, accountID string, adIDs []string) error {
+func verifyMetaHeldAdsPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetIDs []string, accountID string, adIDs []string) error {
 	const op = "verify the held meta ads before activating their campaign"
 	if len(adIDs) == 0 {
 		return nil
@@ -138,9 +140,9 @@ func verifyMetaHeldAdsPaused(ctx context.Context, client *meta.Client, campaign 
 		if err != nil {
 			return fmt.Errorf("%s: %v (nothing was changed)", op, err)
 		}
-		if state.AdSetID != adSetID || state.CampaignID != campaign.PlatformCampaignID || normalizeMetaAccountID(state.AccountID) != normalizeMetaAccountID(accountID) {
+		if !slices.Contains(adSetIDs, state.AdSetID) || state.CampaignID != campaign.PlatformCampaignID || normalizeMetaAccountID(state.AccountID) != normalizeMetaAccountID(accountID) {
 			return fmt.Errorf("%s: ad %s is reported under ad set %s / campaign %s / account %s, not %s / %s / %s; nothing was changed",
-				op, adID, state.AdSetID, state.CampaignID, state.AccountID, adSetID, campaign.PlatformCampaignID, accountID)
+				op, adID, state.AdSetID, state.CampaignID, state.AccountID, strings.Join(adSetIDs, ", "), campaign.PlatformCampaignID, accountID)
 		}
 		switch state.Status {
 		case meta.StatusPaused, meta.StatusDeleted, meta.StatusArchived:

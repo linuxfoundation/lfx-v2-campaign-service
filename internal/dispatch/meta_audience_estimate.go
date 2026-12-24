@@ -66,6 +66,11 @@ func (d *MetaDispatcher) EstimateMetaAudience(ctx context.Context, projectID str
 // it.
 func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	var none meta.CampaignInput
+	if raw, err := metaAdSetsField(config); err != nil {
+		return none, err
+	} else if raw != nil {
+		return none, metaAdSetsInvalid("an estimate is for one ad set; send one entry's geoTargets and targeting as metaConfig.geoTargets and metaConfig.targeting")
+	}
 	if err := checkMetaStringFieldShape(config); err != nil {
 		return none, err
 	}

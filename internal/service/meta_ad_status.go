@@ -125,9 +125,8 @@ func (s *BriefService) ToggleMetaAdStatus(ctx context.Context, p *briefs.ToggleM
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so it has no ads to change"}
 	}
 
-	recorded := model.MetaRecordedAdSetID(existing.Result)
 	onRecord := model.MetaAdHeldPaused(existing.Result, p.AdID)
-	tracked := recorded != "" && p.AdSetID == recorded
+	tracked := model.MetaAdSetRecorded(existing.Result, p.AdSetID)
 	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && !onRecord
 	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord
 	setRec, clearRec := adPauseRecord(p.AdID, true), adPauseRecord(p.AdID, false)

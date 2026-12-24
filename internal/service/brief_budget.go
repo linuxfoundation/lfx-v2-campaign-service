@@ -175,6 +175,8 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 			// No dispatcher, or a dispatcher that is not a BudgetWriter. The platform was
 			// never contacted, and no retry adds the capability.
 			return nil, &briefs.BadRequestError{Code: "400", Message: "budget changes are not supported for this campaign's platform"}
+		case errors.Is(werr, domain.ErrMetaSeveralAdSets):
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has several ad sets, each with its own budget, so there is no single budget to change here; change them in Meta Ads Manager"}
 		case errors.Is(werr, ErrCampaignNotProvisioned):
 			// From the ADAPTER, unlike the pre-check above: the row has a platform campaign id, but
 			// not the child entity the platform keeps the budget on — on Meta the ad set, which an

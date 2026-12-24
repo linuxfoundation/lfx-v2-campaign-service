@@ -5008,6 +5008,9 @@ startDate: string               — YYYY-MM-DD. Must NOT be before today (UTC).
 endDate: string                 — YYYY-MM-DD. Must be STRICTLY AFTER startDate. (Both date rules are
                                   enforced by the client during dispatch — a violation fails the
                                   platform job pre-create, not a synchronous 4xx.)
+adSets?: object[]               — OPTIONAL several ad sets (#1161) in place of `budget`, `geoTargets`
+                                  and `targeting`; see "Meta several ad sets" below. Refused with a
+                                  400 unless META_AD_SETS_ENABLED is exactly "true".
 objective?: string              — awareness | traffic | engagement | leads | conversions.
                                   Omitted or blank → defaults to `traffic`.
                                   NOTE: `leads` WITHOUT `leadFormId`, `conversionEvent` or
@@ -5654,6 +5657,37 @@ images with the same bytes fail the job before anything is created. The result h
 `replaces_ad_id`, answers `409` on such a campaign, because Meta allows one ad in its ad set. Meta does not let
 that ad be deleted or archived by itself; its page names no limit on pausing it. The audience estimate ignores the
 option. Not verified against a live ad account.
+
+**Meta several ad sets** (`metaConfig.adSets`, #1161). One campaign, 2 to 5 ad sets that differ only in
+these fields, and the same ads in each: every creative is made once and one ad per ad set carries it. All
+PAUSED.
+
+```
+name: string                    — the ad set's name on Meta: 1-100 printable characters, different from
+                                  the other entries' (case ignored).
+budget: number                  — as the campaign-level `budget`; daily or lifetime as
+                                  `lifetimeBudget` says.
+geoTargets?: string[]           — as the campaign-level `geoTargets`; omitted, US.
+targeting?: object              — as the campaign-level `targeting`, with the same flags and the same
+                                  global_marketing_ops rule for its audience lists.
+refused beside it               — `budget`, `geoTargets` and `targeting` at the campaign level, a format
+                                  other than `single`, `dynamicCreative`.
+```
+
+An unknown or wrong-typed field and everything above are synchronous 400s, and so is whatever the checks of the
+campaign-level fields refuse in any entry; the message names it ("metaConfig.adSets entry 2: …"). `costCap`, a manual bid
+and `specialAdCategories` apply to every ad set and are checked against each one. The rest is checked for every
+ad set before the campaign is created. A refused or unclear ad set stops the create there: the campaign and the
+ad sets already made stay PAUSED and are named in the result, and no ad is made. A refused creative or ad leaves the campaign
+`created_degraded`, as with one ad set.
+
+The result lists the ad sets in `AdSets` (`AdSetID`, `Name`, `Budget`), each of `Ads` carries its `AdSetID`, and
+`AdSetID` of the campaign is empty. The campaign's budget is the sum. `utm_content` is `variant-<n>` in every ad
+set, so clicks are told apart by variant and not by ad set. Pausing and resuming the campaign reaches every ad set
+(a deliberately paused one stays paused, and does not stop the others when it is deleted or has no ads);
+`toggle-meta-ad-set-status` and `toggle-meta-ad-status` work on each of them. Changing the budget, bid, end date or
+targeting and `add-meta-ad` answer `409`, because they do not say which ad set they are for. The audience estimate
+refuses `adSets` with a 400: send one entry's `geoTargets` and `targeting`. Not verified against a live ad account.
 
 **Meta boost** (`metaConfig.format: "boost"` + `boostPost`, #1136). One campaign, one ad set and one
 ad, all PAUSED; the creative names the post (`object_story_id`) instead of new copy:

@@ -299,6 +299,22 @@ per ad of the recorded ad set.
 Gateway: the path nests under `/briefs/**`, so it inherits the HTTPRoute briefs match and the
 `campaign_manager` RuleSet rule like its siblings; `parity_test.go` pins it.
 
+## Campaigns with several ad sets (#1161)
+
+A campaign made with `metaConfig.adSets` records each ad set in `Result.AdSets` and leaves `Result.AdSetID` empty.
+Everything above that says "the recorded ad set" holds for each of them (`model.MetaAdSetRecorded`): `recorded` is true
+on each, each can be activated and paused on its own, and a hand-added ad set still cannot be activated.
+
+- Deliberate pauses are a list, `UserPausedAdSetIDs`. A campaign with one ad set keeps `UserPausedAdSetID`.
+  `model.WithMetaAdSetPause` picks the key.
+- A campaign resume first READS every held ad set and ad, then lists the ads of every ad set. A held one that is
+  really active, or an ad set without ads that is not held, is a 409 with nothing written. A held ad set that is
+  `DELETED` or `ARCHIVED` is left out, so it cannot stop the others. So are the ads the create recorded in it, held or not; with nothing left to serve it is a
+  409. It then activates each ad set's ads and the ad set, and
+  the campaign last.
+- A campaign pause sends the campaign first, then every ad set and its ads.
+- Changing the budget, bid, end date or targeting and adding an ad are 409s: they do not say which ad set they mean.
+
 ## Adding or replacing an ad (#1105)
 
 `POST …/campaigns/{id}/meta-ads` (`add-meta-ad`, behind `META_AD_ADD_ENABLED`, default off) adds one ad to

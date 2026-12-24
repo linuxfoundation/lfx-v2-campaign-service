@@ -169,6 +169,11 @@ type metaConfig struct {
 	// META_ADVANTAGE_PLACEMENTS_ENABLED is not "true" (checkMetaAdvantagePlacements). omitempty keeps
 	// the snapshot of a config without it as it was.
 	AdvantagePlacements bool `json:"advantagePlacements,omitempty"`
+	// AdSets makes several ad sets that run the same ads (#1161), each with its own name, budget,
+	// geoTargets and targeting, in place of the campaign-level three. Refused while META_AD_SETS_ENABLED
+	// is not "true" (decodeMetaAdSets, whose strict decode replaces this one). Its custom audiences need
+	// global_marketing_ops (service.MetaMarketingOpsInputs).
+	AdSets []meta.AdSetInput `json:"adSets,omitempty"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -460,8 +465,8 @@ func checkMetaCardLinks(cfg metaConfig) error {
 	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
-// metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel, a
-// boost or a dynamic creative.
+// metaRequestedAds is the number of ads a create asks for: one per variant and ad set (#1161), or one for a
+// carousel, a boost or a dynamic creative.
 func metaRequestedAds(cfg metaConfig) int {
 	if cfg.DynamicCreative != nil {
 		return 1
@@ -469,7 +474,7 @@ func metaRequestedAds(cfg metaConfig) int {
 	if f, err := meta.NormalizeFormat(cfg.Format); err == nil && f != meta.FormatSingle {
 		return 1
 	}
-	return len(cfg.Variants)
+	return len(cfg.Variants) * max(1, len(cfg.AdSets))
 }
 
 // metaTargetingEnabled reports whether this deployment opted in to metaConfig.targeting (#550).
@@ -1290,6 +1295,17 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaCostCap(cfg, cfg.CostCap, cfg.AdSchedule, plan.manual()); err != nil {
 		return nil, notCreated(err)
 	}
+	// The several ad sets gate, its rules and every check above on each entry (#1161), before any Meta
+	// request.
+	if cfg.AdSets, err = decodeMetaAdSets(config); err != nil {
+		return nil, notCreated(err)
+	}
+	if err := checkMetaAdSets(cfg, metaAdSetChecks{
+		dynamicCreative: cfg.DynamicCreative, categories: cfg.SpecialAdCategories, categoryCountries: cfg.SpecialAdCategoryCountries,
+		costCap: cfg.CostCap, adSchedule: cfg.AdSchedule, manualBid: plan.manual(),
+	}); err != nil {
+		return nil, notCreated(err)
+	}
 	// What the chosen optimization goal cannot be combined with (#1159), before any Meta request.
 	if err := checkMetaGoalOptions(cfg, cfg.FrequencyCap, cfg.CostCap); err != nil {
 		return nil, notCreated(err)
@@ -1427,6 +1443,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		DynamicCreative: dynamicCreative,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
 		Targeting: cfg.Targeting,
+		// The several ad sets; the client checks them again (#1161). Gated above.
+		AdSets: cfg.AdSets,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-3): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
@@ -1511,6 +1529,9 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 	if err := verifyMetaAccountMatch("toggle meta campaign status", campaign, res.accountID); err != nil {
 		return err
 	}
+	if model.MetaHasSeveralAdSets(campaign.Result) {
+		return d.toggleSeveralAdSets(ctx, client, res, campaign, metaStatus)
+	}
 	adSetID := metaAdSetID(campaign)
 	// ACTIVATE requires a servable tree. A legacy/incomplete "created" row can lack the ad
 	// set id (absent/unparseable Result), so activating would fail without ever serving.
@@ -1537,22 +1558,15 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 		// set or ad re-activated in Ads Manager, leaves it over an ACTIVE object, and holding
 		// activation would then switch on the rest over a serving one. So Meta is READ first,
 		// before anything is written (fail closed).
-		// The account the held objects must be reported under: the connection's selection, or —
-		// when that selection was cleared after the pause — the account the campaign was CREATED
-		// under, exactly as the toggle itself supports a cleared selection (verifyMetaAccountMatch
-		// above already proved the two agree whenever both are present).
-		heldAccount := strings.TrimSpace(res.accountID)
-		if heldAccount == "" {
-			heldAccount = metaCreationAccountID(campaign)
-		}
+		heldAccount := metaHeldAccount(res, campaign)
 		if holdAdSet {
-			if herr := verifyMetaHeldAdSetPaused(ctx, client, campaign, adSetID, heldAccount); herr != nil {
+			if _, herr := verifyMetaHeldAdSetPaused(ctx, client, campaign, adSetID, heldAccount); herr != nil {
 				return herr
 			}
 			slog.InfoContext(ctx, "meta campaign activate leaves its deliberately paused ad set paused",
 				"platform_campaign_id", campaign.PlatformCampaignID, "ad_set_id", adSetID)
 		}
-		if herr := verifyMetaHeldAdsPaused(ctx, client, campaign, adSetID, heldAccount, heldAds); herr != nil {
+		if herr := verifyMetaHeldAdsPaused(ctx, client, campaign, []string{adSetID}, heldAccount, heldAds); herr != nil {
 			return herr
 		}
 		if len(heldAds) > 0 {
@@ -1563,20 +1577,34 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 	} else {
 		uerr = client.UpdateCampaignAndChildrenStatus(ctx, campaign.PlatformCampaignID, adSetID, metaStatus)
 	}
-	if uerr != nil {
-		// An activate refused up front because the ad set has zero ads is a local/state error
-		// (the platform mutation never ran), so classify it as ErrCampaignNotProvisioned → 409,
-		// not the default 503 — deterministic "reprovision", not a transient "verify/retry".
-		// Mirrors the LinkedIn dispatcher's zero-creatives handling.
-		if meta.IsNotServable(uerr) {
-			return fmt.Errorf("%w: %s", domain.ErrCampaignNotProvisioned, uerr.Error())
-		}
-		if meta.IsOutcomeUnconfirmed(uerr) {
-			return &unconfirmedToggleError{err: uerr}
-		}
-		return uerr
+	return metaToggleError(uerr)
+}
+
+// metaHeldAccount is the account the held objects must be reported under: the connection's selection,
+// or — when that selection was cleared after the pause — the account the campaign was CREATED under,
+// exactly as the toggle itself supports a cleared selection (verifyMetaAccountMatch already proved the
+// two agree whenever both are present).
+func metaHeldAccount(res *resolved, campaign *model.Campaign) string {
+	if id := strings.TrimSpace(res.accountID); id != "" {
+		return id
 	}
-	return nil
+	return metaCreationAccountID(campaign)
+}
+
+// metaToggleError classifies a cascade's error. An activate refused up front because an ad set has zero
+// ads is a local/state error (the platform mutation never ran), so it is ErrCampaignNotProvisioned →
+// 409, not the default 503 — deterministic "reprovision", not a transient "verify/retry". Mirrors the
+// LinkedIn dispatcher's zero-creatives handling.
+func metaToggleError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case meta.IsNotServable(err):
+		return fmt.Errorf("%w: %s", domain.ErrCampaignNotProvisioned, err.Error())
+	case meta.IsOutcomeUnconfirmed(err):
+		return &unconfirmedToggleError{err: err}
+	}
+	return err
 }
 
 // verifyMetaHeldAdSetPaused reads the held ad set (GET /{id}?fields=id,campaign_id,account_id,
@@ -1584,7 +1612,8 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 // ad set under a paused campaign is CAMPAIGN_PAUSED whatever it is configured to, and it is the
 // configured status that serves once the campaign is ACTIVE:
 //
-//   - PAUSED, or DELETED/ARCHIVED (which cannot serve) → nil: the activation may hold it.
+//   - PAUSED, or DELETED/ARCHIVED (which cannot serve) → nil: the activation may hold it. gone reports the
+//     latter two.
 //   - ACTIVE → domain.ErrMetaHeldAdSetActive (409), nothing written. Refusing rather than
 //     pausing it here keeps the campaign toggle's contract — it never writes an ad set's status
 //     the operator did not ask for in this call — and the remedy is explicit: pause the ad set,
@@ -1592,29 +1621,31 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 //   - The read fails, reports another campaign or account, or an unrecognised status → an
 //     ordinary error (the campaign toggle's 503 "the campaign was not modified"): a pure read
 //     preceded it, so nothing was written, and nothing is activated.
-func verifyMetaHeldAdSetPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetID, accountID string) error {
+func verifyMetaHeldAdSetPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetID, accountID string) (gone bool, err error) {
 	const op = "verify the held meta ad set before activating its campaign"
 	if normalizeMetaAccountID(accountID) == "" {
 		// Neither the connection nor the row names the account, so the ad set's identity cannot
 		// be proven: fail closed (nothing written, nothing activated).
-		return fmt.Errorf("%s: neither the connection nor the campaign records an ad account to check ad set %s against; nothing was changed", op, adSetID)
+		return false, fmt.Errorf("%s: neither the connection nor the campaign records an ad account to check ad set %s against; nothing was changed", op, adSetID)
 	}
 	state, err := client.GetAdSetState(ctx, adSetID)
 	if err != nil {
-		return fmt.Errorf("%s: %v (nothing was changed)", op, err)
+		return false, fmt.Errorf("%s: %v (nothing was changed)", op, err)
 	}
 	if state.CampaignID != campaign.PlatformCampaignID || normalizeMetaAccountID(state.AccountID) != normalizeMetaAccountID(accountID) {
-		return fmt.Errorf("%s: ad set %s is reported under campaign %s / account %s, not %s / %s; nothing was changed",
+		return false, fmt.Errorf("%s: ad set %s is reported under campaign %s / account %s, not %s / %s; nothing was changed",
 			op, adSetID, state.CampaignID, state.AccountID, campaign.PlatformCampaignID, accountID)
 	}
 	switch state.Status {
-	case meta.StatusPaused, meta.StatusDeleted, meta.StatusArchived:
-		return nil
+	case meta.StatusPaused:
+		return false, nil
+	case meta.StatusDeleted, meta.StatusArchived:
+		return true, nil
 	case meta.StatusActive:
-		return fmt.Errorf("%s: ad set %s is ACTIVE on Meta although this service holds it as deliberately paused: %w",
+		return false, fmt.Errorf("%s: ad set %s is ACTIVE on Meta although this service holds it as deliberately paused: %w",
 			op, adSetID, domain.ErrMetaHeldAdSetActive)
 	default:
-		return fmt.Errorf("%s: ad set %s reports a status this service does not recognise (%d bytes); nothing was changed", op, adSetID, len(state.Status))
+		return false, fmt.Errorf("%s: ad set %s reports a status this service does not recognise (%d bytes); nothing was changed", op, adSetID, len(state.Status))
 	}
 }
 
@@ -1977,6 +2008,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
 		}
 	}
+	snapshot.AdSets = metaSnapshotAdSets(cfg.AdSets)
 	snapshot.DynamicCreative = metaSnapshotDynamicCreative(cfg.DynamicCreative)
 	return snapshot
 }
@@ -1991,7 +2023,7 @@ func campaignFromMeta(ctx context.Context, r *meta.CampaignResult, cfg metaConfi
 	// Persist the budget/schedule/config the caller supplied (Meta honors a
 	// lifetime-vs-daily budget flag). ConfigSnapshot captures the validated config with its
 	// caller URLs and free text redacted — see metaSnapshotConfig.
-	applyCampaignConfig(ctx, c, cfg.Budget, cfg.LifetimeBudget, cfg.StartDate, cfg.EndDate, metaSnapshotConfig(cfg))
+	applyCampaignConfig(ctx, c, metaRowBudget(cfg), cfg.LifetimeBudget, cfg.StartDate, cfg.EndDate, metaSnapshotConfig(cfg))
 	if raw, err := json.Marshal(r); err != nil {
 		// A marshal failure should be near-impossible for this plain struct, but do NOT
 		// swallow it: on the degraded/ambiguous-orphan paths Result is the sole carrier
@@ -2448,6 +2480,17 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaCostCap(cfg, costCap, sched, plan.manual()); err != nil {
+		return err
+	}
+	// The several ad sets (#1161): decoded on their own for the same reason, then every check above on
+	// each entry.
+	if cfg.AdSets, err = decodeMetaAdSets(config); err != nil {
+		return err
+	}
+	if err := checkMetaAdSets(cfg, metaAdSetChecks{
+		dynamicCreative: dynamic, categories: categories, categoryCountries: categoryCountries,
+		costCap: costCap, adSchedule: sched, manualBid: plan.manual(),
+	}); err != nil {
 		return err
 	}
 	// What the chosen optimization goal cannot be combined with (#1159), on the caps decoded above.

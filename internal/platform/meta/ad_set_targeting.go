@@ -116,27 +116,10 @@ type targetingReads struct {
 // estimate calls it without an account preflight. It returns the parent countries of the regions, cities and postal codes, and the
 // countries to declare for the special ad categories.
 func (c *Client) checkTargetingReads(ctx context.Context, accountID string, r targetingReads) (geoParents, adCategoryCountries []string, err error) {
-	// Every custom audience the targeting names is read here: an id Meta would refuse at the ad set
-	// is refused now instead.
-	if err := c.checkCustomAudiences(ctx, accountID, r.audience, len(r.adCategories) > 0); err != nil {
+	if err := c.checkAudienceReads(ctx, accountID, r); err != nil {
 		return nil, nil, err
 	}
-	// Every interest is validated the same way (#550, gap 7).
-	if err := c.checkInterests(ctx, r.audience); err != nil {
-		return nil, nil, err
-	}
-	// Every behavior and work position is validated the same way, in one read (#550, gap 7).
-	if err := c.checkDetailedTargeting(ctx, accountID, r.audience); err != nil {
-		return nil, nil, err
-	}
-	// The Instant Form is read the same way (#550, gap 8): it must be an ACTIVE form of this Page.
-	if err := c.checkLeadForm(ctx, r.leadFormID); err != nil {
-		return nil, nil, err
-	}
-	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
-	// of this ad account, or the ad set create would refuse it after the campaign exists.
-	blockListIDs, _ := r.brandSafety["excluded_publisher_list_ids"].([]string)
-	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
+	if err := c.checkSharedReads(ctx, accountID, r); err != nil {
 		return nil, nil, err
 	}
 	// Every region, city and postal code is looked up the same way (#550, gap 13; #1039), and its
@@ -154,6 +137,33 @@ func (c *Client) checkTargetingReads(ctx context.Context, accountID string, r ta
 		}
 	}
 	return geoParents, r.adCategoryCountries, nil
+}
+
+// checkAudienceReads reads the audiences, interests, behaviors and work positions one ad set names.
+func (c *Client) checkAudienceReads(ctx context.Context, accountID string, r targetingReads) error {
+	// Every custom audience the targeting names is read here: an id Meta would refuse at the ad set
+	// is refused now instead.
+	if err := c.checkCustomAudiences(ctx, accountID, r.audience, len(r.adCategories) > 0); err != nil {
+		return err
+	}
+	// Every interest is validated the same way (#550, gap 7).
+	if err := c.checkInterests(ctx, r.audience); err != nil {
+		return err
+	}
+	// Every behavior and work position is validated the same way, in one read (#550, gap 7).
+	return c.checkDetailedTargeting(ctx, accountID, r.audience)
+}
+
+// checkSharedReads reads what every ad set of a campaign has in common.
+func (c *Client) checkSharedReads(ctx context.Context, accountID string, r targetingReads) error {
+	// The Instant Form is read the same way (#550, gap 8): it must be an ACTIVE form of this Page.
+	if err := c.checkLeadForm(ctx, r.leadFormID); err != nil {
+		return err
+	}
+	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
+	// of this ad account, or the ad set create would refuse it after the campaign exists.
+	blockListIDs, _ := r.brandSafety["excluded_publisher_list_ids"].([]string)
+	return c.checkPublisherBlockLists(ctx, accountID, blockListIDs)
 }
 
 // adSetTargeting builds the ad set's `targeting` from normalized parts.

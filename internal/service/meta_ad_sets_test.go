@@ -445,7 +445,7 @@ func TestToggleMetaAdSetStatus_ErrorMappingUsesFixedText(t *testing.T) {
 		{"adopted activate", fmt.Errorf("%w: %s", domain.ErrCampaignNotProvisioned, secret), 409, "ADOPTED"},
 		{"not this campaign's ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotInCampaign), 409, "does not belong to this campaign"},
 		{"deleted ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetUnwritable), 409, "deleted or archived"},
-		{"activate a non-recorded ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotRecorded), 409, "only the ad set this service created"},
+		{"activate a non-recorded ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotRecorded), 409, "only an ad set this service created"},
 		{"invalid stored platform id", fmt.Errorf("%s: %w", secret, domain.ErrStoredPlatformIDInvalid), 409, "stored Meta id is not valid"},
 		{"invalid ad set id", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetInvalid), 400, "ad_set_id"},
 		{"unknown provenance", errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch, errors.New(secret)), 409, "does not record which ad account"},

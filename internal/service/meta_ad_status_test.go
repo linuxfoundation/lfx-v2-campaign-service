@@ -204,7 +204,7 @@ func TestToggleMetaAdStatus_ValidationAndClassification(t *testing.T) {
 		{"bad status", adPayload("3", "888", "901", "DELETED"), nil, 400, "status must be"},
 		{"stale etag", adPayload("2", "888", "901", "PAUSED"), nil, 412, "ETag"},
 		{"not in the ad set", adPayload("3", "888", "901", "PAUSED"), domain.ErrMetaAdNotInAdSet, 409, "the ad does not belong to this ad set"},
-		{"unrecorded activate", adPayload("3", "889", "901", "ACTIVE"), domain.ErrMetaAdNotRecorded, 409, "only an ad of the ad set this service created"},
+		{"unrecorded activate", adPayload("3", "889", "901", "ACTIVE"), domain.ErrMetaAdNotRecorded, 409, "only an ad of an ad set this service created"},
 		{"unwritable", adPayload("3", "888", "901", "PAUSED"), domain.ErrMetaAdUnwritable, 409, "the ad is deleted or archived"},
 		{"adopted activate", adPayload("3", "888", "901", "ACTIVE"), ErrCampaignNotProvisioned, 409, "this campaign's ads cannot be activated here"},
 		{"no connection", adPayload("3", "888", "901", "PAUSED"), domain.ErrConnectionAbsent, 404, "no connection"},

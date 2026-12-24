@@ -1552,6 +1552,31 @@ image library; the Advantage+ features sent as OPT_OUT beside `asset_feed_spec` 
 and how many rows the ad preview returns. Meta's pages do not cover Instant Forms or Advantage+ creative here,
 so both are refused.
 
+## Several ad sets (`ad_sets_create.go`, `ad_sets_status.go`, #1161)
+
+`CampaignInput.AdSets` (`metaConfig.adSets`) makes 2 to 5 ad sets, each with its own name, budget, geo targets and
+targeting, that all run the same ads. `NormalizeAdSets` holds the rules of the list.
+
+**One path for the checks.** `CreateCampaign` turns every input into `adSetPlan`s: one plan (entry 0) without
+`AdSets`, else one per entry. Each per-ad-set check is a loop over the plans, so a check added there covers both kinds
+of create. `AdSetEntryError` names the entry and keeps the error's kind (refusal, bid amount, budget amount); it
+returns entry 0's errors unchanged. `checkPlanReads` reads the lead form and block lists once, and declares a special
+ad category for the countries of ALL ad sets, because Meta takes that declaration on the campaign.
+
+**Writes** (`createSeveralAdSets`): the campaign, every ad set, then each creative once and one ad per ad set
+carrying it. The shared part of the ad set body is the one a create with one ad set sends. A refused or unclear
+ad set stops the create before any ad; the partial result lists what exists. A creative no ad carries is named in
+Steps.
+
+**Result.** `CampaignResult.AdSets` lists them, `AdResult.AdSetID` says which one an ad is in, and `AdSetID` stays
+EMPTY, so code that reads the one ad set refuses the campaign instead of acting on one of several.
+
+**Status** (`UpdateAdSetsStatus`): ACTIVATE lists the ads of every ad set before its first write and refuses if one has
+none, then activates each ad set's ads and the ad set, the campaign last, leaving held ones alone. PAUSE sends the
+campaign first and tries every ad set.
+
+Without `AdSets` the requests and the stored result are unchanged. Not verified live.
+
 ## Audience targeting (`targeting.go`, #550)
 
 `CampaignInput.Targeting` (`metaConfig.targeting`) adds an age range, a gender, custom audiences to
