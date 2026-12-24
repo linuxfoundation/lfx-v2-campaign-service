@@ -1251,6 +1251,15 @@ app:
     META_ADVANTAGE_PLACEMENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the remaining manual placements of
+    # metaConfig.placements (#1145): the other Facebook and Instagram positions
+    # and Threads. Off by default until it is verified against a live ad account;
+    # set exactly "true" in lfx-v2-argocd. While off, naming one, true or false,
+    # is refused with a 400. It names no account resource. Any value other than
+    # "true" is treated as off.
+    META_MORE_PLACEMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad
     # pause/resume lever under meta-ad-sets/{adSetId}/ads/{adId}/status. Off, the
     # endpoint answers 400. A campaign resume honours a per-ad deliberate-pause

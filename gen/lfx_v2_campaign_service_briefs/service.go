@@ -303,13 +303,25 @@ type Service interface {
 	// ads OPT_OUT, at create only. So is a metaConfig.advantagePlacements (#1037:
 	// Meta chooses among all placements) that is not a boolean, or true beside a
 	// placements entry or while META_ADVANTAGE_PLACEMENTS_ENABLED is not "true".
-	// So is a metaConfig.leadFormId (an existing Instant Form, #550) on an
-	// objective other than leads, that is not a numeric id, with manual bidding,
-	// with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is
-	// not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is
-	// read before anything is created (another Page's or an inactive form fails
-	// the job with nothing created). So is a metaConfig.format boost (#1136: one
-	// ad promoting boostPost, an existing post of the connection's Page as <page
+	// So is a metaConfig.placements with a value that is not a boolean, or with
+	// AudienceNetwork as the only placement on. Its FacebookRightColumn,
+	// FacebookMarketplace, FacebookVideoFeeds, FacebookSearch,
+	// FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed,
+	// FacebookNotification, InstagramExplore, InstagramExploreHome,
+	// InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed
+	// (#1145) are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not
+	// "true"; so is one true without the feed Meta needs beside it (ThreadsFeed
+	// needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and
+	// Notification need FacebookFeed; both feeds are on by default),
+	// FacebookRightColumn on awareness, engagement or a lead form, or as the only
+	// placement of a video ad, and FacebookInstreamVideo on conversions. So is a
+	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
+	// than leads, that is not a numeric id, with manual bidding, with a
+	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
+	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
+	// before anything is created (another Page's or an inactive form fails the job
+	// with nothing created). So is a metaConfig.format boost (#1136: one ad
+	// promoting boostPost, an existing post of the connection's Page as <page
 	// id>_<post id>) without a valid boostPost, with variants, leadFormId,
 	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
 	// or advantageCreative true, or on an objective other than awareness,
@@ -394,19 +406,20 @@ type Service interface {
 	// META_LOCATION_OPTIONS_ENABLED (the last three lists, #1039, and cityRadius,
 	// #1048) or META_NARROW_TARGETING_ENABLED (narrow, #1052, beside the flags of
 	// the lists its groups name) instead, and any of those while its flag is not
-	// "true", or devicePlatforms [desktop] with the audienceNetwork placement, a
-	// userOs value outside Meta's documented user_os formats, a version of one OS
-	// family with the other family, userOs with devicePlatforms [desktop], or an
-	// OS version on the awareness objective, or a cityRadius outside 10 to 50
-	// miles or 17 to 80 kilometers or without cities, or a narrow with an empty
-	// group, over 3 groups, or no top-level interests, behaviors or workPositions
-	// to narrow, is a synchronous 400 too. Every targeting.regions,
-	// targeting.cities and targeting.zips key is looked up before anything is
-	// created; one whose country is sanctioned, regulated, already a geoTargets
-	// country, or in the EU without the DSA disclosures fails the job with nothing
-	// created, and so does an excludedRegions or excludedCities key outside every
-	// targeted place. An invalid per-platform `bidding` object (see the config
-	// attribute) is also refused synchronously, with 400 "invalid campaign config:
+	// "true", or devicePlatforms [desktop] with the audienceNetwork placement or
+	// with only Instagram placements other than InstagramFeed, a userOs value
+	// outside Meta's documented user_os formats, a version of one OS family with
+	// the other family, userOs with devicePlatforms [desktop], or an OS version on
+	// the awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80
+	// kilometers or without cities, or a narrow with an empty group, over 3
+	// groups, or no top-level interests, behaviors or workPositions to narrow, is
+	// a synchronous 400 too. Every targeting.regions, targeting.cities and
+	// targeting.zips key is looked up before anything is created; one whose
+	// country is sanctioned, regulated, already a geoTargets country, or in the EU
+	// without the DSA disclosures fails the job with nothing created, and so does
+	// an excludedRegions or excludedCities key outside every targeted place. An
+	// invalid per-platform `bidding` object (see the config attribute) is also
+	// refused synchronously, with 400 "invalid campaign config:
 	// <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a
 	// Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc)
 	// and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are

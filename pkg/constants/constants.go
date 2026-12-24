@@ -1273,6 +1273,12 @@ const (
 	// it. It names no account resource.
 	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
 
+	// EnvMetaMorePlacementsEnabled opts a deployment IN to the remaining manual placements of
+	// metaConfig.placements (#1145, meta.MorePlacements). Off, naming one, true or false, is refused
+	// with a 400 before any job exists. Only the exact value "true" enables it. It names no account
+	// resource.
+	EnvMetaMorePlacementsEnabled = "META_MORE_PLACEMENTS_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad

@@ -128,6 +128,7 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 			in.Placements = Placement{FacebookFeed: &off, InstagramFeed: &on, Stories: &on, Reels: &on}
 		},
 		"advantage placements": func(in *CampaignInput) { in.Placements = Placement{Automatic: true} },
+		"more placements":      func(in *CampaignInput) { in.Placements.MorePlacements = allMorePlacements() },
 		"advantage audience":   func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AdvantageAudience: &on} },
 		"audience": func(in *CampaignInput) {
 			in.Targeting = &AudienceTargeting{AgeMin: &age, Genders: []string{"female"}, ExcludedCustomAudiences: []string{"222"},
@@ -205,6 +206,12 @@ func TestPrepareAudienceEstimate_RefusesInTheCreatesWords(t *testing.T) {
 	defer srv.Close()
 	young := 12
 	for name, edit := range map[string]func(*CampaignInput){
+		"right column, awareness": func(in *CampaignInput) {
+			in.Objective, in.Placements.FacebookRightColumn = "awareness", new(true)
+		},
+		"in-stream, conversions": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.Placements.FacebookInstreamVideo = "conversions", "4242", new(true)
+		},
 		"objective":                    func(in *CampaignInput) { in.Objective = "fame" },
 		"no usable country":            func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
 		"regulated only":               func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },

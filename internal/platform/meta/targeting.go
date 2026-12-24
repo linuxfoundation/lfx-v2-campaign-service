@@ -300,7 +300,9 @@ func normalizeNumericIDs(field, what string, ids []string, limit int) ([]string,
 // CheckDevicePlacements refuses a desktop-only device list together with the Audience Network
 // placement, which serves in mobile apps only (Meta's placement guide), so Meta would refuse the ad
 // set after the campaign exists. t must be NormalizeAudienceTargeting's output (lower-cased,
-// de-duplicated); placements are the caller's, merged with the defaults here. Other placement and
+// de-duplicated); placements are the caller's, merged with the defaults here. Desktop-only with
+// Instagram placements alone is refused too, as Meta's page says it reaches no one, unless Instagram
+// Feed is among them: the same page says that one is shown on the desktop web. Other placement and
 // device pairings are left to Meta until a live probe says which it refuses. Automatic placements
 // (#1037) pass: Meta documents placement and device choices as combined, so it should leave out what
 // the devices cannot serve.
@@ -308,8 +310,12 @@ func CheckDevicePlacements(t *AudienceTargeting, placements Placement) error {
 	if t == nil || len(t.DevicePlatforms) != 1 || t.DevicePlatforms[0] != "desktop" {
 		return nil
 	}
-	if deref(mergePlacements(placements).AudienceNetwork) {
+	pl := mergePlacements(placements)
+	if deref(pl.AudienceNetwork) {
 		return targetingInvalid("devicePlatforms [desktop] cannot serve the audienceNetwork placement, which is mobile only; add mobile or turn audienceNetwork off")
+	}
+	if !placements.Automatic && pl.on(platformInstagram) && !usesFacebook(pl) && !deref(pl.InstagramFeed) {
+		return targetingInvalid("devicePlatforms [desktop] reaches no one on the chosen Instagram placements; add mobile, or turn on FacebookFeed or InstagramFeed")
 	}
 	return nil
 }

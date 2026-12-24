@@ -1103,6 +1103,12 @@ openssl rand -base64 32
   Off, `advantagePlacements: true` is refused with a 400. Only the exact
   value `true` enables it. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_MORE_PLACEMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the remaining manual placements of
+  `metaConfig.placements` (#1145), such as `FacebookMarketplace`,
+  `InstagramExplore` and `ThreadsFeed`. Off, naming one, `true` or `false`,
+  is refused with a 400. Only the exact value `true` enables it. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.leadFormId` (#550): an existing Instant Form (created in
   Ads Manager, with the Page's lead terms accepted) that turns the `leads`

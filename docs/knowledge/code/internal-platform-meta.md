@@ -712,7 +712,7 @@ Meta's Marketing API reference (ad creative; ad set):
   bound to the ad creative as the top-level `instagram_user_id` adcreative field
   (Graph v22.0+; the legacy name is `instagram_actor_id`), SIBLING to
   `object_story_spec`, not nested inside it. It is sent only when the ad set runs on
-  Instagram (`UsesInstagram`: Instagram Feed, Stories or Reels after the defaults,
+  Instagram (`UsesInstagram`: Instagram Feed, Stories, Reels or an Instagram one of `MorePlacements`, after the defaults,
   which include Instagram Feed); a Facebook-only ad set's creative is unchanged. An ad
   on an Instagram placement without it is flagged "Please add Instagram account" and
   cannot be published. A SUPPLIED value must be numeric (`numericIDRE`), because the
@@ -1167,6 +1167,29 @@ targeting Meta takes in a GET.
 default ones. `CheckAutomaticPlacements` refuses it beside a chosen placement, on or off. It counts as
 Instagram (`UsesInstagram`), so `instagramUserId` is still sent.
 
+## More manual placements (`more_placements.go`, #1145)
+
+`MorePlacements` is embedded in `Placement`, so its 14 fields are keys of `metaConfig.placements` too: the
+other Facebook and Instagram positions, and `ThreadsFeed`. All are off by default, behind
+`META_MORE_PLACEMENTS_ENABLED`, which also refuses one set to `false`. Their positions follow today's, in
+`list`'s order. The rules are those of Meta's Placement Targeting page, checked before a job exists and
+again by the client:
+
+- `CheckPlacements` (flag or not): Audience Network cannot be the only placement. Marketplace, search,
+  in-stream, profile feed and notification need `FacebookFeed`; `ThreadsFeed` needs `InstagramFeed`.
+- `CheckPlacementObjective`: no right column on awareness, engagement or a lead form, no in-stream on
+  conversions. The audience estimate applies it too.
+- `CheckPlacementVideo`: the right column cannot be a video ad's only placement. Adding a video ad to such
+  a campaign (`AddMetaAd`) is refused the same way, on the ad set's placements as Meta reports them now.
+
+Left to Meta, since the page does not call them invalid: a carousel on Instagram explore, profile or Reels
+placements (the page names only `stream`, `story` and `ig_search` for carousels), an image ad in in-stream or
+on Reels overlay, website leads in the right column or in-stream, the right column with mobile only, and a carousel with a
+video card whose only placement is the right column (`CheckPlacementVideo` passes the `carousel` format).
+The page also says `publisher_platforms` must include `facebook`, against its own Instagram-only examples;
+nothing is refused for that. A boosted post's own format is not known here. Threads ads send only
+`instagram_user_id`; the page names no Threads account. Not verified live.
+
 ## Cost cap (`cost_cap.go`, #1038)
 
 `CampaignInput.CostCap` (whole account-currency units) creates the ad set with `bid_strategy:
@@ -1544,7 +1567,9 @@ is a subset of `mobile` and `desktop`, lower-cased and de-duplicated; one device
 `targeting.device_platforms`, both or none is Meta's default and sends nothing. A device is a
 placement control, not an inclusion, so it sends no Advantage+ flag. `CheckDevicePlacements`
 refuses desktop-only with the Audience Network placement (mobile apps only), in the client after
-normalizing and in `checkMetaTargeting`; other device/placement pairs are left to Meta until a probe.
+normalizing and in `checkMetaTargeting`. It also refuses desktop-only with only Instagram placements
+other than Instagram Feed (#1145): Meta's page says Instagram with desktop reaches no one, but also that
+`stream` is shown on the desktop web. Other device/placement pairs are left to Meta until a probe.
 Its own flag, `META_DEVICE_TARGETING_ENABLED` (default off), gates it exactly as
 `META_LOCALE_TARGETING_ENABLED` gates locales. Not verified live: the payload, and whether Meta
 refuses desktop-only with the Instagram, Stories or Reels placements.

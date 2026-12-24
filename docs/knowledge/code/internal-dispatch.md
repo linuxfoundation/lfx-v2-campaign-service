@@ -2865,7 +2865,8 @@ Before any write, in this order:
   conversion event or a custom conversion in the result, and a lead form one must have neither.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
-- Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, the replaced
+- Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, for a video
+  the ad set's own placements (`GetAdSetTargeting`: the right column alone is a 400), the replaced
   ad (`GetAdState`), the ad count (`CountAdSetAds`, the new variant number less one), the Instant Form.
 
 A campaign that cannot take the ad is `ErrMetaAdAddUnfit` (409), a bad request `ErrMetaAdAddInvalid`

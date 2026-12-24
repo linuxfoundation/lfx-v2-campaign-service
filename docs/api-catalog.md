@@ -5060,6 +5060,37 @@ placements?: object             — Which feeds to run on; ALL keys optional boo
                                   NOTE: `MessengerInbox: true` is REJECTED — Meta removed the
                                   Messenger Inbox placement (Nov 2025), so the client fails the
                                   dispatch job pre-create if it is enabled. Leave it false/omitted.
+                                  AudienceNetwork as the ONLY placement on is a synchronous 400: Meta
+                                  does not accept it alone. So is a value that is not a boolean (null
+                                  is absent). An unknown key is ignored.
+                                  More keys (#1145), all off by default and each a 400, true or
+                                  false, while META_MORE_PLACEMENTS_ENABLED is not exactly "true":
+                                  FacebookRightColumn    → facebook_positions right_hand_column.
+                                    A 400 on awareness, engagement or a leadFormId, and as the only
+                                    placement of a video ad.
+                                  FacebookMarketplace    → marketplace (needs FacebookFeed)
+                                  FacebookVideoFeeds     → video_feeds
+                                  FacebookSearch         → search (needs FacebookFeed)
+                                  FacebookInstreamVideo  → instream_video (needs FacebookFeed); a 400
+                                    on conversions.
+                                  FacebookReelsOverlay   → facebook_reels_overlay
+                                  FacebookProfileFeed    → profile_feed (needs FacebookFeed)
+                                  FacebookNotification   → notification (needs FacebookFeed)
+                                  InstagramExplore       → instagram_positions explore
+                                  InstagramExploreHome   → explore_home
+                                  InstagramProfileFeed   → profile_feed
+                                  InstagramSearch        → ig_search. Meta is still rolling it out, so
+                                    an ad account may not have it: Meta then leaves it out, or fails
+                                    the ad set (code 100, subcode 5234001) when nothing else is left.
+                                  InstagramProfileReels  → profile_reels
+                                  ThreadsFeed            → threads_positions threads_stream (needs
+                                    InstagramFeed)
+                                  A needed feed that is turned off is a 400; both feeds are on by
+                                  default, so `{FacebookMarketplace:true}` alone is valid.
+                                  Not verified against a live account, and left to Meta: a carousel
+                                  on Instagram placements other than feed, stories and search, an
+                                  image ad in in-stream or on Reels overlay, and website leads in the
+                                  right column or in-stream.
 advantagePlacements?: boolean  — OPTIONAL Advantage+ placements (#1037). true sends the ad set
                                   without any placement field, so Meta chooses among all its
                                   placements, Instagram included. A synchronous 400: with any
@@ -5069,7 +5100,7 @@ advantagePlacements?: boolean  — OPTIONAL Advantage+ placements (#1037). true 
 instagramUserId?: string        — Instagram account id (IGSID, numeric) bound to each ad creative as
                                   the top-level `instagram_user_id` adcreative field (Meta Graph
                                   v22.0+; legacy `instagram_actor_id`). Sent only when an Instagram
-                                  placement is enabled (InstagramFeed, Stories or Reels — the default
+                                  placement is enabled (InstagramFeed, Stories, Reels or an Instagram* key — the default
                                   `placements` enable Instagram Feed — or advantagePlacements). Meta will not PUBLISH an
                                   Instagram placement without it ("Please add Instagram account"),
                                   though the ad is created. A non-numeric value is a synchronous 400.
@@ -5328,7 +5359,8 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   one device → `device_platforms: ["mobile"|"desktop"]`; both
                                   or none sends nothing. Not an inclusion. ["desktop"] with
                                   placements.audienceNetwork true is a synchronous 400 (Audience
-                                  Network is mobile only). Refused with a 400 unless
+                                  Network is mobile only), and so is ["desktop"] with only
+                                  Instagram placements other than InstagramFeed. Refused with a 400 unless
                                   META_DEVICE_TARGETING_ENABLED is exactly "true"; not gated by
                                   global_marketing_ops.
   interests?: string[]           — numeric Meta detailed-targeting interest ids (the Targeting
