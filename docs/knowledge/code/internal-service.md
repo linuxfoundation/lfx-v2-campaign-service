@@ -3297,6 +3297,19 @@ form may exist, before anything else; LinkedIn's 403 is a 400 naming `rw_ads` an
 account role (#1084; it fell through to a 503 before); a definite 4xx other than 401/403/429 is a
 400 with only LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
 
+## Meta Instant Form create (`meta_lead_form_create.go`, #1149)
+
+`CreateMetaAdsLeadForm` serves `POST .../meta-ads/lead-form-creations` through the
+`MetaLeadFormCreator` dispatcher capability (`Orchestrator.CreateMetaLeadForm`, 30 s, recorded as
+`create_meta_lead_form` only when Meta was reached; a refusal after the Page read is not recorded as a
+failure). Order: the reserved LF scope, the `META_LEAD_FORM_CREATE_ENABLED` gate (400, also answered by
+`gateCreateRoute` before the body is read), `requireGlobalMarketingOps` (403, or 503 when it cannot be
+checked), then `meta.NormalizeLeadFormSpec` (400, a null list element included).
+`classifyMetaLeadFormCreateError`: a refusal after the Page read is a 400 with its sentence; a
+`meta.LeadFormNotCreatedError` is a 400 when Meta refused the read, else a 503, both saying no form was
+created; an unconfirmed outcome is a 503 saying the form may exist and to check `list-meta-lead-forms`; a
+definite refusal is a 400 with only Meta's status and codes. From Meta's docs, never run live.
+
 ## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
 
 `CreateLinkedinAdsConversionRule` serves `POST .../linkedin-ads/conversion-rules` through the

@@ -12013,6 +12013,177 @@ func EncodeEstimateMetaAdsAudienceError(encoder func(context.Context, http.Respo
 	}
 }
 
+// EncodeCreateMetaAdsLeadFormResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// create-meta-ads-lead-form endpoint.
+func EncodeCreateMetaAdsLeadFormResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignserviceconnections.MetaAdsLeadFormCreated)
+		enc := encoder(ctx, w)
+		body := NewCreateMetaAdsLeadFormResponseBody(res)
+		w.WriteHeader(http.StatusCreated)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeCreateMetaAdsLeadFormRequest returns a decoder for requests sent to
+// the lfx-v2-campaign-service-connections create-meta-ads-lead-form endpoint.
+func DecodeCreateMetaAdsLeadFormRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload, error) {
+		var payload *lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload
+		var (
+			body CreateMetaAdsLeadFormRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateCreateMetaAdsLeadFormRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			projectID   string
+			bearerToken *string
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		payload = NewCreateMetaAdsLeadFormPayload(&body, projectID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeCreateMetaAdsLeadFormError returns an encoder for errors returned by
+// the create-meta-ads-lead-form lfx-v2-campaign-service-connections endpoint.
+func EncodeCreateMetaAdsLeadFormError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignserviceconnections.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignserviceconnections.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "Forbidden":
+			var res *lfxv2campaignserviceconnections.ForbiddenError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignserviceconnections.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignserviceconnections.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignserviceconnections.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignserviceconnections.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateMetaAdsLeadFormUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeCreateLinkedinAdsLeadFormResponse returns an encoder for responses
 // returned by the lfx-v2-campaign-service-connections
 // create-linkedin-ads-lead-form endpoint.
@@ -17430,6 +17601,100 @@ func marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyRes
 	res := &LinkedinAdsMoneyResponseBody{
 		Amount:       v.Amount,
 		CurrencyCode: v.CurrencyCode,
+	}
+
+	return res
+}
+
+// unmarshalMetaAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestion
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion from a value of
+// type *MetaAdsLeadFormQuestionRequestBody.
+func unmarshalMetaAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestion(v *MetaAdsLeadFormQuestionRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion{
+		PredefinedField: v.PredefinedField,
+		Type:            v.Type,
+		Label:           v.Label,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	}
+
+	return res
+}
+
+// unmarshalMetaAdsLeadFormIntroRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormIntro
+// builds a value of type *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro
+// from a value of type *MetaAdsLeadFormIntroRequestBody.
+func unmarshalMetaAdsLeadFormIntroRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormIntro(v *MetaAdsLeadFormIntroRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormIntro{
+		Title:      *v.Title,
+		Style:      v.Style,
+		ButtonText: v.ButtonText,
+	}
+	res.Content = make([]string, len(v.Content))
+	for i, val := range v.Content {
+		res.Content[i] = val
+	}
+
+	return res
+}
+
+// unmarshalMetaAdsLeadFormDisclaimerRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimer
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer from a value of
+// type *MetaAdsLeadFormDisclaimerRequestBody.
+func unmarshalMetaAdsLeadFormDisclaimerRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimer(v *MetaAdsLeadFormDisclaimerRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer{
+		Title: *v.Title,
+		Body:  *v.Body,
+	}
+	if v.Consents != nil {
+		res.Consents = make([]*lfxv2campaignserviceconnections.MetaAdsLeadFormConsent, len(v.Consents))
+		for i, val := range v.Consents {
+			if val == nil {
+				res.Consents[i] = nil
+				continue
+			}
+			res.Consents[i] = unmarshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent from a value of type
+// *MetaAdsLeadFormConsentRequestBody.
+func unmarshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent(v *MetaAdsLeadFormConsentRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormConsent{
+		Text: *v.Text,
+	}
+	if v.Required != nil {
+		res.Required = *v.Required
+	}
+	if v.Required == nil {
+		res.Required = false
+	}
+
+	return res
+}
+
+// unmarshalMetaAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYou
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou from a value of
+// type *MetaAdsLeadFormThankYouRequestBody.
+func unmarshalMetaAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYou(v *MetaAdsLeadFormThankYouRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou{
+		Title:      *v.Title,
+		Message:    v.Message,
+		ButtonType: *v.ButtonType,
+		ButtonText: v.ButtonText,
+		WebsiteURL: v.WebsiteURL,
 	}
 
 	return res

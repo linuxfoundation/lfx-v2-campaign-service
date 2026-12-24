@@ -223,6 +223,35 @@ type EstimateMetaAdsAudienceRequestBody struct {
 	MetaConfig any `form:"metaConfig,omitempty" json:"metaConfig,omitempty" xml:"metaConfig,omitempty"`
 }
 
+// CreateMetaAdsLeadFormRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP request body.
+type CreateMetaAdsLeadFormRequestBody struct {
+	// The form's name in Meta: 1-256 characters after trimming (this service's cap)
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The form's language, one of Meta's form locales; omitted, EN_US
+	Locale *string `form:"locale,omitempty" json:"locale,omitempty" xml:"locale,omitempty"`
+	// The privacy policy link: an https URL of up to 2,000 characters (this
+	// service's cap)
+	PrivacyPolicyURL *string `form:"privacy_policy_url,omitempty" json:"privacy_policy_url,omitempty" xml:"privacy_policy_url,omitempty"`
+	// The text of that link: 1-70 characters (Meta's limit)
+	PrivacyPolicyLinkText *string `form:"privacy_policy_link_text,omitempty" json:"privacy_policy_link_text,omitempty" xml:"privacy_policy_link_text,omitempty"`
+	// 1-12 questions, at most 3 of them custom (this service's caps), including at
+	// least one contact field
+	Questions []*MetaAdsLeadFormQuestionRequestBody `form:"questions,omitempty" json:"questions,omitempty" xml:"questions,omitempty"`
+	// The screen before the questions; omit for none
+	Intro *MetaAdsLeadFormIntroRequestBody `form:"intro,omitempty" json:"intro,omitempty" xml:"intro,omitempty"`
+	// A custom disclaimer with consent checkboxes; omit for none
+	Disclaimer *MetaAdsLeadFormDisclaimerRequestBody `form:"disclaimer,omitempty" json:"disclaimer,omitempty" xml:"disclaimer,omitempty"`
+	// The screen after submitting; omit to send none
+	ThankYou *MetaAdsLeadFormThankYouRequestBody `form:"thank_you,omitempty" json:"thank_you,omitempty" xml:"thank_you,omitempty"`
+	// Meta's follow_up_action_url: an https URL of up to 2,000 characters (this
+	// service's cap)
+	FollowUpURL *string `form:"follow_up_url,omitempty" json:"follow_up_url,omitempty" xml:"follow_up_url,omitempty"`
+	// Meta's is_optimized_for_quality; omitted, false
+	OptimizedForQuality *bool `form:"optimized_for_quality,omitempty" json:"optimized_for_quality,omitempty" xml:"optimized_for_quality,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1520,6 +1549,19 @@ type EstimateMetaAdsAudienceResponseBody struct {
 	// out, and US stands in when no place is named. Empty when only regions,
 	// cities or postal codes are targeted.
 	Countries []string `form:"countries" json:"countries" xml:"countries"`
+}
+
+// CreateMetaAdsLeadFormResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body.
+type CreateMetaAdsLeadFormResponseBody struct {
+	// The Facebook Page the form was created on: the Page of the connection a Meta
+	// create for this project uses
+	PageID string `form:"page_id" json:"page_id" xml:"page_id"`
+	// The new form's numeric id, in exactly the form metaConfig.leadFormId takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The form's name as sent
+	Name string `form:"name" json:"name" xml:"name"`
 }
 
 // CreateLinkedinAdsLeadFormResponseBody is the type of the
@@ -6978,6 +7020,76 @@ type EstimateMetaAdsAudienceUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// CreateMetaAdsLeadFormBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "BadRequest" error.
+type CreateMetaAdsLeadFormBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type CreateMetaAdsLeadFormServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "Forbidden" error.
+type CreateMetaAdsLeadFormForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "InternalServerError" error.
+type CreateMetaAdsLeadFormInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "NotFound" error.
+type CreateMetaAdsLeadFormNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type CreateMetaAdsLeadFormPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsLeadFormUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "create-meta-ads-lead-form"
+// endpoint HTTP response body for the "Unauthorized" error.
+type CreateMetaAdsLeadFormUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -10814,6 +10926,74 @@ type LinkedinAdsBidPricingRequestRequestBody struct {
 	DailyBudget *float64 `form:"daily_budget,omitempty" json:"daily_budget,omitempty" xml:"daily_budget,omitempty"`
 }
 
+// MetaAdsLeadFormQuestionRequestBody is used to define fields on request body
+// types.
+type MetaAdsLeadFormQuestionRequestBody struct {
+	// A profile field Meta words and can prefill. Give this or `type`, not both;
+	// each field at most once.
+	PredefinedField *string `form:"predefined_field,omitempty" json:"predefined_field,omitempty" xml:"predefined_field,omitempty"`
+	// A custom question: text or multiple_choice. At most 3 custom questions per
+	// form (this service's cap).
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// The custom question: 1-100 characters after trimming (this service's cap).
+	// Required with `type`, refused with `predefined_field`.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// multiple_choice only: 2-15 distinct options of 1-100 characters (this
+	// service's caps)
+	Options []string `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+}
+
+// MetaAdsLeadFormIntroRequestBody is used to define fields on request body
+// types.
+type MetaAdsLeadFormIntroRequestBody struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// How the content is laid out; omitted, PARAGRAPH_STYLE
+	Style *string `form:"style,omitempty" json:"style,omitempty" xml:"style,omitempty"`
+	// 1-5 lines of 1-300 characters (this service's caps)
+	Content []string `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+	// The button to the questions: 1-30 characters (this service's cap)
+	ButtonText *string `form:"button_text,omitempty" json:"button_text,omitempty" xml:"button_text,omitempty"`
+}
+
+// MetaAdsLeadFormDisclaimerRequestBody is used to define fields on request
+// body types.
+type MetaAdsLeadFormDisclaimerRequestBody struct {
+	// The disclaimer's title: 1-60 characters after trimming (this service's cap)
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// The disclaimer's text: 1-2,000 characters after trimming (this service's cap)
+	Body *string `form:"body,omitempty" json:"body,omitempty" xml:"body,omitempty"`
+	// Up to 5 consent checkboxes (this service's cap)
+	Consents []*MetaAdsLeadFormConsentRequestBody `form:"consents,omitempty" json:"consents,omitempty" xml:"consents,omitempty"`
+}
+
+// MetaAdsLeadFormConsentRequestBody is used to define fields on request body
+// types.
+type MetaAdsLeadFormConsentRequestBody struct {
+	// The checkbox text: 1-500 characters after trimming (this service's cap). The
+	// box is always shown unticked.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Whether the person must tick it to submit. Omitted, false (always sent,
+	// since Meta's own default is true).
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+}
+
+// MetaAdsLeadFormThankYouRequestBody is used to define fields on request body
+// types.
+type MetaAdsLeadFormThankYouRequestBody struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// The text: 1-300 characters (this service's cap)
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// VIEW_WEBSITE (needs button_text and website_url) or NONE (takes neither)
+	ButtonType *string `form:"button_type,omitempty" json:"button_type,omitempty" xml:"button_type,omitempty"`
+	// The button label: 1-30 characters (this service's cap)
+	ButtonText *string `form:"button_text,omitempty" json:"button_text,omitempty" xml:"button_text,omitempty"`
+	// Where the button goes: an https URL of up to 2,000 characters (this
+	// service's cap)
+	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
+}
+
 // LinkedinAdsLeadFormConsentRequestBody is used to define fields on request
 // body types.
 type LinkedinAdsLeadFormConsentRequestBody struct {
@@ -12146,6 +12326,18 @@ func NewEstimateMetaAdsAudienceResponseBody(res *lfxv2campaignserviceconnections
 		}
 	} else {
 		body.Countries = []string{}
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormResponseBody builds the HTTP response body from the
+// result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormResponseBody(res *lfxv2campaignserviceconnections.MetaAdsLeadFormCreated) *CreateMetaAdsLeadFormResponseBody {
+	body := &CreateMetaAdsLeadFormResponseBody{
+		PageID: res.PageID,
+		ID:     res.ID,
+		Name:   res.Name,
 	}
 	return body
 }
@@ -18313,6 +18505,83 @@ func NewEstimateMetaAdsAudienceUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewCreateMetaAdsLeadFormBadRequestResponseBody builds the HTTP response body
+// from the result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *CreateMetaAdsLeadFormBadRequestResponseBody {
+	body := &CreateMetaAdsLeadFormBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-lead-form" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *CreateMetaAdsLeadFormServiceUnavailableResponseBody {
+	body := &CreateMetaAdsLeadFormServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormForbiddenResponseBody builds the HTTP response body
+// from the result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *CreateMetaAdsLeadFormForbiddenResponseBody {
+	body := &CreateMetaAdsLeadFormForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-lead-form" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *CreateMetaAdsLeadFormInternalServerErrorResponseBody {
+	body := &CreateMetaAdsLeadFormInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormNotFoundResponseBody builds the HTTP response body
+// from the result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *CreateMetaAdsLeadFormNotFoundResponseBody {
+	body := &CreateMetaAdsLeadFormNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *CreateMetaAdsLeadFormPayloadTooLargeResponseBody {
+	body := &CreateMetaAdsLeadFormPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsLeadFormUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "create-meta-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsLeadFormUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *CreateMetaAdsLeadFormUnauthorizedResponseBody {
+	body := &CreateMetaAdsLeadFormUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewCreateLinkedinAdsLeadFormBadRequestResponseBody builds the HTTP response
 // body from the result of the "create-linkedin-ads-lead-form" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -21209,6 +21478,45 @@ func NewEstimateMetaAdsAudiencePayload(body *EstimateMetaAdsAudienceRequestBody,
 	return v
 }
 
+// NewCreateMetaAdsLeadFormPayload builds a lfx-v2-campaign-service-connections
+// service create-meta-ads-lead-form endpoint payload.
+func NewCreateMetaAdsLeadFormPayload(body *CreateMetaAdsLeadFormRequestBody, projectID string, bearerToken *string) *lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload {
+	v := &lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload{
+		Name:                  *body.Name,
+		Locale:                body.Locale,
+		PrivacyPolicyURL:      *body.PrivacyPolicyURL,
+		PrivacyPolicyLinkText: body.PrivacyPolicyLinkText,
+		FollowUpURL:           body.FollowUpURL,
+	}
+	if body.OptimizedForQuality != nil {
+		v.OptimizedForQuality = *body.OptimizedForQuality
+	}
+	v.Questions = make([]*lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion, len(body.Questions))
+	for i, val := range body.Questions {
+		if val == nil {
+			v.Questions[i] = nil
+			continue
+		}
+		v.Questions[i] = unmarshalMetaAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestion(val)
+	}
+	if body.Intro != nil {
+		v.Intro = unmarshalMetaAdsLeadFormIntroRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormIntro(body.Intro)
+	}
+	if body.Disclaimer != nil {
+		v.Disclaimer = unmarshalMetaAdsLeadFormDisclaimerRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimer(body.Disclaimer)
+	}
+	if body.ThankYou != nil {
+		v.ThankYou = unmarshalMetaAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYou(body.ThankYou)
+	}
+	if body.OptimizedForQuality == nil {
+		v.OptimizedForQuality = false
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormPayload builds a
 // lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form
 // endpoint payload.
@@ -22067,6 +22375,54 @@ func ValidateEstimateMetaAdsAudienceRequestBody(body *EstimateMetaAdsAudienceReq
 	return
 }
 
+// ValidateCreateMetaAdsLeadFormRequestBody runs the validations defined on
+// CreateMetaAdsLeadFormRequestBody
+func ValidateCreateMetaAdsLeadFormRequestBody(body *CreateMetaAdsLeadFormRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.PrivacyPolicyURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("privacy_policy_url", "body"))
+	}
+	if body.Questions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+	}
+	if body.Locale != nil {
+		if !(*body.Locale == "EN_US" || *body.Locale == "EN_GB" || *body.Locale == "DE_DE" || *body.Locale == "ES_ES" || *body.Locale == "ES_LA" || *body.Locale == "FR_FR" || *body.Locale == "IT_IT" || *body.Locale == "JA_JP" || *body.Locale == "KO_KR" || *body.Locale == "PT_BR" || *body.Locale == "PT_PT" || *body.Locale == "NL_NL" || *body.Locale == "PL_PL" || *body.Locale == "SV_SE" || *body.Locale == "ZH_CN" || *body.Locale == "ZH_HK" || *body.Locale == "ZH_TW" || *body.Locale == "AR_AR" || *body.Locale == "CS_CZ" || *body.Locale == "DA_DK" || *body.Locale == "EL_GR" || *body.Locale == "FI_FI" || *body.Locale == "HE_IL" || *body.Locale == "HI_IN" || *body.Locale == "HU_HU" || *body.Locale == "ID_ID" || *body.Locale == "NB_NO" || *body.Locale == "RO_RO" || *body.Locale == "RU_RU" || *body.Locale == "TH_TH" || *body.Locale == "TR_TR" || *body.Locale == "VI_VN") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.locale", *body.Locale, []any{"EN_US", "EN_GB", "DE_DE", "ES_ES", "ES_LA", "FR_FR", "IT_IT", "JA_JP", "KO_KR", "PT_BR", "PT_PT", "NL_NL", "PL_PL", "SV_SE", "ZH_CN", "ZH_HK", "ZH_TW", "AR_AR", "CS_CZ", "DA_DK", "EL_GR", "FI_FI", "HE_IL", "HI_IN", "HU_HU", "ID_ID", "NB_NO", "RO_RO", "RU_RU", "TH_TH", "TR_TR", "VI_VN"}))
+		}
+	}
+	if len(body.Questions) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 1, true))
+	}
+	if len(body.Questions) > 12 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 12, false))
+	}
+	for _, e := range body.Questions {
+		if e != nil {
+			if err2 := validateMetaAdsLeadFormQuestionRequestBody(e, "body.questions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Intro != nil {
+		if err2 := validateMetaAdsLeadFormIntroRequestBody(body.Intro, "body.intro"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Disclaimer != nil {
+		if err2 := validateMetaAdsLeadFormDisclaimerRequestBody(body.Disclaimer, "body.disclaimer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ThankYou != nil {
+		if err2 := validateMetaAdsLeadFormThankYouRequestBody(body.ThankYou, "body.thank_you"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateCreateLinkedinAdsLeadFormRequestBody runs the validations defined on
 // CreateLinkedinAdsLeadFormRequestBody
 func ValidateCreateLinkedinAdsLeadFormRequestBody(body *CreateLinkedinAdsLeadFormRequestBody) (err error) {
@@ -22789,6 +23145,189 @@ func validateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricing
 	if body.BiddingStrategy != nil {
 		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	return
+}
+
+// ValidateMetaAdsLeadFormQuestionRequestBody runs the validations defined on
+// meta-ads-lead-form-question
+func ValidateMetaAdsLeadFormQuestionRequestBody(body *MetaAdsLeadFormQuestionRequestBody) (err error) {
+	if body.PredefinedField != nil {
+		if !(*body.PredefinedField == "EMAIL" || *body.PredefinedField == "FULL_NAME" || *body.PredefinedField == "FIRST_NAME" || *body.PredefinedField == "LAST_NAME" || *body.PredefinedField == "PHONE" || *body.PredefinedField == "WORK_EMAIL" || *body.PredefinedField == "WORK_PHONE_NUMBER" || *body.PredefinedField == "COMPANY_NAME" || *body.PredefinedField == "JOB_TITLE" || *body.PredefinedField == "CITY" || *body.PredefinedField == "STATE" || *body.PredefinedField == "COUNTRY" || *body.PredefinedField == "ZIP" || *body.PredefinedField == "POST_CODE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.predefined_field", *body.PredefinedField, []any{"EMAIL", "FULL_NAME", "FIRST_NAME", "LAST_NAME", "PHONE", "WORK_EMAIL", "WORK_PHONE_NUMBER", "COMPANY_NAME", "JOB_TITLE", "CITY", "STATE", "COUNTRY", "ZIP", "POST_CODE"}))
+		}
+	}
+	if body.Type != nil {
+		if !(*body.Type == "text" || *body.Type == "multiple_choice") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"text", "multiple_choice"}))
+		}
+	}
+	if len(body.Options) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.options", body.Options, len(body.Options), 15, false))
+	}
+	return
+}
+
+// validateMetaAdsLeadFormQuestionRequestBody checks
+// meta-ads-lead-form-question and reports errors using the path supplied by
+// its caller
+func validateMetaAdsLeadFormQuestionRequestBody(body *MetaAdsLeadFormQuestionRequestBody, path string) (err error) {
+	if body.PredefinedField != nil {
+		if !(*body.PredefinedField == "EMAIL" || *body.PredefinedField == "FULL_NAME" || *body.PredefinedField == "FIRST_NAME" || *body.PredefinedField == "LAST_NAME" || *body.PredefinedField == "PHONE" || *body.PredefinedField == "WORK_EMAIL" || *body.PredefinedField == "WORK_PHONE_NUMBER" || *body.PredefinedField == "COMPANY_NAME" || *body.PredefinedField == "JOB_TITLE" || *body.PredefinedField == "CITY" || *body.PredefinedField == "STATE" || *body.PredefinedField == "COUNTRY" || *body.PredefinedField == "ZIP" || *body.PredefinedField == "POST_CODE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".predefined_field", *body.PredefinedField, []any{"EMAIL", "FULL_NAME", "FIRST_NAME", "LAST_NAME", "PHONE", "WORK_EMAIL", "WORK_PHONE_NUMBER", "COMPANY_NAME", "JOB_TITLE", "CITY", "STATE", "COUNTRY", "ZIP", "POST_CODE"}))
+		}
+	}
+	if body.Type != nil {
+		if !(*body.Type == "text" || *body.Type == "multiple_choice") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".type", *body.Type, []any{"text", "multiple_choice"}))
+		}
+	}
+	if len(body.Options) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".options", body.Options, len(body.Options), 15, false))
+	}
+	return
+}
+
+// ValidateMetaAdsLeadFormIntroRequestBody runs the validations defined on
+// meta-ads-lead-form-intro
+func ValidateMetaAdsLeadFormIntroRequestBody(body *MetaAdsLeadFormIntroRequestBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Style != nil {
+		if !(*body.Style == "PARAGRAPH_STYLE" || *body.Style == "LIST_STYLE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.style", *body.Style, []any{"PARAGRAPH_STYLE", "LIST_STYLE"}))
+		}
+	}
+	if len(body.Content) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.content", body.Content, len(body.Content), 1, true))
+	}
+	if len(body.Content) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.content", body.Content, len(body.Content), 5, false))
+	}
+	return
+}
+
+// validateMetaAdsLeadFormIntroRequestBody checks meta-ads-lead-form-intro and
+// reports errors using the path supplied by its caller
+func validateMetaAdsLeadFormIntroRequestBody(body *MetaAdsLeadFormIntroRequestBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", path))
+	}
+	if body.Style != nil {
+		if !(*body.Style == "PARAGRAPH_STYLE" || *body.Style == "LIST_STYLE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".style", *body.Style, []any{"PARAGRAPH_STYLE", "LIST_STYLE"}))
+		}
+	}
+	if len(body.Content) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".content", body.Content, len(body.Content), 1, true))
+	}
+	if len(body.Content) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".content", body.Content, len(body.Content), 5, false))
+	}
+	return
+}
+
+// ValidateMetaAdsLeadFormDisclaimerRequestBody runs the validations defined on
+// meta-ads-lead-form-disclaimer
+func ValidateMetaAdsLeadFormDisclaimerRequestBody(body *MetaAdsLeadFormDisclaimerRequestBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Body == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("body", "body"))
+	}
+	if len(body.Consents) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.consents", body.Consents, len(body.Consents), 5, false))
+	}
+	for _, e := range body.Consents {
+		if e != nil {
+			if err2 := validateMetaAdsLeadFormConsentRequestBody(e, "body.consents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateMetaAdsLeadFormDisclaimerRequestBody checks
+// meta-ads-lead-form-disclaimer and reports errors using the path supplied by
+// its caller
+func validateMetaAdsLeadFormDisclaimerRequestBody(body *MetaAdsLeadFormDisclaimerRequestBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Body == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("body", path))
+	}
+	if len(body.Consents) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".consents", body.Consents, len(body.Consents), 5, false))
+	}
+	for _, e := range body.Consents {
+		if e != nil {
+			if err2 := validateMetaAdsLeadFormConsentRequestBody(e, path+".consents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaAdsLeadFormConsentRequestBody runs the validations defined on
+// meta-ads-lead-form-consent
+func ValidateMetaAdsLeadFormConsentRequestBody(body *MetaAdsLeadFormConsentRequestBody) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	return
+}
+
+// validateMetaAdsLeadFormConsentRequestBody checks meta-ads-lead-form-consent
+// and reports errors using the path supplied by its caller
+func validateMetaAdsLeadFormConsentRequestBody(body *MetaAdsLeadFormConsentRequestBody, path string) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	return
+}
+
+// ValidateMetaAdsLeadFormThankYouRequestBody runs the validations defined on
+// meta-ads-lead-form-thank-you
+func ValidateMetaAdsLeadFormThankYouRequestBody(body *MetaAdsLeadFormThankYouRequestBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.ButtonType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("button_type", "body"))
+	}
+	if body.ButtonType != nil {
+		if !(*body.ButtonType == "VIEW_WEBSITE" || *body.ButtonType == "NONE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.button_type", *body.ButtonType, []any{"VIEW_WEBSITE", "NONE"}))
+		}
+	}
+	return
+}
+
+// validateMetaAdsLeadFormThankYouRequestBody checks
+// meta-ads-lead-form-thank-you and reports errors using the path supplied by
+// its caller
+func validateMetaAdsLeadFormThankYouRequestBody(body *MetaAdsLeadFormThankYouRequestBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.ButtonType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("button_type", path))
+	}
+	if body.ButtonType != nil {
+		if !(*body.ButtonType == "VIEW_WEBSITE" || *body.ButtonType == "NONE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".button_type", *body.ButtonType, []any{"VIEW_WEBSITE", "NONE"}))
 		}
 	}
 	return

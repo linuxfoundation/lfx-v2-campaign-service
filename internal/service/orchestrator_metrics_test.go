@@ -24,6 +24,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -494,6 +495,13 @@ func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, mo
 		return nil, true, d.err
 	}
 	return &model.MetaLeadForms{Forms: []model.MetaLeadForm{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaLeadFormCreated{ID: "1"}, true, nil
 }
 
 func (d upstreamCapableDispatcher) ListMetaPublisherBlockLists(context.Context, string, model.Provider) (*model.MetaPublisherBlockLists, bool, error) {
@@ -1327,6 +1335,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateLinkedInLeadForm,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
+				return err
+			},
+		},
+		{
+			name: "create meta lead form",
+			op:   opCreateMetaLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateMetaLeadForm(ctx, "p1", platform, meta.LeadFormSpec{})
 				return err
 			},
 		},

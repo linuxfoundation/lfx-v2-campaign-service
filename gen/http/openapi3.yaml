@@ -28394,6 +28394,162 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/lead-form-creations:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-meta-ads-lead-form lfx-v2-campaign-service-connections
+            description: 'Build a Meta Instant Form on the Facebook Page of the connection a Meta create for this project uses (#1149), with Meta POST /{page_id}/leadgen_forms, so its id can go into metaConfig.leadFormId without opening Meta. The form is LIVE as soon as it is made: Meta has no draft or validate-only mode, and a form can be archived in Meta but never edited or deleted. A privacy policy link (https) and at least one of EMAIL, WORK_EMAIL, PHONE and WORK_PHONE_NUMBER are required; consent boxes are always shown unticked; the form is always hidden from people the ad did not target. Every input is checked before anything is sent, and anything outside the limits is a 400. Meta documents one length limit (link text, 70); every other limit is this service''s own. The Page comes from the connection and cannot be named. The connection''s credential first reads the Page''s own access token, used for this one request and never kept; a connection whose user lacks the ADVERTISE task, or a Page that has not accepted Meta''s lead ads terms, is a 400 with nothing sent. The Page is shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless META_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the form may have been created; check list-meta-lead-forms before trying again. A definite refusal by Meta is a 400 naming only Meta''s status and codes. Built from Meta''s documentation and never run live. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-meta-ads-lead-form
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-meta-ads-lead-form.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateMetaAdsLeadFormRequestBody'
+                        example:
+                            disclaimer:
+                                body: You can unsubscribe at any time.
+                                consents:
+                                    - required: false
+                                      text: Email me about KubeCon + CloudNativeCon
+                                    - required: false
+                                      text: Email me about KubeCon + CloudNativeCon
+                                    - required: false
+                                      text: Email me about KubeCon + CloudNativeCon
+                                title: Staying in touch
+                            follow_up_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                            intro:
+                                button_text: Continue
+                                content:
+                                    - One email when the call for proposals opens.
+                                style: PARAGRAPH_STYLE
+                                title: Hear when the KubeCon CFP opens
+                            locale: EN_US
+                            name: KubeCon NA CFP interest
+                            optimized_for_quality: false
+                            privacy_policy_link_text: Privacy policy
+                            privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
+                            questions:
+                                - label: What would you like to speak about?
+                                  options:
+                                    - "Yes"
+                                    - "No"
+                                  predefined_field: EMAIL
+                                  type: text
+                                - label: What would you like to speak about?
+                                  options:
+                                    - "Yes"
+                                    - "No"
+                                  predefined_field: EMAIL
+                                  type: text
+                                - label: What would you like to speak about?
+                                  options:
+                                    - "Yes"
+                                    - "No"
+                                  predefined_field: EMAIL
+                                  type: text
+                            thank_you:
+                                button_text: See the event
+                                button_type: VIEW_WEBSITE
+                                message: We'll be in touch.
+                                title: Thanks, you're on the list
+                                website_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            responses:
+                "201":
+                    description: Created response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MetaAdsLeadFormCreated'
+                            example:
+                                id: "1234567890123456"
+                                name: KubeCon NA CFP interest
+                                page_id: "102938475610293"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/lead-forms:
         get:
             tags:
@@ -37291,6 +37447,152 @@ components:
             required:
                 - config
                 - credentials
+        CreateMetaAdsLeadFormRequestBody:
+            type: object
+            properties:
+                disclaimer:
+                    $ref: '#/components/schemas/MetaAdsLeadFormDisclaimer'
+                follow_up_url:
+                    type: string
+                    description: 'Meta''s follow_up_action_url: an https URL of up to 2,000 characters (this service''s cap)'
+                    example: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                intro:
+                    $ref: '#/components/schemas/MetaAdsLeadFormIntro'
+                locale:
+                    type: string
+                    description: The form's language, one of Meta's form locales; omitted, EN_US
+                    example: EN_US
+                    enum:
+                        - EN_US
+                        - EN_GB
+                        - DE_DE
+                        - ES_ES
+                        - ES_LA
+                        - FR_FR
+                        - IT_IT
+                        - JA_JP
+                        - KO_KR
+                        - PT_BR
+                        - PT_PT
+                        - NL_NL
+                        - PL_PL
+                        - SV_SE
+                        - ZH_CN
+                        - ZH_HK
+                        - ZH_TW
+                        - AR_AR
+                        - CS_CZ
+                        - DA_DK
+                        - EL_GR
+                        - FI_FI
+                        - HE_IL
+                        - HI_IN
+                        - HU_HU
+                        - ID_ID
+                        - NB_NO
+                        - RO_RO
+                        - RU_RU
+                        - TH_TH
+                        - TR_TR
+                        - VI_VN
+                name:
+                    type: string
+                    description: 'The form''s name in Meta: 1-256 characters after trimming (this service''s cap)'
+                    example: KubeCon NA CFP interest
+                optimized_for_quality:
+                    type: boolean
+                    description: Meta's is_optimized_for_quality; omitted, false
+                    default: false
+                    example: false
+                privacy_policy_link_text:
+                    type: string
+                    description: 'The text of that link: 1-70 characters (Meta''s limit)'
+                    example: Privacy policy
+                privacy_policy_url:
+                    type: string
+                    description: 'The privacy policy link: an https URL of up to 2,000 characters (this service''s cap)'
+                    example: https://www.linuxfoundation.org/legal/privacy-policy
+                questions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaAdsLeadFormQuestion'
+                    description: 1-12 questions, at most 3 of them custom (this service's caps), including at least one contact field
+                    example:
+                        - label: What would you like to speak about?
+                          options:
+                            - "Yes"
+                            - "No"
+                          predefined_field: EMAIL
+                          type: text
+                        - label: What would you like to speak about?
+                          options:
+                            - "Yes"
+                            - "No"
+                          predefined_field: EMAIL
+                          type: text
+                        - label: What would you like to speak about?
+                          options:
+                            - "Yes"
+                            - "No"
+                          predefined_field: EMAIL
+                          type: text
+                    minItems: 1
+                    maxItems: 12
+                thank_you:
+                    $ref: '#/components/schemas/MetaAdsLeadFormThankYou'
+            description: Request body for create-meta-ads-lead-form.
+            example:
+                disclaimer:
+                    body: You can unsubscribe at any time.
+                    consents:
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                    title: Staying in touch
+                follow_up_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                intro:
+                    button_text: Continue
+                    content:
+                        - One email when the call for proposals opens.
+                    style: PARAGRAPH_STYLE
+                    title: Hear when the KubeCon CFP opens
+                locale: EN_US
+                name: KubeCon NA CFP interest
+                optimized_for_quality: false
+                privacy_policy_link_text: Privacy policy
+                privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
+                questions:
+                    - label: What would you like to speak about?
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      type: text
+                    - label: What would you like to speak about?
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      type: text
+                    - label: What would you like to speak about?
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      type: text
+                thank_you:
+                    button_text: See the event
+                    button_type: VIEW_WEBSITE
+                    message: We'll be in touch.
+                    title: Thanks, you're on the list
+                    website_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            required:
+                - name
+                - privacy_policy_url
+                - questions
         CreateMetaAdsRequestBody:
             type: object
             properties:
@@ -47893,6 +48195,205 @@ components:
             required:
                 - access_token
                 - app_secret
+        MetaAdsLeadFormConsent:
+            type: object
+            properties:
+                required:
+                    type: boolean
+                    description: Whether the person must tick it to submit. Omitted, false (always sent, since Meta's own default is true).
+                    default: false
+                    example: false
+                text:
+                    type: string
+                    description: 'The checkbox text: 1-500 characters after trimming (this service''s cap). The box is always shown unticked.'
+                    example: Email me about KubeCon + CloudNativeCon
+            example:
+                required: false
+                text: Email me about KubeCon + CloudNativeCon
+            required:
+                - text
+        MetaAdsLeadFormCreated:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: The new form's numeric id, in exactly the form metaConfig.leadFormId takes
+                    example: "1234567890123456"
+                name:
+                    type: string
+                    description: The form's name as sent
+                    example: KubeCon NA CFP interest
+                page_id:
+                    type: string
+                    description: 'The Facebook Page the form was created on: the Page of the connection a Meta create for this project uses'
+                    example: "102938475610293"
+            example:
+                id: "1234567890123456"
+                name: KubeCon NA CFP interest
+                page_id: "102938475610293"
+            required:
+                - page_id
+                - id
+                - name
+        MetaAdsLeadFormDisclaimer:
+            type: object
+            properties:
+                body:
+                    type: string
+                    description: 'The disclaimer''s text: 1-2,000 characters after trimming (this service''s cap)'
+                    example: You can unsubscribe at any time.
+                consents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaAdsLeadFormConsent'
+                    description: Up to 5 consent checkboxes (this service's cap)
+                    example:
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                    maxItems: 5
+                title:
+                    type: string
+                    description: 'The disclaimer''s title: 1-60 characters after trimming (this service''s cap)'
+                    example: Staying in touch
+            example:
+                body: You can unsubscribe at any time.
+                consents:
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                title: Staying in touch
+            required:
+                - title
+                - body
+        MetaAdsLeadFormIntro:
+            type: object
+            properties:
+                button_text:
+                    type: string
+                    description: 'The button to the questions: 1-30 characters (this service''s cap)'
+                    example: Continue
+                content:
+                    type: array
+                    items:
+                        type: string
+                        example: Sed et libero corrupti.
+                    description: 1-5 lines of 1-300 characters (this service's caps)
+                    example:
+                        - One email when the call for proposals opens.
+                    minItems: 1
+                    maxItems: 5
+                style:
+                    type: string
+                    description: How the content is laid out; omitted, PARAGRAPH_STYLE
+                    example: PARAGRAPH_STYLE
+                    enum:
+                        - PARAGRAPH_STYLE
+                        - LIST_STYLE
+                title:
+                    type: string
+                    description: 'The headline: 1-60 characters after trimming (this service''s cap)'
+                    example: Hear when the KubeCon CFP opens
+            example:
+                button_text: Continue
+                content:
+                    - One email when the call for proposals opens.
+                style: PARAGRAPH_STYLE
+                title: Hear when the KubeCon CFP opens
+            required:
+                - title
+                - content
+        MetaAdsLeadFormQuestion:
+            type: object
+            properties:
+                label:
+                    type: string
+                    description: 'The custom question: 1-100 characters after trimming (this service''s cap). Required with `type`, refused with `predefined_field`.'
+                    example: What would you like to speak about?
+                options:
+                    type: array
+                    items:
+                        type: string
+                        example: Molestias aliquid expedita.
+                    description: 'multiple_choice only: 2-15 distinct options of 1-100 characters (this service''s caps)'
+                    example:
+                        - "Yes"
+                        - "No"
+                    maxItems: 15
+                predefined_field:
+                    type: string
+                    description: A profile field Meta words and can prefill. Give this or `type`, not both; each field at most once.
+                    example: EMAIL
+                    enum:
+                        - EMAIL
+                        - FULL_NAME
+                        - FIRST_NAME
+                        - LAST_NAME
+                        - PHONE
+                        - WORK_EMAIL
+                        - WORK_PHONE_NUMBER
+                        - COMPANY_NAME
+                        - JOB_TITLE
+                        - CITY
+                        - STATE
+                        - COUNTRY
+                        - ZIP
+                        - POST_CODE
+                type:
+                    type: string
+                    description: 'A custom question: text or multiple_choice. At most 3 custom questions per form (this service''s cap).'
+                    example: text
+                    enum:
+                        - text
+                        - multiple_choice
+            example:
+                label: What would you like to speak about?
+                options:
+                    - "Yes"
+                    - "No"
+                predefined_field: EMAIL
+                type: text
+        MetaAdsLeadFormThankYou:
+            type: object
+            properties:
+                button_text:
+                    type: string
+                    description: 'The button label: 1-30 characters (this service''s cap)'
+                    example: See the event
+                button_type:
+                    type: string
+                    description: VIEW_WEBSITE (needs button_text and website_url) or NONE (takes neither)
+                    example: VIEW_WEBSITE
+                    enum:
+                        - VIEW_WEBSITE
+                        - NONE
+                message:
+                    type: string
+                    description: 'The text: 1-300 characters (this service''s cap)'
+                    example: We'll be in touch.
+                title:
+                    type: string
+                    description: 'The headline: 1-60 characters after trimming (this service''s cap)'
+                    example: Thanks, you're on the list
+                website_url:
+                    type: string
+                    description: 'Where the button goes: an https URL of up to 2,000 characters (this service''s cap)'
+                    example: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            example:
+                button_text: See the event
+                button_type: VIEW_WEBSITE
+                message: We'll be in touch.
+                title: Thanks, you're on the list
+                website_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            required:
+                - title
+                - button_type
         MetaCustomAudience:
             type: object
             properties:

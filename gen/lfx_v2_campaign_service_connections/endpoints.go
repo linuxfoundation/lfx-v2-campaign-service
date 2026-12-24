@@ -94,6 +94,7 @@ type Endpoints struct {
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
 	ForecastLinkedinAdsAudience             goa.Endpoint
 	EstimateMetaAdsAudience                 goa.Endpoint
+	CreateMetaAdsLeadForm                   goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
 	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
@@ -208,6 +209,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
 		EstimateMetaAdsAudience:                 NewEstimateMetaAdsAudienceEndpoint(s, a.JWTAuth),
+		CreateMetaAdsLeadForm:                   NewCreateMetaAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
@@ -320,6 +322,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
 	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
 	e.EstimateMetaAdsAudience = m(e.EstimateMetaAdsAudience)
+	e.CreateMetaAdsLeadForm = m(e.CreateMetaAdsLeadForm)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
 	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
@@ -2189,6 +2192,30 @@ func NewEstimateMetaAdsAudienceEndpoint(s Service, authJWTFn security.AuthJWTFun
 			return nil, err
 		}
 		return s.EstimateMetaAdsAudience(ctx, p)
+	}
+}
+
+// NewCreateMetaAdsLeadFormEndpoint returns an endpoint function that calls the
+// method "create-meta-ads-lead-form" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateMetaAdsLeadFormEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateMetaAdsLeadFormPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateMetaAdsLeadForm(ctx, p)
 	}
 }
 

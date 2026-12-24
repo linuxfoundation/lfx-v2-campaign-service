@@ -108,6 +108,7 @@ func TestNonUploadRoutes_RejectOversizeBodyBeforeDecoding(t *testing.T) {
 	// The same for the LinkedIn lead form create (#1067), gated by gateCreateRoute.
 	t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, "true")
 	t.Setenv(constants.EnvLinkedInAdsConversionCreateEnabled, "true")
+	t.Setenv(constants.EnvMetaLeadFormCreateEnabled, "true")
 
 	// One byte over the non-upload cap and far under the upload one, so the test fails against
 	// a single global 42 MiB cap and pins the exact boundary.

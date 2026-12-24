@@ -198,6 +198,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	encodeConversionErr := connsvcsvr.EncodeCreateLinkedinAdsConversionRuleError(nonEchoingResponseEncoder, nil)
 	connServer.CreateLinkedinAdsConversionRule = gateCreateRoute(service.LinkedInConversionCreateEnabled, service.LinkedInConversionCreateDisabledError,
 		encodeConversionErr, refuseMalformedAccountQuery(encodeConversionErr, connServer.CreateLinkedinAdsConversionRule))
+	// The Meta Instant Form create (#1149) is gated before decoding the same way. It takes no
+	// account_id: the Page is always the connection's.
+	connServer.CreateMetaAdsLeadForm = gateCreateRoute(service.MetaLeadFormCreateEnabled, service.MetaLeadFormCreateDisabledError,
+		connsvcsvr.EncodeCreateMetaAdsLeadFormError(nonEchoingResponseEncoder, nil), connServer.CreateMetaAdsLeadForm)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

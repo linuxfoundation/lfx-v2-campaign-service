@@ -1283,7 +1283,8 @@ app:
     # Instant Form that turns the leads objective into an OUTCOME_LEADS lead ad
     # (LEAD_GENERATION ad set, the form on every creative). The form is read
     # before anything is created and must be an active form of the connection's
-    # Page; this service never creates a form or accepts lead terms. Sending it
+    # Page; a campaign create never creates a form, and this service never
+    # accepts lead terms. Sending it
     # needs global_marketing_ops (the shared LF Page holds every foundation's
     # forms). Off by
     # default until the payload is verified against a live ad account; set
@@ -1292,6 +1293,20 @@ app:
     # It also gates GET /projects/{p}/meta-ads/lead-forms, the form picker read
     # (global_marketing_ops; 400 while off).
     META_LEAD_FORMS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta Instant Form create (#1149),
+    # POST /projects/{project_id}/meta-ads/lead-form-creations (Meta
+    # POST /{page_id}/leadgen_forms): a form on the Facebook Page of the
+    # connection a Meta create uses, whose id then goes into
+    # metaConfig.leadFormId (which needs META_LEAD_FORMS_ENABLED too). The form
+    # is live at once and can be archived but never deleted. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. The connection's user needs the ADVERTISE task on the Page, and
+    # the Page must have accepted Meta's lead ads terms. Built from Meta's docs
+    # and never run live. While off, the create answers 400 before the body is
+    # read. Any value other than "true" is treated as off.
+    META_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
     # Opt this deployment IN to Meta video ads (#550 gap 9):
