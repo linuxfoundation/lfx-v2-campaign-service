@@ -225,6 +225,12 @@ when the check cannot be made), because the shared LF Page holds every foundatio
 same flag gates `GET /projects/{p}/meta-ads/lead-forms`, the form picker read, which is also a
 `global_marketing_ops` read.
 
+`META_LEAD_FORM_CREATE_ENABLED` defaults to `"false"` (#1149) and gates the Meta Instant Form create
+(`POST .../meta-ads/lead-form-creations`), which makes a live form on the connection's Page that can
+never be deleted. Off, it answers 400 before the body is read. Only exactly `"true"` enables it. It
+needs `global_marketing_ops`, checked at the gateway and in the service. Built from Meta's docs and
+never run live.
+
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a
 create naming one is refused with a 400 before any job exists. See

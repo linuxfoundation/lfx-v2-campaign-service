@@ -330,6 +330,10 @@ type Client struct {
 	// estimate-meta-ads-audience endpoint.
 	EstimateMetaAdsAudienceDoer goahttp.Doer
 
+	// CreateMetaAdsLeadForm Doer is the HTTP client used to make requests to the
+	// create-meta-ads-lead-form endpoint.
+	CreateMetaAdsLeadFormDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -541,6 +545,7 @@ func NewClient(
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		EstimateMetaAdsAudienceDoer:                 doer,
+		CreateMetaAdsLeadFormDoer:                   doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2472,6 +2477,30 @@ func (c *Client) EstimateMetaAdsAudience() goa.Endpoint {
 		resp, err := c.EstimateMetaAdsAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateMetaAdsLeadForm returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form server.
+func (c *Client) CreateMetaAdsLeadForm() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateMetaAdsLeadFormRequest(c.encoder)
+		decodeResponse = DecodeCreateMetaAdsLeadFormResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateMetaAdsLeadFormRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateMetaAdsLeadFormDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
 		}
 		return decodeResponse(resp)
 	}

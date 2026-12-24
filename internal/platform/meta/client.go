@@ -2979,8 +2979,8 @@ type CampaignInput struct {
 	// (NormalizeAdSchedule).
 	AdSchedule *AdSchedule
 	// LeadFormID is an existing Instant Form of the connection's Page (metaConfig.leadFormId, #550
-	// gap 8), created in Ads Manager with the Page's lead terms already accepted; this service never
-	// creates a form or accepts terms. Only with the leads objective: the campaign is then
+	// gap 8), made in Ads Manager or by CreateLeadForm (#1149), with the Page's lead terms already
+	// accepted; CreateCampaign never creates a form, and this service never accepts terms. Only with the leads objective: the campaign is then
 	// OUTCOME_LEADS, the ad set a LEAD_GENERATION ad set with destination ON_AD, and every creative's
 	// button opens the form. Empty keeps leads' interim website-traffic mapping, unless
 	// ConversionEvent or CustomConversionID is set. The id shape is

@@ -189,7 +189,7 @@ never complete.
 
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
 It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`:
-`linkedin-ads/audience-forecast` and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
+`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
 so only its top level is checked for unknown keys). Such a body is decoded with `DisallowUnknownFields` and must
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
@@ -206,6 +206,10 @@ cap) passes through unchanged.
 A dotted `nonNullKeys` entry names a key inside an object: the forecast lists `bid_pricing` and
 each of its keys (#1005), so a null `objective` is refused as the create refuses it
 (`checkObjectiveShape`) rather than priced as the strategy's default.
+
+`meta-ads/lead-form-creations` (#1149) is strict too, with `noNulls`: a null at any depth is refused. A Meta
+form is live at once and can never be edited, so a misspelled `disclaimer`, or a consent whose `required`
+is null, must not publish a form without its consent text.
 
 ## Repeated JSON keys (`duplicate_keys.go`, cs#850)
 
