@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // TestReadCampaignFlights pins #1122: one AdGroups/QueryByCampaignId read per campaign, folded
@@ -97,4 +100,67 @@ func TestReadCampaignFlights_NoIDsNoCall(t *testing.T) {
 	if got := c.ReadCampaignFlights(context.Background(), nil); got == nil || len(got) != 0 {
 		t.Errorf("got %+v, want a non-nil empty map", got)
 	}
+}
+
+// TestReadCampaignFlights_Limits pins the two bounds that protect every monitor request: at most
+// monitorFlightConcurrency reads are in flight at once, and the whole read gives up at its budget
+// (a quarter of the caller's remaining deadline here), answering with what it has.
+func TestReadCampaignFlights_Limits(t *testing.T) {
+	t.Run("at most four reads at once", func(t *testing.T) {
+		m := newMonitorServer(t)
+		var inFlight, peak atomic.Int32
+		m.srv.Config.Handler.(*http.ServeMux).HandleFunc("/CampaignManagement/v13/AdGroups/QueryByCampaignId", func(w http.ResponseWriter, _ *http.Request) {
+			n := inFlight.Add(1)
+			for {
+				p := peak.Load()
+				if n <= p || peak.CompareAndSwap(p, n) {
+					break
+				}
+			}
+			time.Sleep(30 * time.Millisecond)
+			inFlight.Add(-1)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"AdGroups":[]}`)
+		})
+		c := newMonitorClient(t, m)
+		ids := make([]string, 12)
+		for i := range ids {
+			ids[i] = strconv.Itoa(100 + i)
+		}
+		got := c.ReadCampaignFlights(context.Background(), ids)
+		if len(got) != len(ids) {
+			t.Errorf("read %d of %d flights, want all", len(got), len(ids))
+		}
+		if p := peak.Load(); p > monitorFlightConcurrency || p < 2 {
+			t.Errorf("peak concurrent reads = %d, want between 2 and %d", p, monitorFlightConcurrency)
+		}
+	})
+	t.Run("gives up at its budget", func(t *testing.T) {
+		m := newMonitorServer(t)
+		// Released at cleanup, which runs before the server's own Close (cleanups run last-in
+		// first-out), so shutting the server down does not wait on a stalled handler.
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) })
+		m.srv.Config.Handler.(*http.ServeMux).HandleFunc("/CampaignManagement/v13/AdGroups/QueryByCampaignId", func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-r.Context().Done():
+			case <-release:
+			}
+			_, _ = io.WriteString(w, `{"AdGroups":[]}`)
+		})
+		c := newMonitorClient(t, m)
+		ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		got := c.ReadCampaignFlights(ctx, []string{"1", "2"})
+		if elapsed := time.Since(start); elapsed > 600*time.Millisecond {
+			t.Errorf("flight read took %v, want it bounded by a quarter of the 800ms deadline", elapsed)
+		}
+		if len(got) != 0 {
+			t.Errorf("got %+v, want no flights from reads that ran out of time", got)
+		}
+		if ctx.Err() != nil {
+			t.Errorf("the flight read used the caller's whole deadline")
+		}
+	})
 }

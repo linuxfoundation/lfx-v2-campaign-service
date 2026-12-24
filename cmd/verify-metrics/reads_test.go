@@ -159,6 +159,7 @@ func TestAllowedRequest_PerReadAndProvider(t *testing.T) {
 		msPoll       = "/Reporting/v13/GenerateReport/Poll"
 		msQuery      = "/CampaignManagement/v13/Campaigns/QueryByAccountId"
 		msAccount    = "/CustomerManagement/v13/Account/Query"
+		msAdGroups   = "/CampaignManagement/v13/AdGroups/QueryByCampaignId"
 		xStatsJob    = "/12/stats/jobs/accounts/18ce54d4x5t"
 	)
 	rd, ms, x := model.ProviderRedditAds, model.ProviderMicrosoftAds, model.ProviderTwitterAds
@@ -200,6 +201,10 @@ func TestAllowedRequest_PerReadAndProvider(t *testing.T) {
 		{readAccountMonitor, ms, http.MethodPost, msAccount, true},
 		{readAccountMonitor, ms, http.MethodPost, msSubmit, true},
 		{readAccountMonitor, ms, http.MethodPost, msPoll, true},
+		{readAccountMonitor, ms, http.MethodPost, msAdGroups, true},
+		{readAccountMonitor, ms, http.MethodPost, "/CampaignManagement/v13/AdGroups", false},
+		{readMetrics, ms, http.MethodPost, msAdGroups, false},
+		{readAccountMonitor, x, http.MethodPost, msAdGroups, false},
 		{readAccountMonitor, ms, http.MethodPost, xStatsJob, false},
 		{readAccountMonitor, x, http.MethodPost, xStatsJob, true},
 		{readAccountMonitor, x, http.MethodPost, msQuery, false},
@@ -523,6 +528,11 @@ func fakeMicrosoftWith(t *testing.T, o fakeMSOptions) (*httptest.Server, *atomic
 				o.monitorHits.Add(1)
 			}
 			_, _ = io.WriteString(w, `{"Campaigns":[{"Id":111,"Name":"Search A","Status":"Active","CampaignType":"Search","BudgetType":"DailyBudgetStandard","DailyBudget":50.5,"BudgetId":null}],"PartialErrors":null}`)
+		case strings.HasSuffix(r.URL.Path, "/CampaignManagement/v13/AdGroups/QueryByCampaignId"):
+			if o.monitorHits != nil {
+				o.monitorHits.Add(1)
+			}
+			_, _ = io.WriteString(w, `{"AdGroups":[{"Id":9,"StartDate":{"Day":1,"Month":9,"Year":2026},"EndDate":null}],"PartialErrors":null}`)
 		case strings.HasSuffix(r.URL.Path, "/CustomerManagement/v13/Account/Query"):
 			if o.monitorHits != nil {
 				o.monitorHits.Add(1)
@@ -613,8 +623,8 @@ func TestRun_MicrosoftAudiencePollsUntilTheReportFinishes(t *testing.T) {
 	}
 }
 
-// The account monitor's POSTs that no other read needs (the campaign query and the currency
-// read) pass the recorder that run actually builds: a recorder left on another read's
+// The account monitor's POSTs that no other read needs (the campaign query, the currency read
+// and the ad group flight read, #1122) pass the recorder that run actually builds: a recorder left on another read's
 // allowlist would refuse them and fail the run.
 func TestRun_MicrosoftAccountMonitorSendsItsOwnPOSTs(t *testing.T) {
 	t.Setenv(constants.EnvMicrosoftMetricsEnabled, "")
@@ -632,10 +642,10 @@ func TestRun_MicrosoftAccountMonitorSendsItsOwnPOSTs(t *testing.T) {
 		t.Fatalf("exit = %d, output:\n%s", code, all)
 	}
 	assertNoSecrets(t, all)
-	if hits.Load() < 2 || refused.Load() != 0 {
-		t.Errorf("monitor POSTs reached the fake %d time(s), refused=%d; want the campaign query and the currency read", hits.Load(), refused.Load())
+	if hits.Load() < 3 || refused.Load() != 0 {
+		t.Errorf("monitor POSTs reached the fake %d time(s), refused=%d; want the campaign query, the currency read and the flight read", hits.Load(), refused.Load())
 	}
-	for _, want := range []string{`"PlatformCampaignID": "111"`, `"Impressions": 200`, `"Currency": "USD"`, `"MetricsPending": false`, "ActionItems"} {
+	for _, want := range []string{`"PlatformCampaignID": "111"`, `"StartDate": "2026-09-01"`, `"Impressions": 200`, `"Currency": "USD"`, `"MetricsPending": false`, "ActionItems"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("stdout missing %q:\n%s", want, stdout.String())
 		}
