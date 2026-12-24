@@ -76,7 +76,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`,
    `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`, `linkedin-ads/audiences`,
    `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`,
-   `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, ruled by `marketing-ops-api` below.
+   `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/custom-conversions`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, ruled by `marketing-ops-api` below.
    The Meta targeting search, `meta-ads/targeting-search` (#550), stays here: it answers Meta's own
    taxonomy, the same for every token, and `TestMetaTargetingSearchIsACampaignManagerRead` pins it
    to `project-api` and off `marketing-ops-api`.
@@ -115,6 +115,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `GET /projects/:projectId/meta-ads/lead-forms` (#550),
    `GET /projects/:projectId/meta-ads/pixels` (#834),
    `GET /projects/:projectId/meta-ads/instagram-accounts` (#1130),
+   `GET /projects/:projectId/meta-ads/custom-conversions` (#1138),
    `GET /projects/:projectId/meta-ads/publisher-block-lists` (#835) and
    `GET /projects/:projectId/meta-ads/spending-limit` (#1036) only. The Google four list every
    foundation's conversion actions, audiences, user lists and shared negative keyword lists on the
@@ -122,6 +123,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    the Reddit, X and Meta ones every foundation's custom audiences on the shared Reddit, X or
    Meta ad account, the Meta pixel list every foundation's pixels on the shared Meta ad account,
    the Meta Instagram account list every foundation's Instagram accounts on the same account,
+   the Meta custom conversion list every foundation's custom conversions on the same account,
    the Meta Publisher Block List list every foundation's block lists on the same account,
    the Meta spending limit that account's limit and spend, every foundation's campaigns included,
    and the Microsoft two every foundation's remarketing lists and conversion goals
@@ -155,6 +157,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `TestMetaSpendingLimitIsAMarketingOpsRead` does the same for `meta-ads/spending-limit` (#1036),
    `TestMetaPixelsIsAMarketingOpsRead` does the same for `meta-ads/pixels` (#834),
    `TestMetaInstagramAccountsIsAMarketingOpsRead` does the same for `meta-ads/instagram-accounts` (#1130),
+   `TestMetaCustomConversionsIsAMarketingOpsRead` does the same for `meta-ads/custom-conversions` (#1138),
    `TestTwitterCustomAudiencesIsAMarketingOpsRead` does the same for
    `twitter-ads/custom-audiences` (and that `twitter-ads/audience`, the insights read, stays on
    `project-api`), `TestMicrosoftRemarketingListsIsAMarketingOpsRead` does the same for

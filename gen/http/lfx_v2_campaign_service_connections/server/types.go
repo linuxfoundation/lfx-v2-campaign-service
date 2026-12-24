@@ -1119,6 +1119,20 @@ type ListMetaInstagramAccountsResponseBody struct {
 	InstagramAccountCount int `form:"instagram_account_count" json:"instagram_account_count" xml:"instagram_account_count"`
 }
 
+// ListMetaCustomConversionsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body.
+type ListMetaCustomConversionsResponseBody struct {
+	// The Meta ad account the custom conversions were read from: the account a
+	// Meta create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every custom conversion of the account, archived and unavailable ones
+	// included, sorted by name (ignoring case), then id
+	CustomConversions []*MetaCustomConversionResponseBody `form:"custom_conversions" json:"custom_conversions" xml:"custom_conversions"`
+	// How many custom conversions are in `custom_conversions`
+	CustomConversionCount int `form:"custom_conversion_count" json:"custom_conversion_count" xml:"custom_conversion_count"`
+}
+
 // GetMetaAccountSpendingLimitResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body.
@@ -5494,6 +5508,66 @@ type ListMetaInstagramAccountsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaCustomConversionsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "BadRequest" error.
+type ListMetaCustomConversionsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaCustomConversionsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ListMetaCustomConversionsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaCustomConversionsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ListMetaCustomConversionsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaCustomConversionsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "NotFound" error.
+type ListMetaCustomConversionsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaCustomConversionsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ListMetaCustomConversionsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaCustomConversionsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-custom-conversions"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ListMetaCustomConversionsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body for the
@@ -9024,6 +9098,31 @@ type MetaInstagramAccountResponseBody struct {
 	Username string `form:"username" json:"username" xml:"username"`
 }
 
+// MetaCustomConversionResponseBody is used to define fields on response body
+// types.
+type MetaCustomConversionResponseBody struct {
+	// The custom conversion's Meta id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The custom conversion's name. Not an identifier; empty when Meta sent none.
+	Name string `form:"name" json:"name" xml:"name"`
+	// The event the custom conversion counts as, in Meta's own words (PURCHASE,
+	// LEAD, OTHER, ...). A value this service does not know is returned as it is.
+	// Absent when Meta sent none, or a value that is not an upper-case token of at
+	// most 64 characters.
+	CustomEventType *string `form:"custom_event_type,omitempty" json:"custom_event_type,omitempty" xml:"custom_event_type,omitempty"`
+	// The pixel that sends the events. Absent when Meta sent no pixel.
+	PixelID *string `form:"pixel_id,omitempty" json:"pixel_id,omitempty" xml:"pixel_id,omitempty"`
+	// When the custom conversion last fired, in UTC. Absent when Meta reported
+	// none.
+	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
+	// Whether the custom conversion is archived. Absent when Meta did not say,
+	// which is unknown, not false.
+	IsArchived *bool `form:"is_archived,omitempty" json:"is_archived,omitempty" xml:"is_archived,omitempty"`
+	// Whether Meta reports the custom conversion as unavailable. Absent when Meta
+	// did not say, which is unknown, not false.
+	IsUnavailable *bool `form:"is_unavailable,omitempty" json:"is_unavailable,omitempty" xml:"is_unavailable,omitempty"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -11462,6 +11561,29 @@ func NewListMetaInstagramAccountsResponseBody(res *lfxv2campaignserviceconnectio
 		}
 	} else {
 		body.InstagramAccounts = []*MetaInstagramAccountResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsResponseBody builds the HTTP response body from
+// the result of the "list-meta-custom-conversions" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsResponseBody(res *lfxv2campaignserviceconnections.MetaCustomConversions) *ListMetaCustomConversionsResponseBody {
+	body := &ListMetaCustomConversionsResponseBody{
+		AccountID:             res.AccountID,
+		CustomConversionCount: res.CustomConversionCount,
+	}
+	if res.CustomConversions != nil {
+		body.CustomConversions = make([]*MetaCustomConversionResponseBody, len(res.CustomConversions))
+		for i, val := range res.CustomConversions {
+			if val == nil {
+				body.CustomConversions[i] = nil
+				continue
+			}
+			body.CustomConversions[i] = marshalLfxv2campaignserviceconnectionsMetaCustomConversionToMetaCustomConversionResponseBody(val)
+		}
+	} else {
+		body.CustomConversions = []*MetaCustomConversionResponseBody{}
 	}
 	return body
 }
@@ -16540,6 +16662,72 @@ func NewListMetaInstagramAccountsUnauthorizedResponseBody(res *lfxv2campaignserv
 	return body
 }
 
+// NewListMetaCustomConversionsBadRequestResponseBody builds the HTTP response
+// body from the result of the "list-meta-custom-conversions" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaCustomConversionsBadRequestResponseBody {
+	body := &ListMetaCustomConversionsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-meta-custom-conversions" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaCustomConversionsServiceUnavailableResponseBody {
+	body := &ListMetaCustomConversionsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "list-meta-custom-conversions" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaCustomConversionsInternalServerErrorResponseBody {
+	body := &ListMetaCustomConversionsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-meta-custom-conversions" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaCustomConversionsNotFoundResponseBody {
+	body := &ListMetaCustomConversionsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-meta-custom-conversions" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaCustomConversionsPayloadTooLargeResponseBody {
+	body := &ListMetaCustomConversionsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaCustomConversionsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-meta-custom-conversions" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaCustomConversionsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaCustomConversionsUnauthorizedResponseBody {
+	body := &ListMetaCustomConversionsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMetaAccountSpendingLimitBadRequestResponseBody builds the HTTP
 // response body from the result of the "get-meta-account-spending-limit"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -20540,6 +20728,17 @@ func NewListMetaPixelsPayload(projectID string, bearerToken *string) *lfxv2campa
 // endpoint payload.
 func NewListMetaInstagramAccountsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaCustomConversionsPayload builds a
+// lfx-v2-campaign-service-connections service list-meta-custom-conversions
+// endpoint payload.
+func NewListMetaCustomConversionsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

@@ -242,6 +242,10 @@ type Client struct {
 	// the list-meta-instagram-accounts endpoint.
 	ListMetaInstagramAccountsDoer goahttp.Doer
 
+	// ListMetaCustomConversions Doer is the HTTP client used to make requests to
+	// the list-meta-custom-conversions endpoint.
+	ListMetaCustomConversionsDoer goahttp.Doer
+
 	// GetMetaAccountSpendingLimit Doer is the HTTP client used to make requests to
 	// the get-meta-account-spending-limit endpoint.
 	GetMetaAccountSpendingLimitDoer goahttp.Doer
@@ -511,6 +515,7 @@ func NewClient(
 		ListMetaPublisherBlockListsDoer:             doer,
 		ListMetaPixelsDoer:                          doer,
 		ListMetaInstagramAccountsDoer:               doer,
+		ListMetaCustomConversionsDoer:               doer,
 		GetMetaAccountSpendingLimitDoer:             doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
@@ -1917,6 +1922,31 @@ func (c *Client) ListMetaInstagramAccounts() goa.Endpoint {
 		resp, err := c.ListMetaInstagramAccountsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaCustomConversions returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service list-meta-custom-conversions
+// server.
+func (c *Client) ListMetaCustomConversions() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaCustomConversionsRequest(c.encoder)
+		decodeResponse = DecodeListMetaCustomConversionsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaCustomConversionsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaCustomConversionsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
 		}
 		return decodeResponse(resp)
 	}
