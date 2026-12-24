@@ -271,7 +271,7 @@ func TestCheckMetaSlotMime(t *testing.T) {
 		{model.MimeTypePDF, true, "it is not an MP4 video"},
 		{model.MimeTypePNG, true, "it is not an MP4 video"},
 	} {
-		err := checkMetaSlotMime(0, "a1", tc.mime, tc.video)
+		err := checkMetaSlotMime("variant", 0, "a1", tc.mime, tc.video)
 		if tc.want == "" {
 			if err != nil {
 				t.Errorf("%s video=%v refused: %v", tc.mime, tc.video, err)

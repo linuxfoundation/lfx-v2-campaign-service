@@ -98,6 +98,10 @@ type metaConfig struct {
 	// <page id>_<post id>. Refused without that format, and while META_BOOST_POST_ENABLED is not
 	// "true" (checkMetaBoost).
 	BoostPost string `json:"boostPost,omitempty"`
+	// DynamicCreative makes one ad from several images and texts (#1154), in place of Variants;
+	// meta.NormalizeDynamicCreative's rules. Refused while META_DYNAMIC_CREATIVE_ENABLED is not "true"
+	// (checkMetaDynamicCreative). Null or absent changes nothing.
+	DynamicCreative *meta.DynamicCreative `json:"dynamicCreative,omitempty"`
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
@@ -440,9 +444,12 @@ func checkMetaCardLinks(cfg metaConfig) error {
 	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
-// metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel or a
-// boost.
+// metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel, a
+// boost or a dynamic creative.
 func metaRequestedAds(cfg metaConfig) int {
+	if cfg.DynamicCreative != nil {
+		return 1
+	}
 	if f, err := meta.NormalizeFormat(cfg.Format); err == nil && f != meta.FormatSingle {
 		return 1
 	}
@@ -795,6 +802,11 @@ const maxAssetIDInError = 64
 // idempotent). That asymmetry is deliberate: it used to be the caller's job on both paths, and
 // the result was a leak on every error arm.
 func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.CampaignBrief, variants []meta.AdVariant) ([]meta.AdVariant, func(), error) {
+	return d.resolveNamedAssets(ctx, brief, variants, "variant")
+}
+
+// resolveNamedAssets is resolveVariantAssets with the word its refusals call an entry by.
+func (d *MetaDispatcher) resolveNamedAssets(ctx context.Context, brief *model.CampaignBrief, variants []meta.AdVariant, what string) ([]meta.AdVariant, func(), error) {
 	out := make([]meta.AdVariant, len(variants))
 	copy(out, variants)
 	// Resolved assets are CACHED BY ID for the duration of this call, which is what makes
@@ -865,7 +877,7 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		}
 		parsed, perr := uuid.Parse(assetID)
 		if perr != nil {
-			return domain.PreflightRefusalf("meta variant %d references creative asset %s, which is not a valid asset id", i+1, domain.CallerValue(assetID))
+			return domain.PreflightRefusalf("meta %s %d references creative asset %s, which is not a valid asset id", what, i+1, domain.CallerValue(assetID))
 		}
 		// CANONICALIZE before the id is used as a cache key or a lookup value.
 		//
@@ -886,7 +898,7 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		if b, seen := byID[assetID]; seen {
 			// Already resolved for an earlier variant: no second read, no second buffer,
 			// and no second charge against the aggregate budget.
-			if err := checkMetaSlotMime(i, assetID, mimeByID[assetID], video); err != nil {
+			if err := checkMetaSlotMime(what, i, assetID, mimeByID[assetID], video); err != nil {
 				return err
 			}
 			if video {
@@ -897,7 +909,7 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 			return nil
 		}
 		if d.creatives == nil {
-			return domain.PreflightRefusalf("meta variant %d references creative asset %s but the creative-asset store is not configured", i+1, assetID)
+			return domain.PreflightRefusalf("meta %s %d references creative asset %s but the creative-asset store is not configured", what, i+1, assetID)
 		}
 		// PRICE THE ASSET BEFORE LOADING IT.
 		//
@@ -908,9 +920,9 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		size, serr := d.creatives.GetAssetSize(ctx, brief.ProjectID, brief.ID, assetID)
 		if serr != nil {
 			if errors.Is(serr, domain.ErrNotFound) {
-				return domain.PreflightRefusalf("meta variant %d references creative asset %s, which does not exist for this brief", i+1, assetID)
+				return domain.PreflightRefusalf("meta %s %d references creative asset %s, which does not exist for this brief", what, i+1, assetID)
 			}
-			return fmt.Errorf("meta variant %d: size creative asset %s: %w", i+1, assetID, serr)
+			return fmt.Errorf("meta %s %d: size creative asset %s: %w", what, i+1, assetID, serr)
 		}
 
 		// The PER-DISPATCH ceiling, now also applied before the read rather than after it. The
@@ -918,8 +930,8 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		// "peak is the cap plus one asset" overshoot is gone.
 		totalBytes += size
 		if totalBytes > maxVariantAssetBytes {
-			return domain.PreflightRefusalf("meta variants reference more than %d bytes of distinct creative assets (%d bytes at variant %d); split the campaign or reuse fewer assets",
-				maxVariantAssetBytes, totalBytes, i+1)
+			return domain.PreflightRefusalf("meta %ss reference more than %d bytes of distinct creative assets (%d bytes at %s %d); split the campaign or reuse fewer assets",
+				what, maxVariantAssetBytes, totalBytes, what, i+1)
 		}
 
 		// AGGREGATE reservation for THIS asset, taken before it is loaded. Charged incrementally
@@ -933,9 +945,9 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		asset, gerr := d.creatives.GetAsset(ctx, brief.ProjectID, brief.ID, assetID)
 		if gerr != nil {
 			if errors.Is(gerr, domain.ErrNotFound) {
-				return domain.PreflightRefusalf("meta variant %d references creative asset %s, which does not exist for this brief", i+1, assetID)
+				return domain.PreflightRefusalf("meta %s %d references creative asset %s, which does not exist for this brief", what, i+1, assetID)
 			}
-			return fmt.Errorf("meta variant %d: load creative asset %s: %w", i+1, assetID, gerr)
+			return fmt.Errorf("meta %s %d: load creative asset %s: %w", what, i+1, assetID, gerr)
 		}
 		// The reservation was priced from byte_size; the CHECK on that column
 		// (migration 000029) ties it to octet_length(bytes), so the two agree by construction.
@@ -950,9 +962,9 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 			if video {
 				kind = "video"
 			}
-			return domain.PreflightRefusalf("meta variant %d references creative asset %s, which has no stored %s bytes", i+1, assetID, kind)
+			return domain.PreflightRefusalf("meta %s %d references creative asset %s, which has no stored %s bytes", what, i+1, assetID, kind)
 		}
-		if err := checkMetaSlotMime(i, assetID, asset.MimeType, video); err != nil {
+		if err := checkMetaSlotMime(what, i, assetID, asset.MimeType, video); err != nil {
 			return err
 		}
 		byID[assetID] = asset.Bytes
@@ -986,12 +998,12 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 // checkMetaSlotMime refuses an asset in the wrong slot before anything is created: anything but
 // an image — a video (model.MimeTypeMP4) or a PDF document (#665) — named as a variant's image, or
 // anything but a video named as its video (#550 gap 9).
-func checkMetaSlotMime(i int, assetID, mime string, video bool) error {
+func checkMetaSlotMime(what string, i int, assetID, mime string, video bool) error {
 	if video && mime != model.MimeTypeMP4 {
-		return domain.PreflightRefusalf("meta variant %d references creative asset %s as its video, but it is not an MP4 video", i+1, assetID)
+		return domain.PreflightRefusalf("meta %s %d references creative asset %s as its video, but it is not an MP4 video", what, i+1, assetID)
 	}
 	if !video && !model.IsImageMimeType(mime) {
-		return domain.PreflightRefusalf("meta variant %d references creative asset %s, which is %s, not an image", i+1, assetID, model.AssetKindPhrase(mime))
+		return domain.PreflightRefusalf("meta %s %d references creative asset %s, which is %s, not an image", what, i+1, assetID, model.AssetKindPhrase(mime))
 	}
 	return nil
 }
@@ -1213,6 +1225,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The dynamic creative gate and its rules (#1154), before any Meta request.
+	if err := checkMetaDynamicCreative(cfg, cfg.DynamicCreative); err != nil {
+		return nil, notCreated(err)
+	}
 	// The video variant gate and shape (#550 gap 9), before any request.
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1320,10 +1336,18 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	// now unwinds its own reservations on error and hands back a no-op, so this defer is
 	// harmless on the error path — but it is placed here so the two cannot disagree again.
 	// releaseAssets is never nil, on any path.
-	variants, releaseAssets, verr := d.resolveVariantAssets(ctx, brief, cfg.Variants)
+	requested, what := cfg.Variants, "variant"
+	if cfg.DynamicCreative != nil {
+		requested, what = cfg.DynamicCreative.ImageVariants(), "dynamic creative image"
+	}
+	variants, releaseAssets, verr := d.resolveNamedAssets(ctx, brief, requested, what)
 	defer releaseAssets()
 	if verr != nil {
 		return nil, notCreated(verr)
+	}
+	dynamicCreative := cfg.DynamicCreative
+	if dynamicCreative != nil {
+		dynamicCreative, variants = dynamicCreative.WithResolvedImages(variants), nil
 	}
 
 	stageToken, tacticToken := model.DispatchLabels(ctx).NameTokens()
@@ -1379,6 +1403,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		Format: cfg.Format,
 		// The existing post a boost promotes; the client checks and reads it (#1136). Gated above.
 		BoostPost: cfg.BoostPost,
+		// The dynamic creative with its stored images resolved; the client checks it again (#1154). Gated above.
+		DynamicCreative: dynamicCreative,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
 		Targeting: cfg.Targeting,
 
@@ -1884,6 +1910,8 @@ func metaRunStatus(status string) (string, error) {
 // not only on failures — so scrubbing the error sinks alone never covered it. Same reason and
 // same helper as redditSnapshotConfig's PostURL.
 //
+// DynamicCreative's image URLs and texts get the same two treatments (metaSnapshotDynamicCreative, #1154).
+//
 // Every other caller string the client does not shape-check goes through
 // sanitizeSnapshotText — the helper X's tweetText and Microsoft's keywords use — which
 // reduces any link-shaped run to scheme+host and drops one carrying userinfo. The fields that
@@ -1929,6 +1957,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
 		}
 	}
+	snapshot.DynamicCreative = metaSnapshotDynamicCreative(cfg.DynamicCreative)
 	return snapshot
 }
 
@@ -2298,6 +2327,15 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	// The call-to-action and conversion event (#550). A wrong-typed one is refused on its type by
 	// checkMetaStringFieldShape above, so it is never read here as absent.
 	if err := checkMetaCreativeOptions(cfg); err != nil {
+		return err
+	}
+	// The dynamic creative (#1154): decoded on its own, since a wrong-typed one would decode to nil above
+	// and pass as absent.
+	dynamic, err := decodeMetaDynamicCreative(config)
+	if err != nil {
+		return err
+	}
+	if err := checkMetaDynamicCreative(cfg, dynamic); err != nil {
 		return err
 	}
 	// The video variants (#550 gap 9): the gates, the ids' shape and no imageUrl alongside.

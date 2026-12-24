@@ -328,13 +328,22 @@ type Service interface {
 	// engagement and traffic; a boostPost with another format; or either while
 	// META_BOOST_POST_ENABLED is not "true". The post is read before anything is
 	// created: one the connected Page did not publish, that is not public or not
-	// promotable, or that cannot be read fails the job with nothing created.
-	// REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets
-	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
-	// create that selects reddit-ads requires global_marketing_ops on this project
-	// in the same single check, with the same 403 and 503; the custom audiences
-	// belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT
-	// INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or
+	// promotable, or that cannot be read fails the job with nothing created. So is
+	// a metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the
+	// combination, in place of variants: images, 1 to 10 of {imageAssetId} or
+	// {imageUrl}; primaryTexts, 1 to 5 of at most 1024 characters; headlines, 1 to
+	// 5, and descriptions, up to 5, of at most 255) that breaks those limits, has
+	// a blank or repeated value or a value of the wrong type, is sent with
+	// variants, a format other than single, boostPost, leadFormId,
+	// advantageCreative true or an optimizationGoal, on anything but conversions
+	// or leads with a conversionEvent or customConversionId, or while
+	// META_DYNAMIC_CREATIVE_ENABLED is not "true". REDDIT SHARED-ACCOUNT INPUTS
+	// (#549): a redditConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// reddit-ads requires global_marketing_ops on this project in the same single
+	// check, with the same 403 and 503; the custom audiences belong to the LF
+	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
+	// likewise a twitterConfig that sets customAudienceIds or
 	// excludedCustomAudienceIds (any non-empty list) on a create that selects
 	// twitter-ads requires global_marketing_ops on this project in the same single
 	// check; those audiences belong to the LF X ad account. MICROSOFT
@@ -1518,20 +1527,20 @@ type Service interface {
 	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
 	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief that is
 	// not approved, or has no event name or usable registration URL. 409: a brief
-	// whose approval was withdrawn during the call, an ADOPTED, carousel or boost
-	// campaign, one whose recorded configuration cannot be used (or needs a
-	// feature this deployment has off), a campaign or ad set Meta reports DELETED
-	// or ARCHIVED, under another ad account than the connection's, or with another
-	// objective than recorded, and an Instant Form that is not ACTIVE or not the
-	// connection's Page's. The new ad is created PAUSED. `activate` true then
-	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
-	// later toggle-campaign-status ACTIVE activates it with the campaign's other
-	// ads, unless it is paused through toggle-meta-ad-status. REPLACE:
-	// `replaces_ad_id` names an ad of the same ad set to pause once the new one is
-	// ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise)
-	// and is READ before anything is created (409 when Meta reports it under
-	// another ad set, campaign or account, or DELETED or ARCHIVED). After the new
-	// ad is confirmed ACTIVE, the old one is paused exactly as
+	// whose approval was withdrawn during the call, an ADOPTED, carousel, boost or
+	// dynamic creative campaign, one whose recorded configuration cannot be used
+	// (or needs a feature this deployment has off), a campaign or ad set Meta
+	// reports DELETED or ARCHIVED, under another ad account than the connection's,
+	// or with another objective than recorded, and an Instant Form that is not
+	// ACTIVE or not the connection's Page's. The new ad is created PAUSED.
+	// `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A
+	// DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with
+	// the campaign's other ads, unless it is paused through toggle-meta-ad-status.
+	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
+	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
+	// otherwise) and is READ before anything is created (409 when Meta reports it
+	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
+	// the new ad is confirmed ACTIVE, the old one is paused exactly as
 	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
 	// row; a failure of that pause is answered with toggle-meta-ad-status's status
 	// code (409 for a stale row) and a message that says the new ad WAS added and

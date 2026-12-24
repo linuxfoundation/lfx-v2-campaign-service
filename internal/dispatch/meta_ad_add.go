@@ -38,7 +38,7 @@ const metaAddVideoWait = 35 * time.Second
 //     fully created: ErrMetaAdAddUnfit (409). A replaced ad id must have an ad id's shape
 //     (ErrMetaAdInvalid, 400).
 //  2. The row's config snapshot gives the settings the create put on every creative (metaAdAddSnapshot).
-//     A carousel, or a snapshot that cannot be read, is ErrMetaAdAddUnfit.
+//     A carousel, a boost, a dynamic creative, or a snapshot that cannot be read, is ErrMetaAdAddUnfit.
 //  3. The new ad's shape by the create's rules (checkMetaVideoVariants, meta.ValidateAdAddVariant)
 //     and the brief's event name and registration URL: ErrMetaAdAddInvalid (400).
 //  4. The stored image or video is resolved for THIS brief (resolveVariantAssets). No room for it in
@@ -224,7 +224,7 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
-// a boost (#1136), unreadable, without variants, a carousel, an unknown objective, a lead form, a custom
+// a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a custom
 // conversion or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
 // off now.
 //
@@ -234,6 +234,9 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	var snap metaConfig
 	if metaIsBoost(campaign) {
 		return snap, metaAdAddUnfit("this campaign promotes an existing Page post, whose one ad takes no copy of its own; add the ad in Meta Ads Manager", nil)
+	}
+	if metaIsDynamicCreative(campaign) {
+		return snap, metaAdAddUnfit("this is a dynamic creative campaign, and Meta allows one ad in its ad set; an ad there can be neither added nor replaced, so create a new campaign instead", nil)
 	}
 	if len(campaign.ConfigSnapshot) == 0 || json.Unmarshal(campaign.ConfigSnapshot, &snap) != nil || len(snap.Variants) == 0 {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration cannot be read, so its ads' settings cannot be established; add the ad in Meta Ads Manager", nil)
