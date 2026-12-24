@@ -263,7 +263,7 @@ func TestCreateCampaign_CarouselRefusalsSendNothing(t *testing.T) {
 		{"card without an image", "carousel", []AdVariant{first, noImage}, "metaConfig.variants[1]: a carousel card needs an image", false},
 		{"a second message", "carousel", []AdVariant{first, otherText}, "metaConfig.variants[1].primaryText: a carousel has one message", false},
 		{"no message", "carousel", []AdVariant{noMessage, card("a")}, "metaConfig.variants[0].primaryText", false},
-		{"lead form", "carousel", []AdVariant{first, card("a")}, "a carousel cannot be combined with leadFormId", true},
+		{"lead form with a card link", "carousel", ownLink("https://events.example.org/schedule"), "metaConfig.variants[1].linkUrl: every card of a carousel with leadFormId opens the form", true},
 		{"card link outside a carousel", "single", ownLink("https://events.example.org/schedule"), "metaConfig.variants[1].linkUrl: only a carousel card takes its own link", false},
 		{"card link over http", "carousel", ownLink("http://events.example.org/schedule"), "metaConfig.variants[1].linkUrl: must use HTTPS", false},
 		{"card link with credentials", "carousel", ownLink("https://me:pw@events.example.org/"), "metaConfig.variants[1].linkUrl: must not contain embedded credentials", false},

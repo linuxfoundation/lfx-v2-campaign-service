@@ -2100,7 +2100,7 @@ func TestCreateCampaignPerVariantFailureIsNonFatal(t *testing.T) {
 			// Fail the first creative; succeed on all subsequent ones.
 			if atomic.AddInt32(&creativeCalls, 1) == 1 {
 				w.WriteHeader(http.StatusBadRequest)
-				_, _ = io.WriteString(w, `{"error":{"message":"bad creative"}}`)
+				_, _ = io.WriteString(w, `{"error":{"message":"bad creative","code":100}}`)
 				return
 			}
 			_, _ = io.WriteString(w, `{"id":"creative_ok"}`)

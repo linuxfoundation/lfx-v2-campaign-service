@@ -67,7 +67,7 @@ func TestMeta_PreflightCreate_CarouselVideo(t *testing.T) {
 	t.Setenv(constants.EnvMetaLeadFormsEnabled, "true")
 	withForm := strings.Replace(carouselVideoConfig(video), `"budget":100`, `"budget":100,"objective":"leads","leadFormId":"1234567890"`, 1)
 	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
-		{name: "lead form", config: withForm, want: "a video variant cannot be combined with leadFormId"}})
+		{name: "lead form", config: withForm, want: "metaConfig.variants[].videoAssetId with leadFormId is disabled on this deployment (META_LEAD_FORM_MEDIA_ENABLED is not \"true\")"}})
 }
 
 func setCarouselVideoFlags(t *testing.T, cardVideo string) {

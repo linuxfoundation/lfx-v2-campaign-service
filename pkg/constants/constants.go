@@ -1261,6 +1261,14 @@ const (
 	// as does list-meta-lead-forms, the form picker read this flag also gates.
 	EnvMetaLeadFormsEnabled = "META_LEAD_FORMS_ENABLED"
 
+	// EnvMetaLeadFormMediaEnabled opts a deployment IN to video and carousel ads with an Instant Form
+	// (#1166): a videoAssetId, or metaConfig.format "carousel" with image cards, beside
+	// metaConfig.leadFormId. Only the exact value "true" enables it; off, such a create is refused with
+	// a 400 before any job exists, and a video cannot be added to a lead form campaign. It adds to
+	// EnvMetaLeadFormsEnabled and to EnvMetaVideoEnabled or EnvMetaCarouselEnabled, which are still
+	// needed, and stays off until the payloads are verified against a live ad account.
+	EnvMetaLeadFormMediaEnabled = "META_LEAD_FORM_MEDIA_ENABLED"
+
 	// EnvMetaLeadFormCreateEnabled opts a deployment IN to the Meta Instant Form create (#1149),
 	// POST /projects/{project_id}/meta-ads/lead-form-creations, which builds a form on the Page of the
 	// connection a Meta create for the project uses (Meta POST /{page_id}/leadgen_forms). The form is

@@ -1317,6 +1317,17 @@ app:
     META_LEAD_FORMS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to Meta video and carousel ads with an Instant Form
+    # (#1166): a videoAssetId, or metaConfig.format "carousel" with image cards,
+    # beside metaConfig.leadFormId. Needs META_LEAD_FORMS_ENABLED, and
+    # META_VIDEO_ENABLED or META_CAROUSEL_ENABLED, too. It also lets a video be
+    # added to a live lead form campaign. Off by default until the payloads are
+    # verified against a live ad account; set exactly "true" in lfx-v2-argocd.
+    # While off, such a create is refused with a 400 before any job exists. Any
+    # value other than "true" is off.
+    META_LEAD_FORM_MEDIA_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Meta Instant Form create (#1149),
     # POST /projects/{project_id}/meta-ads/lead-form-creations (Meta
     # POST /{page_id}/leadgen_forms): a form on the Facebook Page of the

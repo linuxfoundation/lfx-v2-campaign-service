@@ -116,10 +116,20 @@ func (c *Client) checkLeadForm(ctx context.Context, formID string) error {
 	return nil
 }
 
+// leadVideoLink is the button link Meta's Lead Ads guide gives a video ad beside its Instant Form.
+const leadVideoLink = "http://fb.me/"
+
 // withLeadForm points an object_story_spec's call-to-action at the Instant Form: value becomes
 // {"lead_gen_form_id": formID}, replacing the click link (Meta's Lead Ads guide). The link_data
-// link itself stays the tracked registration URL.
+// link itself stays the tracked registration URL. A video's value holds leadVideoLink too (#1166);
+// video_data has no other link, so a video lead ad does not carry the registration URL.
 func withLeadForm(spec map[string]any, formID string) {
+	if videoData, ok := spec["video_data"].(map[string]any); ok {
+		if cta, ok := videoData["call_to_action"].(map[string]any); ok {
+			cta["value"] = map[string]any{"link": leadVideoLink, "lead_gen_form_id": formID}
+		}
+		return
+	}
 	linkData, _ := spec["link_data"].(map[string]any)
 	if linkData == nil {
 		return
@@ -129,6 +139,23 @@ func withLeadForm(spec map[string]any, formID string) {
 		return
 	}
 	cta["value"] = map[string]any{"lead_gen_form_id": formID}
+}
+
+// withCarouselLeadForm puts the form on the button of a carousel's link_data and of every card
+// (#1166): Meta takes only the same form on all of them. Every link stays the tracked registration URL.
+func withCarouselLeadForm(spec map[string]any, callToAction, formID string) {
+	button := func() map[string]any {
+		return map[string]any{"type": callToAction, "value": map[string]any{"lead_gen_form_id": formID}}
+	}
+	linkData, _ := spec["link_data"].(map[string]any)
+	if linkData == nil {
+		return
+	}
+	linkData["call_to_action"] = button()
+	cards, _ := linkData["child_attachments"].([]map[string]any)
+	for _, card := range cards {
+		card["call_to_action"] = button()
+	}
 }
 
 // Instant Form picker read (#550, gap 8): the forms of the connection's Page, so the UI can offer

@@ -332,7 +332,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 					return fmt.Errorf("meta campaign aborted while creating ad %d in ad set %s (campaign %s created, PAUSED; its creative: %s): %w", i+1, s.AdSetID, r.CampaignID, creativeID, ctx.Err())
 				}
 				errText := variantStepErrText(variant, video, err)
-				if createOutcomeAmbiguous(err) {
+				if adOutcomeUnclear(err) {
 					r.Steps = append(r.Steps, fmt.Sprintf("Ad creation outcome UNCONFIRMED for variant %d in ad set %s; it may have been created — verify in Meta Ads Manager before recreating (creative: %s): %s", i+1, s.AdSetID, creativeID, errText))
 					used++ // the creative may be in use, so it is not reported as unused
 				} else {
@@ -343,14 +343,14 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 			used++
 			r.AdCount++
 			r.Ads = append(r.Ads, AdResult{Variant: i + 1, AdSetID: s.AdSetID, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID})
-			r.Steps = append(r.Steps, fmt.Sprintf("Ad %d created in ad set %s: %s (creative: %s) → %s", i+1, s.AdSetID, adID, creativeID, displayMetaUTMURL(in, i)))
+			r.Steps = append(r.Steps, fmt.Sprintf("Ad %d created in ad set %s: %s (creative: %s) → %s", i+1, s.AdSetID, adID, creativeID, displayDestination(in, i, video)))
 		}
 		if used == 0 {
 			r.Steps = append(r.Steps, fmt.Sprintf("Orphaned creative of variant %d: %s (no ad carries it)", i+1, creativeID))
 		}
 	}
 	if r.AdCount == 0 {
-		r.Steps = append(r.Steps, "No ad is confirmed — check Meta Ads Manager for ads that may exist before creating any there")
+		r.Steps = append(r.Steps, noAdConfirmedStep)
 	}
 	return nil
 }

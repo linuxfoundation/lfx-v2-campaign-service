@@ -290,7 +290,7 @@ func (c *Client) ensureBoostAd(ctx context.Context, in CampaignInput, campaignID
 		return nil, fmt.Errorf("meta campaign aborted while creating the boost ad (campaign %s created, PAUSED)%s: %w", campaignID, orphan, ctx.Err())
 	}
 	detail := stepSafeErrText(err, 300)
-	if createOutcomeAmbiguous(err) {
+	if adOutcomeUnclear(err) {
 		*steps = append(*steps, fmt.Sprintf("Boost ad/creative creation outcome UNCONFIRMED; it may have been created — verify in Meta Ads Manager before recreating%s: %s", orphan, detail))
 		return nil, nil
 	}

@@ -295,7 +295,7 @@ func dynamicFailureSteps(err error, ad AdResult, images []DynamicImage) []string
 	if ad.CreativeID != "" {
 		orphan = fmt.Sprintf(" (orphaned creative: %s)", ad.CreativeID)
 	}
-	if createOutcomeAmbiguous(err) {
+	if adOutcomeUnclear(err) {
 		return []string{fmt.Sprintf("Dynamic creative ad/creative creation outcome UNCONFIRMED; it may have been created — verify in Meta Ads Manager before recreating%s: %s", orphan, detail)}
 	}
 	return []string{fmt.Sprintf("Dynamic creative ad failed%s: %s", orphan, detail), byHand}

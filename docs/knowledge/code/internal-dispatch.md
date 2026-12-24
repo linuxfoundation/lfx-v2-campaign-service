@@ -6667,7 +6667,8 @@ recorded `LEAD_GENERATION`, so the settings readback compares it.
 shape, no `imageUrl`, and an `imageAssetId` as its thumbnail only behind `META_VIDEO_THUMBNAIL_ENABLED`, #1031) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
 each variant's image slot and video slot through one `resolveSlot` closure (shared dedupe cache and
 `AssetReserver` reservation); `checkMetaSlotMime` refuses a non-MP4 named as a video and an MP4 named
-as an image. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second
+as an image. A video variant beside a `leadFormId` needs `META_LEAD_FORM_MEDIA_ENABLED` (#1166), on an added ad
+too. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second
 snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
 **Meta carousel format (#550 gap 10).** `metaConfig.Format` is gated and validated by
@@ -6676,7 +6677,8 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
 `created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
 (`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032), and `checkMetaFormat` a video card (`META_CAROUSEL_VIDEO_ENABLED`,
-#1144) on top of `checkMetaVideoVariants`. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+#1144) on top of `checkMetaVideoVariants`. A `leadFormId` on a carousel needs `META_LEAD_FORM_MEDIA_ENABLED`
+and passes `meta.CheckCarouselLeadForm` (#1166). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 **Meta boost format (`meta_boost.go`, #1136).** `checkMetaFormat` hands format `"boost"`, and any
 `boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`

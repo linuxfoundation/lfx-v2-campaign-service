@@ -32,6 +32,9 @@ import (
 // stored images are uploaded first: one that fails leaves no video behind, as a video upload is not
 // content-addressed.
 //
+// With an Instant Form (#1166) the form is on the ad's button and on every card's, in place of the links
+// there (withCarouselLeadForm). Its cards are images and open no page of their own.
+//
 // The ad set, budget, targeting and objectives are unchanged; only the creative step differs, and
 // the result records AdCount 1, Format "carousel" and the per-card image hashes and video ids.
 
@@ -123,12 +126,19 @@ func cardLink(in CampaignInput, i int) string {
 	return buildUTMURL(in, i)
 }
 
-// CheckCarouselLeadForm refuses a carousel on a lead form create (#550 gaps 8 and 10): the form is
-// attached to a single creative's link_data call to action only, so a carousel would run as an
-// ON_AD lead ad with no form, and the per-card lead-ad shape is not verified.
-func CheckCarouselLeadForm(leadFormID string) error {
-	if strings.TrimSpace(leadFormID) != "" {
-		return carouselInvalid("format", "a carousel cannot be combined with leadFormId; carousel lead ads are not supported")
+// CheckCarouselLeadForm refuses a card that a carousel with an Instant Form cannot have (#1166): a
+// video, or a page of its own. Meta's Lead Ads guide shows neither. Without a form it refuses nothing.
+func CheckCarouselLeadForm(leadFormID string, variants []AdVariant) error {
+	if strings.TrimSpace(leadFormID) == "" {
+		return nil
+	}
+	for i, v := range variants {
+		if variantHasVideo(v) {
+			return carouselInvalid(fmt.Sprintf("variants[%d].videoAssetId", i), "a carousel with leadFormId takes only image cards; use an image or omit leadFormId")
+		}
+		if strings.TrimSpace(v.LinkURL) != "" {
+			return carouselInvalid(fmt.Sprintf("variants[%d].linkUrl", i), "every card of a carousel with leadFormId opens the form; omit linkUrl or leadFormId")
+		}
 	}
 	return nil
 }
@@ -262,9 +272,13 @@ func (c *Client) createCarouselAd(ctx context.Context, in CampaignInput, adSetID
 		cards = append(cards, card)
 	}
 
+	spec := carouselStorySpec(c.account.PageID, buildUTMURL(in, 0), strings.TrimSpace(in.Variants[0].PrimaryText), cards)
+	if in.LeadFormID != "" {
+		withCarouselLeadForm(spec, cta, in.LeadFormID)
+	}
 	creativeBody := map[string]any{
 		"name":              carouselCreativeName(in.EventName),
-		"object_story_spec": carouselStorySpec(c.account.PageID, buildUTMURL(in, 0), strings.TrimSpace(in.Variants[0].PrimaryText), cards),
+		"object_story_spec": spec,
 	}
 	if in.InstagramUserID != "" {
 		creativeBody["instagram_user_id"] = in.InstagramUserID
@@ -346,7 +360,7 @@ func carouselFailureStep(err error, ad carouselAd, variants []AdVariant) string 
 	if ad.creativeID != "" {
 		orphan = fmt.Sprintf(" (orphaned creative: %s)", ad.creativeID)
 	}
-	if createOutcomeAmbiguous(err) {
+	if adOutcomeUnclear(err) {
 		return fmt.Sprintf("Carousel ad/creative creation outcome UNCONFIRMED; it may have been created — verify in Meta Ads Manager before recreating%s: %s", orphan, detail)
 	}
 	return fmt.Sprintf("Carousel ad failed%s: %s", orphan, detail)
