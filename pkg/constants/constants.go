@@ -1140,6 +1140,12 @@ const (
 	// verified against a live ad account.
 	EnvMetaVideoThumbnailEnabled = "META_VIDEO_THUMBNAIL_ENABLED"
 
+	// EnvMetaStoryImageEnabled opts a deployment IN to metaConfig.variants[].storyImageAssetId and
+	// storyImageUrl (#1167): a second image of a single-image variant, shown in Stories. Only the exact
+	// value "true" enables it; off, a create carrying either is refused with a 400 before any job exists.
+	// Off until the creative and its placement rules are verified against a live ad account.
+	EnvMetaStoryImageEnabled = "META_STORY_IMAGE_ENABLED"
+
 	// EnvMetaCarouselCardLinksEnabled opts a deployment IN to metaConfig.variants[].linkUrl (#1032): the
 	// page one carousel card opens instead of the registration page. Only the exact value "true"
 	// enables it; off, a create carrying the field is refused with a 400 before any job exists. It

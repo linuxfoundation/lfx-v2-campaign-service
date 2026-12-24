@@ -6,6 +6,7 @@ package meta
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // noAdConfirmedStep ends the Steps of a create without a confirmed ad when one may still exist.
@@ -43,6 +44,9 @@ func videoFailureStep(i int, err error) string {
 // carries Meta's thumbnail URL instead (none when the variant brings its own image, #1031), so that is
 // the URL to protect, and a non-Graph body (a proxy page that may echo the request) is dropped first.
 func variantStepErrText(variant AdVariant, video preparedVideo, err error) string {
+	if StoryImageField(variant) != "" { // two images, either of which may be sent by URL (#1167)
+		return scrubDynamicErr(err, []DynamicImage{{ImageURL: strings.TrimSpace(variant.ImageURL)}, {ImageURL: strings.TrimSpace(variant.StoryImageURL)}})
+	}
 	url := variant.ImageURL
 	if video.videoID != "" {
 		url, err = video.thumbnail, errors.New(stepSafeErrText(err, len(err.Error())))

@@ -892,10 +892,11 @@ func (d *MetaDispatcher) resolveNamedAssets(ctx context.Context, brief *model.Ca
 			releaseAll()
 		}
 	}()
-	// resolveSlot resolves one variant slot: the image (imageAssetId) or, since #550 gap 9, the
-	// video (videoAssetId). Both share the dedupe cache and the reservation; each slot refuses an
-	// asset of the other kind before anything is created.
-	resolveSlot := func(i int, raw string, video bool) error {
+	// resolveSlot resolves one variant slot into data and mime: the image (imageAssetId), the Stories
+	// image (storyImageAssetId, #1167) or, since #550 gap 9, the video (videoAssetId). All share the
+	// dedupe cache and the reservation; each slot refuses an asset of the other kind before anything is
+	// created.
+	resolveSlot := func(i int, raw string, video bool, data *[]byte, mime *string) error {
 		assetID := strings.TrimSpace(raw)
 		if assetID == "" {
 			return nil
@@ -926,11 +927,7 @@ func (d *MetaDispatcher) resolveNamedAssets(ctx context.Context, brief *model.Ca
 			if err := checkMetaSlotMime(what, i, assetID, mimeByID[assetID], video); err != nil {
 				return err
 			}
-			if video {
-				out[i].VideoBytes, out[i].VideoMIME = b, mimeByID[assetID]
-			} else {
-				out[i].ImageBytes, out[i].ImageMIME = b, mimeByID[assetID]
-			}
+			*data, *mime = b, mimeByID[assetID]
 			return nil
 		}
 		if d.creatives == nil {
@@ -994,18 +991,17 @@ func (d *MetaDispatcher) resolveNamedAssets(ctx context.Context, brief *model.Ca
 		}
 		byID[assetID] = asset.Bytes
 		mimeByID[assetID] = asset.MimeType
-		if video {
-			out[i].VideoBytes, out[i].VideoMIME = asset.Bytes, asset.MimeType
-		} else {
-			out[i].ImageBytes, out[i].ImageMIME = asset.Bytes, asset.MimeType
-		}
+		*data, *mime = asset.Bytes, asset.MimeType
 		return nil
 	}
 	for i := range out {
-		if err := resolveSlot(i, out[i].ImageAssetID, false); err != nil {
+		if err := resolveSlot(i, out[i].ImageAssetID, false, &out[i].ImageBytes, &out[i].ImageMIME); err != nil {
 			return nil, func() {}, err
 		}
-		if err := resolveSlot(i, out[i].VideoAssetID, true); err != nil {
+		if err := resolveSlot(i, out[i].StoryImageAssetID, false, &out[i].StoryImageBytes, &out[i].StoryImageMIME); err != nil {
+			return nil, func() {}, err
+		}
+		if err := resolveSlot(i, out[i].VideoAssetID, true, &out[i].VideoBytes, &out[i].VideoMIME); err != nil {
 			return nil, func() {}, err
 		}
 	}
@@ -1264,6 +1260,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}
 	// The placements gate and rules (#1145), before any Meta request.
 	if err := checkMetaCreatePlacements(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The Stories image gate and its rules (#1167), before any Meta request.
+	if err := checkMetaStoryImages(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The audience targeting gate and its shape (#550), before any Meta request. The client
@@ -1981,9 +1981,9 @@ func metaRunStatus(status string) (string, error) {
 // Kept verbatim: Objective (refused by the client unless it names a known objective),
 // CallToAction, ConversionEvent, OptimizationGoal and Format (#550: refused unless allow-listed, so
 // only their casing can differ from what was sent), BoostPost (#1136: refused unless a numeric post id),
-// InstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID and VideoAssetID (stored
-// asset keys; the snapshot guard reads both),
-// numbers, flags and dates. ImageBytes, ImageMIME, VideoBytes and VideoMIME are json:"-" and
+// InstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID,
+// StoryImageAssetID and VideoAssetID (stored asset keys; the snapshot guard reads them),
+// numbers, flags and dates. ImageBytes, StoryImageBytes, VideoBytes and their MIME types are json:"-" and
 // never reach the snapshot.
 // Bidding is kept verbatim too: resolveBidding refuses a strategy other than automatic or
 // manual before anything is sent, and bidAmount is a number
@@ -2007,6 +2007,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 			v := &snapshot.Variants[i]
 			v.ImageURL = sanitizeSnapshotURL(cfg.Variants[i].ImageURL)
 			v.LinkURL = sanitizeSnapshotURL(cfg.Variants[i].LinkURL)
+			v.StoryImageURL = sanitizeSnapshotURL(cfg.Variants[i].StoryImageURL)
 			v.PrimaryText = sanitizeSnapshotText(cfg.Variants[i].PrimaryText)
 			v.Headline = sanitizeSnapshotText(cfg.Variants[i].Headline)
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
@@ -2414,6 +2415,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCreatePlacements(cfg); err != nil {
 		return err
 	}
+	// The Stories image of a variant (#1167), on the placements decoded above.
+	if err := checkMetaStoryImages(cfg); err != nil {
+		return err
+	}
 	// The audience targeting (#550): a wrong-typed block would decode to nil above and pass as
 	// absent, so it is decoded on its own first and a type error is a 400 too.
 	t, err := decodeMetaTargeting(config)
@@ -2671,8 +2676,8 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 			}
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a string", domain.ErrCreateConfigInvalid, quoteKey(k)))
 		}
-		// variants[].videoAssetId (#550 gap 9) and linkUrl (#1032): a wrong-typed one would decode to "" here, skip the
-		// video gate and its 400, and fail the job only in Dispatch's strict decode.
+		// variants[].videoAssetId (#550 gap 9), linkUrl (#1032) and the Stories image (#1167): a
+		// wrong-typed one would decode to "" here, skip its gate and its 400, and fail the job only in Dispatch's strict decode.
 		if strings.EqualFold(k, "variants") {
 			var variants []map[string]json.RawMessage
 			if json.Unmarshal(platformCfg[k], &variants) != nil {
@@ -2692,6 +2697,10 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 					case strings.EqualFold(vk, "linkUrl"):
 						if wrongType {
 							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].linkUrl must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+					case strings.EqualFold(vk, "storyImageAssetId"), strings.EqualFold(vk, "storyImageUrl"): // #1167
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].%s must be a string", domain.ErrCreateConfigInvalid, i, quoteKey(vk)))
 						}
 					case strings.EqualFold(vk, "imageAssetId"):
 						badImage = badImage || wrongType

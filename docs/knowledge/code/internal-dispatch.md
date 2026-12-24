@@ -6692,6 +6692,12 @@ resolver (`resolveNamedAssets`): same brief scope, reservation and type check. `
 snapshot keeps the block with URLs and texts redacted as a variant's are. See
 [internal/platform/meta](internal-platform-meta.md).
 
+**Meta Stories image (`meta_story_image.go`, #1167).** `checkMetaStoryImages` (`META_STORY_IMAGE_ENABLED`, then
+`meta.CheckStoryImages`) runs in `PreflightCreate` and `Dispatch`, after the placements are decoded and checked.
+`resolveNamedAssets` resolves `storyImageAssetId` as a third slot of the variant, and the snapshot redacts
+`storyImageUrl` as it does `imageUrl`. `add-meta-ad` has no such field. See
+[internal/platform/meta](internal-platform-meta.md).
+
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`
 wrapping `domain.ErrTargetingRejected`) while `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` is not exactly
