@@ -246,6 +246,10 @@ type Client struct {
 	// the list-meta-custom-conversions endpoint.
 	ListMetaCustomConversionsDoer goahttp.Doer
 
+	// ListMetaPages Doer is the HTTP client used to make requests to the
+	// list-meta-pages endpoint.
+	ListMetaPagesDoer goahttp.Doer
+
 	// GetMetaAccountSpendingLimit Doer is the HTTP client used to make requests to
 	// the get-meta-account-spending-limit endpoint.
 	GetMetaAccountSpendingLimitDoer goahttp.Doer
@@ -516,6 +520,7 @@ func NewClient(
 		ListMetaPixelsDoer:                          doer,
 		ListMetaInstagramAccountsDoer:               doer,
 		ListMetaCustomConversionsDoer:               doer,
+		ListMetaPagesDoer:                           doer,
 		GetMetaAccountSpendingLimitDoer:             doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
@@ -1947,6 +1952,30 @@ func (c *Client) ListMetaCustomConversions() goa.Endpoint {
 		resp, err := c.ListMetaCustomConversionsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaPages returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service list-meta-pages server.
+func (c *Client) ListMetaPages() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaPagesRequest(c.encoder)
+		decodeResponse = DecodeListMetaPagesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaPagesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaPagesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
 		}
 		return decodeResponse(resp)
 	}
