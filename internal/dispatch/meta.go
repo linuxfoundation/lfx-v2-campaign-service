@@ -2485,10 +2485,24 @@ func decodeMetaConfigObject[T any](config json.RawMessage, key, shape string) (*
 // `"dsaBeneficiary": 1` on an EU target would read as absent and fail open into a 202 — then fail
 // the job on Dispatch's strict decode. Keys are matched case-insensitively, as encoding/json
 // matches them. A config that is not an object envelope is left to Dispatch.
+//
+// pixelId and leadFormId are checked only beside a customConversionId (#1139), which refuses both: a
+// wrong-typed one would decode to "" and skip that 400. Without one they are left to Dispatch.
 func checkMetaStringFieldShape(config json.RawMessage) error {
 	platformCfg, keys := metaConfigFields(config)
+	customConversion := false
 	for _, k := range keys {
-		for _, want := range metaStringConfigKeys {
+		var id string
+		if strings.EqualFold(k, "customConversionId") && json.Unmarshal(platformCfg[k], &id) == nil && strings.TrimSpace(id) != "" {
+			customConversion = true
+		}
+	}
+	for _, k := range keys {
+		wants := metaStringConfigKeys
+		if customConversion {
+			wants = append([]string{"pixelId", "leadFormId"}, wants...)
+		}
+		for _, want := range wants {
 			if !strings.EqualFold(k, want) {
 				continue
 			}
