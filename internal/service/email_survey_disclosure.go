@@ -53,12 +53,16 @@ var surveyDisclosureHeadings = map[string]bool{
 
 // leadingBlockText is the text of a section's FIRST block element -- a heading, a paragraph or a div
 // -- read with the HTML tokenizer rather than a pattern, so the block is bounded the way a browser
-// bounds it: it ends at its own closing tag, or where the next block begins when the model left it
-// unclosed. Inline markup inside it (bold, links) is read through. ok is false when the section does
-// not open with such a block (leading text, or an inline element first).
+// bounds it. A heading or a paragraph ends at its own closing tag, or where the next block begins
+// when the model left it unclosed (those elements cannot contain another block). A div CAN contain
+// nested blocks, so a leading div is read through them to its matching closing </div>, tracked by
+// depth; an unclosed leading div is read to the end of the markup. Inline markup (bold, links) is
+// read through. ok is false when the section does not open with such a block (leading text, or an
+// inline element first).
 func leadingBlockText(markup string) (text string, ok bool) {
 	z := xhtml.NewTokenizer(strings.NewReader(markup))
 	lead := ""
+	divDepth := 0
 	var b strings.Builder
 	for {
 		tt := z.Next()
@@ -75,22 +79,49 @@ func leadingBlockText(markup string) (text string, ok bool) {
 			b.Write(z.Text())
 		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
 			name, _ := z.TagName()
-			block := isLeadingBlockTag(string(name))
+			tag := string(name)
+			block := isLeadingBlockTag(tag)
 			if lead == "" {
 				if !block {
 					return "", false
 				}
-				lead = string(name)
+				lead = tag
+				if lead == "div" {
+					if tt == xhtml.SelfClosingTagToken {
+						return "", true
+					}
+					divDepth = 1
+				}
+				continue
+			}
+			if lead == "div" {
+				// Nested blocks belong to the leading div; only its matching close ends it.
+				if tag == "div" && tt == xhtml.StartTagToken {
+					divDepth++
+				}
+				b.WriteByte(' ')
 				continue
 			}
 			if block {
-				// A block inside or after the leading one ends it: its own text is what was read so far.
+				// A heading or paragraph cannot contain a block: the next one ends it, which is
+				// how a browser bounds an unclosed <p> or <h1>-<h6>.
 				return b.String(), true
 			}
 			b.WriteByte(' ')
 		case xhtml.EndTagToken:
 			name, _ := z.TagName()
-			if lead != "" && string(name) == lead {
+			tag := string(name)
+			if lead == "div" {
+				if tag == "div" {
+					divDepth--
+					if divDepth == 0 {
+						return b.String(), true
+					}
+				}
+				b.WriteByte(' ')
+				continue
+			}
+			if lead != "" && tag == lead {
 				return b.String(), true
 			}
 			b.WriteByte(' ')

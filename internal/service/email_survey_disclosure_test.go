@@ -215,6 +215,84 @@ func TestEnsureSurveyDisclosure_NilAndEmpty(t *testing.T) {
 	}
 }
 
+// leadingBlockCollapsed is leadingBlockText with whitespace collapsed, so a test can assert the
+// words that were read without depending on the spaces written at tag boundaries.
+func leadingBlockCollapsed(markup string) (string, bool) {
+	text, ok := leadingBlockText(markup)
+	return strings.Join(strings.Fields(text), " "), ok
+}
+
+// TestLeadingBlockText pins how a section's first block is bounded: a heading or paragraph ends at
+// its close or where the next block starts, and a leading div is read through nested blocks to its
+// matching </div> (#759).
+func TestLeadingBlockText(t *testing.T) {
+	cases := []struct {
+		name   string
+		markup string
+		want   string
+		ok     bool
+	}{
+		{"closed heading", `<h3>Privacy</h3><p>We keep your answers safe.</p>`, "Privacy", true},
+		{"closed paragraph", `<p>Questions?</p><p>Write to us.</p>`, "Questions?", true},
+		{"closed div of bare text", `<div>Privacy</div><p>Body</p>`, "Privacy", true},
+		{"inline markup inside a heading", `<h3><strong>Privacy</strong>:</h3>`, "Privacy :", true},
+		{"inline markup inside a paragraph", `<p><strong>Privacy</strong>:</p>`, "Privacy :", true},
+
+		// Issue #759: a leading div is read through nested blocks, not ended where the next block starts.
+		{"div with bare text then a nested paragraph", `<div>Questions<p>about Kubernetes adoption?</p></div>`, "Questions about Kubernetes adoption?", true},
+		{"div whose first child is a heading", `<div><h3>Privacy</h3></div>`, "Privacy", true},
+		{"div whose first child is a paragraph heading", `<div><p>Privacy:</p></div>`, "Privacy:", true},
+		{"div wrapping two paragraphs", `<div><p>Questions</p><p>about how your team runs Kubernetes.</p></div>`, "Questions about how your team runs Kubernetes.", true},
+		{"div wrapping survey copy that opens with Questions", `<div>Questions<p>about Kubernetes adoption? Share your experience.</p></div>`, "Questions about Kubernetes adoption? Share your experience.", true},
+
+		// Nested divs: depth tracking waits for the matching close of the leading div.
+		{"nested divs", `<div><div>Privacy</div></div>`, "Privacy", true},
+		{"nested divs with a heading", `<div><div><h3>Visibility</h3></div></div>`, "Visibility", true},
+		{"sibling after a nested div stays inside the leading div", `<div><div>Privacy</div><p>and data use</p></div>`, "Privacy and data use", true},
+		{"content after the leading div is not read", `<div><h3>Privacy</h3></div><p>Questions about Kubernetes adoption?</p>`, "Privacy", true},
+		{"three-deep nested divs", `<div><div><div>Questions</div></div></div>`, "Questions", true},
+
+		// Unclosed p and h1-h6 still end where the next block begins.
+		{"unclosed paragraph before another paragraph", `<p><strong>Privacy</strong><p>We keep your answers safe.</p>`, "Privacy", true},
+		{"unclosed paragraph before a heading", `<p>Privacy<h3>Visibility</h3>`, "Privacy", true},
+		{"unclosed paragraph before a div", `<p>Questions<div>about Kubernetes</div>`, "Questions", true},
+		{"unclosed h1", `<h1>Privacy<p>We keep your answers safe.</p>`, "Privacy", true},
+		{"unclosed h2", `<h2>Visibility<p>We will publish what we learn.</p>`, "Visibility", true},
+		{"unclosed h3", `<h3>Questions<p>Write to us any time.</p>`, "Questions", true},
+		{"unclosed h4", `<h4>VISIBILITY.<p>Body</p>`, "VISIBILITY.", true},
+		{"unclosed h5", `<h5>Privacy<h6>Visibility</h6>`, "Privacy", true},
+		{"unclosed h6", `<h6>Questions<p>Body</p>`, "Questions", true},
+		{"unclosed heading does not swallow the following paragraph", `<h3>Privacy &amp; Data Use<p>Results are anonymised.</p>`, "Privacy & Data Use", true},
+
+		// Unclosed leading div: no matching close, so the rest of the markup is the div's text.
+		{"unclosed leading div", `<div>Privacy`, "Privacy", true},
+		{"unclosed leading div with a nested paragraph", `<div>Questions<p>about Kubernetes adoption?</p>`, "Questions about Kubernetes adoption?", true},
+		{"unclosed outer div still reads nested closed content", `<div><div>Privacy</div>`, "Privacy", true},
+
+		// A self-closing leading div has no content of its own.
+		{"self-closing leading div", `<div/>`, "", true},
+		{"self-closing leading div before a heading", `<div/><h3>Privacy</h3>`, "", true},
+
+		// Attributes, case and surrounding whitespace do not change the bound.
+		{"div with attributes", `<div class="note">Questions<p>about Kubernetes adoption?</p></div>`, "Questions about Kubernetes adoption?", true},
+		{"upper-case tags", `<DIV><H3>Privacy</H3></DIV>`, "Privacy", true},
+		{"leading whitespace before the block", "  \n<div><h3>Privacy</h3></div>", "Privacy", true},
+
+		// Not a leading block: ok is false.
+		{"empty markup", ``, "", false},
+		{"whitespace only", "  \n\t", "", false},
+		{"leading text", `Privacy<p>We keep your answers safe.</p>`, "", false},
+		{"inline element first", `<strong>Privacy</strong><p>Body</p>`, "", false},
+		{"list first", `<ul><li>Privacy</li></ul>`, "", false},
+	}
+	for _, c := range cases {
+		got, ok := leadingBlockCollapsed(c.markup)
+		if ok != c.ok || got != c.want {
+			t.Errorf("%s: leadingBlockText(%q) = %q, %v; want %q, %v", c.name, c.markup, got, ok, c.want, c.ok)
+		}
+	}
+}
+
 // TestIsSurveyDisclosureSection pins what counts as the model's own disclosure: a rich_text section
 // carrying either phrase only a disclosure has. A button, a section with no html, a nil section and
 // an ordinary body paragraph that merely mentions privacy are not.
@@ -255,6 +333,10 @@ func TestIsSurveyDisclosureSection(t *testing.T) {
 		// The leading block is bounded as a browser bounds it.
 		{"an unclosed heading paragraph", disclosureTestRich(`<p><strong>Privacy</strong><p>We keep your answers safe.</p>`), true},
 		{"a wrapper whose first child is only a heading word", disclosureTestRich(`<div><p>Questions</p><p>about how your team runs Kubernetes.</p></div>`), false},
+		// A leading div is read through nested blocks to its matching close (#759).
+		{"div-wrapped survey copy that opens with Questions", disclosureTestRich(`<div>Questions<p>about Kubernetes adoption?</p></div>`), false},
+		{"a heading nested in a leading div", disclosureTestRich(`<div><h3>Privacy</h3></div>`), true},
+		{"a paragraph heading nested in a leading div", disclosureTestRich(`<div><p>Privacy:</p></div>`), true},
 		{"leading text before any block", disclosureTestRich(`Privacy<p>We keep your answers safe.</p>`), false},
 		{"button", disclosureTestButton(), false},
 		{"rich_text without html", &briefs.EmailCopySection{Type: "rich_text"}, false},
