@@ -40,6 +40,11 @@ func IsWebsiteLeads(objective, conversionEvent, customConversionID string) bool 
 		(strings.TrimSpace(conversionEvent) != "" || strings.TrimSpace(customConversionID) != "")
 }
 
+// IsConversions reports whether objective (as the config carries it) is the conversions objective.
+func IsConversions(objective string) bool {
+	return strings.ToLower(strings.TrimSpace(objective)) == "conversions"
+}
+
 // CheckWebsiteLeads refuses a conversion event on the leads objective beside an Instant Form, or
 // without a usable pixel. Any other create is not checked: a custom conversion has its own rules
 // (NormalizeCustomConversion).

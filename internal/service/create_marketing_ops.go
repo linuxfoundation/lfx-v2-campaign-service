@@ -379,8 +379,10 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences (at
 // the campaign level and in every adSets entry, #1161) and brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835), and pixelId
 // on a website leads campaign (#1134: the leads objective with a conversionEvent or a
-// customConversionId), as its picker list-meta-pixels is. pixelId on the conversions objective predates
-// this gate and is not gated. customConversionId (#1139), a custom conversion of the ad account, is
+// customConversionId), as its picker list-meta-pixels is. pixelId on the conversions objective is gated only
+// while META_CONVERSIONS_PIXEL_ROLE_ENABLED is exactly "true" (#1171): it predates this gate, and that
+// objective needs a pixel or a custom conversion, so the flag closes it to everyone without the role.
+// customConversionId (#1139), a custom conversion of the ad account, is
 // gated on every objective. That ad account and Page are shared by every foundation, as the Google Ads account is, so only
 // global_marketing_ops may send them; list-meta-lead-forms, the form picker, is gated the same way.
 // Age, gender and advantageAudience name no account resource and are not gated.
@@ -446,7 +448,9 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 	if metaIDSet(cfg.LeadFormID, asDispatched.LeadFormID) {
 		set = append(set, "leadFormId")
 	}
-	if meta.IsWebsiteLeads(asDispatched.Objective, asDispatched.ConversionEvent, asDispatched.CustomConversionID) && metaIDSet(cfg.PixelID, asDispatched.PixelID) {
+	pixelGated := meta.IsWebsiteLeads(asDispatched.Objective, asDispatched.ConversionEvent, asDispatched.CustomConversionID) ||
+		(meta.IsConversions(asDispatched.Objective) && os.Getenv(constants.EnvMetaConversionsPixelRoleEnabled) == "true")
+	if pixelGated && metaIDSet(cfg.PixelID, asDispatched.PixelID) {
 		set = append(set, "pixelId")
 	}
 	if metaIDSet(cfg.CustomConversionID, asDispatched.CustomConversionID) {

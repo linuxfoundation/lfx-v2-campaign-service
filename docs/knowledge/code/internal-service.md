@@ -3292,7 +3292,7 @@ LinkedIn left it out (`linkedInAdsMoney`).
 `estimate_meta_audience` only when Meta was reached; a refusal after a validation read is not recorded as
 a failure). Order: the reserved LF scope, the `META_AUDIENCE_ESTIMATE_ENABLED` gate (400), a `metaConfig`
 that is an object (400), then, for every input `MetaMarketingOpsInputs` names (the create's own list:
-custom audiences, a lead form, block lists, a website leads pixel, a custom conversion), `requireGlobalMarketingOps`, fail closed (403 or 503). A
+custom audiences, a lead form, block lists, a website leads pixel, a conversions pixel while `META_CONVERSIONS_PIXEL_ROLE_ENABLED` is on, a custom conversion), `requireGlobalMarketingOps`, fail closed (403 or 503). A
 dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
 `classifyTargetingLookupError`. The two bounds are present only when `status` is `available`.
 

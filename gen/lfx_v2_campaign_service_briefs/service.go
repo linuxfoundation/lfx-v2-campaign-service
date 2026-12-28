@@ -427,9 +427,10 @@ type Service interface {
 	// metaConfig.customConversionId (any value but null or "") names a custom
 	// conversion of that account (#1139); each requires global_marketing_ops on
 	// this project (403 naming them, 503 when the check cannot be made); age,
-	// gender, advantageAudience and the conversions objective's pixelId are not
-	// gated. An invalid metaConfig.targeting, or any targeting block while
-	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
+	// gender and advantageAudience are not gated, and the conversions objective's
+	// pixelId is gated the same way only while META_CONVERSIONS_PIXEL_ROLE_ENABLED
+	// is "true" (#1171). An invalid metaConfig.targeting, or any targeting block
+	// while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
 	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
 	// that sets only targeting.locales, targeting.devicePlatforms,
 	// targeting.interests, targeting.regions, targeting.cities,
