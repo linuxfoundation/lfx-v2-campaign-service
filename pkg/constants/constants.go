@@ -127,6 +127,13 @@ const (
 	// live account.
 	EnvMetaMonitorAdReviewEnabled = "META_MONITOR_AD_REVIEW_ENABLED"
 
+	// EnvMetaMonitorConversionsEnabled opts a deployment IN to conversions on the Meta account
+	// monitor (#1183): one paged ad set read for the result each campaign is optimized for and one
+	// paged campaign-level Insights `actions` read that counts it. Only the exact value "true"
+	// enables it; anything else leaves conversions absent. Off by default: the action types have not
+	// been checked against a live account, and a wrong one would publish a false zero.
+	EnvMetaMonitorConversionsEnabled = "META_MONITOR_CONVERSIONS_ENABLED"
+
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
 	// read (#857): for a campaign created with the conversions objective, the report also requests
 	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result

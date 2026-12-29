@@ -2297,9 +2297,23 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 	if len(rows) > 0 {
 		review = readMetaAdReview(ctx, client, projectID, scopedAccountID)
 	}
+	// So does the conversions read (#1183), over the days the rows' spend covers. The account-wide
+	// totals sum every campaign it measured, as they do for delivery.
+	var conversions map[string]float64
+	if len(rows) > 0 {
+		conversions = readMetaMonitorConversions(ctx, client, projectID, scopedAccountID, rows[0].MetricsSince, rows[0].MetricsUntil)
+	}
+	if totals != nil {
+		for _, n := range conversions {
+			totals.Add(0, 0, 0, &n)
+		}
+	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {
-		var conv *float64
+		var conv *float64 // nil: not read, or no one countable result (meta.ReadAccountConversions)
+		if n, ok := conversions[r.CampaignID]; ok && !r.FetchFailed {
+			conv = &n
+		}
 		out = append(out, model.AccountCampaignMetrics{
 			PlatformCampaignID: r.CampaignID,
 			Name:               r.Name,
@@ -2309,7 +2323,7 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 			Impressions:        r.Impressions,
 			Clicks:             r.Clicks,
 			Ctr:                r.Ctr,
-			Conversions:        conv, // Meta's Insights edge exposes no scalar conversions field — see meta.GetCampaignMetrics's doc comment.
+			Conversions:        conv,
 			BudgetDay:          r.DailyBudget,
 			TotalBudget:        r.LifetimeBudget,
 			StartDate:          r.StartDate,

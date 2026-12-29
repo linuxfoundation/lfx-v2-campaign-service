@@ -2308,6 +2308,18 @@ app:
     META_MONITOR_AD_REVIEW_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to conversions on the Meta account monitor
+    # (#1183): two read-only, paged reads per monitor read, the account's ad
+    # sets (which result each campaign is optimized for) and campaign-level
+    # Insights `actions` (its count). A campaign with no single countable
+    # result, or a read that fails, reports no conversions. The action types
+    # have not been checked against a live account and a wrong one would publish
+    # a false zero, so set it to exactly "true" in lfx-v2-argocd only once one
+    # live monitor read matches Ads Manager. Any value other than "true" is
+    # treated as off.
+    META_MONITOR_CONVERSIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the X (Twitter) Ads ACCOUNT MONITOR
     # (/projects/{project_id}/connection-twitter-ads/account-monitor). Default
     # off for the same reason as MICROSOFT_METRICS_ENABLED above: the X account

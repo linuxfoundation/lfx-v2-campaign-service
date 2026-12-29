@@ -16,7 +16,7 @@ import (
 //
 // AccountMonitor is ONE result type shared by six platforms whose rows differ: Google alone sets
 // campaign_url, only Google and Microsoft can be search campaigns, Google and Microsoft report no
-// lifetime budget, Meta/Reddit/X measure no conversions, each platform has its
+// lifetime budget, Meta (without its opt-in read, #1183), Reddit and X measure no conversions, each platform has its
 // own status literals and pacing formula, only the report-backed platforms (Microsoft, X) set
 // metrics_as_of / metrics_window_* / metrics_pending. No
 // single example is a response all six handlers could return, so AccountMonitor and AccountMonitorCampaign carry none (Meta
