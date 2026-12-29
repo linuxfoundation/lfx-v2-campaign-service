@@ -98,6 +98,9 @@ type BriefService struct {
 	// marketingOps checks global_marketing_ops for the create inputs that need it
 	// (SetMarketingOpsChecker). Nil refuses those inputs; every other request is unaffected.
 	marketingOps MarketingOpsChecker
+	// platformActions records who asked for a sensitive platform action (SetPlatformActionRepo).
+	// Nil refuses those actions with a 503.
+	platformActions domain.PlatformActionRepository
 }
 
 // SetClock overrides the time source used for pacing. For tests.

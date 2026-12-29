@@ -3015,3 +3015,12 @@ result as stale or gone on the same transaction. `ScrubForBrief` clears the inst
 warnings, validation and actor blobs and bumps the version, so a write holding a pre-scrub
 snapshot is refused. `scanEmailConfig` fails on corrupt JSON rather than returning a configuration
 with its suppressions silently dropped. Live tests: `dbtest/email_config_live_test.go`.
+
+## Platform action log (`platform_action_repo.go`, migration 000068)
+
+`PlatformActionRepo` implements `domain.PlatformActionRepository` over `platform_action_log`: who asked this service for a
+sensitive action on an ad platform that no other row records (#1209). `Begin` inserts the row before the platform is
+called, as `started`; `Finish` sets `done`, `failed` or `unconfirmed` once, and the id a create returned. A row left at
+`started` means the outcome was not recorded, not that nothing happened. Only the LFID username is stored, and a CHECK
+refuses an empty one. There is no foreign key, so a row outlives its campaign, and no route reads the table. Live test:
+`dbtest/platform_action_live_test.go`.

@@ -1679,6 +1679,8 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 
 	require.False(t, s.EmailConfigRepoIsSet(), "premise: unbound before wiring")
 
+	require.False(t, s.PlatformActionRepoIsSet(), "premise: unbound before wiring")
+
 	bindBriefLiveBackends(s, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		service.NewAudienceExploreService(nil))
 
@@ -1709,6 +1711,9 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 	// answer an indistinguishable 503 for the life of the pod.
 	assert.True(t, s.EmailConfigRepoIsSet(),
 		"the shared live-wiring helper must bind the email-configuration repository; without it BOTH startup paths serve every email-config route a 503 forever")
+
+	assert.True(t, s.PlatformActionRepoIsSet(),
+		"the shared live-wiring helper must bind the platform action log; without it BOTH startup paths refuse every recorded action with a 503 forever")
 }
 
 // TestSetCreativeAssetRepo_IgnoresNil guards the degraded path: a nil repo must leave the service
@@ -1877,6 +1882,10 @@ func (r *orderRecordingBriefSetter) SetEmailReferenceSource(*service.EmailRefere
 
 func (r *orderRecordingBriefSetter) SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences) {
 	r.calls = append(r.calls, "email-config")
+}
+
+func (r *orderRecordingBriefSetter) SetPlatformActionRepo(domain.PlatformActionRepository) {
+	r.calls = append(r.calls, "platform-actions")
 }
 
 func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {

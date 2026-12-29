@@ -365,6 +365,8 @@ or its ads when every condition holds. The writes are behind `META_AD_RULES_ENAB
   not turned on.
 - LFX is not told when a rule pauses something. The row's status stays as it was, and no deliberate pause is recorded,
   so a campaign resume here also resumes the recorded ad sets and ads a rule paused.
+- Who asked for each write is in `platform_action_log`, written before Meta is called. A write that cannot be recorded
+  is not made.
 
 No rule has been written against a live ad account.
 

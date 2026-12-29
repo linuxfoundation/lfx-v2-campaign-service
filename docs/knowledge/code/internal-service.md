@@ -2688,7 +2688,9 @@ claim for the cooldown.
 `delete_meta_rule`, 30 s). The three writes are a 400 unless `META_AD_RULES_ENABLED` is exactly `"true"`. They change
 nothing on the campaign or its row, so there is no If-Match and no claim. `classifyMetaRuleError` maps the rule
 sentinels and `*model.MetaRuleWriteError`: unconfirmed is a 503 that says so, a refused create is a 400 with Meta's
-codes, any other refusal a 503. The rest is `classifyMetaAdSetError`'s (`read_rules`, `change_rule`). See
+codes, any other refusal a 503. Each write is recorded first in `platform_action_log` with the caller's username
+(`beginPlatformAction`, `platform_action.go`); if it cannot be, the write is a 503 and nothing is sent. The outcome is
+filled in afterwards, best effort, and the username never reaches a log line. The rest is `classifyMetaAdSetError`'s (`read_rules`, `change_rule`). See
 [Meta ad sets](../architecture/meta-ad-sets.md).
 
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)

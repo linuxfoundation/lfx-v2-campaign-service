@@ -92,6 +92,8 @@ type briefBackendSetter interface {
 	// SetEmailConfigBackend is here for the same reason: the email configuration's five routes
 	// answer 503 while its repository is nil, and a cold-started pod must not leave them dead.
 	SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences)
+	// SetPlatformActionRepo likewise: unbound, every action that must be recorded answers 503.
+	SetPlatformActionRepo(domain.PlatformActionRepository)
 
 	// SetEmailReferenceSource is on this interface for the same reason SetCreativeAssetRepo is:
 	// the reference lookup needs the connection repo, which is nil until the cold-start retry
@@ -1137,6 +1139,7 @@ func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool
 	// The email configuration reads HubSpot through the wizard's resolver bound just above and
 	// the audience builder's explorer, which it fetches per call (it may bind after this).
 	bb.SetEmailConfigBackend(postgres.NewEmailConfigRepo(pool), explore)
+	bb.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
 }
 
 func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, cfg *config.Config) {

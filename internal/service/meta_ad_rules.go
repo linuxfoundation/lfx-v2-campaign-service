@@ -177,7 +177,12 @@ func (s *BriefService) CreateMetaRule(ctx context.Context, p *briefs.CreateMetaR
 	if !model.CampaignStatusToggleable(c.Status) {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not in a state where a rule can be added (it is still provisioning or needs reconciliation); resolve its status first"}
 	}
+	finish, err := s.beginMetaRuleWrite(ctx, opCreateMetaRule, p.ProjectID, p.CampaignID, "", c.Platform)
+	if err != nil {
+		return nil, err
+	}
 	id, err := orch.CreateMetaRule(ctx, p.ProjectID, c.Platform, c, spec)
+	finish(metaRuleOutcome(err), id)
 	if err != nil {
 		return nil, s.classifyMetaRuleError(ctx, opCreateMetaRule, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
@@ -190,7 +195,12 @@ func (s *BriefService) SetMetaRuleStatus(ctx context.Context, p *briefs.SetMetaR
 	if err != nil {
 		return nil, err
 	}
+	finish, err := s.beginMetaRuleWrite(ctx, opSetMetaRuleStatus, p.ProjectID, p.CampaignID, p.RuleID, c.Platform)
+	if err != nil {
+		return nil, err
+	}
 	outcome, err := orch.SetMetaRuleStatus(ctx, p.ProjectID, c.Platform, c, p.RuleID, p.Status)
+	finish(metaRuleOutcome(err), "")
 	if err != nil {
 		return nil, s.classifyMetaRuleError(ctx, opSetMetaRuleStatus, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
@@ -204,10 +214,39 @@ func (s *BriefService) DeleteMetaRule(ctx context.Context, p *briefs.DeleteMetaR
 	if err != nil {
 		return nil, err
 	}
-	if err := orch.DeleteMetaRule(ctx, p.ProjectID, c.Platform, c, p.RuleID); err != nil {
+	finish, err := s.beginMetaRuleWrite(ctx, opDeleteMetaRule, p.ProjectID, p.CampaignID, p.RuleID, c.Platform)
+	if err != nil {
+		return nil, err
+	}
+	err = orch.DeleteMetaRule(ctx, p.ProjectID, c.Platform, c, p.RuleID)
+	finish(metaRuleOutcome(err), "")
+	if err != nil {
 		return nil, s.classifyMetaRuleError(ctx, opDeleteMetaRule, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
 	return s.metaRuleChanged(ctx, p.ProjectID, p.CampaignID, p.RuleID, model.MetaRuleDeleted), nil
+}
+
+// beginMetaRuleWrite records who asked for a rule write (platform_action_log). Unrecorded, it is a 503 and nothing is
+// sent to Meta.
+func (s *BriefService) beginMetaRuleWrite(ctx context.Context, op, projectID, campaignID, ruleID string, platform model.Provider) (func(model.PlatformActionOutcome, string), error) {
+	finish, err := beginPlatformAction(ctx, s.platformActionRepo(), model.PlatformAction{ProjectID: projectID, CampaignID: campaignID,
+		Platform: platform, Action: op, TargetID: ruleID})
+	if err != nil {
+		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "who asked for this change could not be recorded, so it was not made; nothing was changed on Meta. Try again"}
+	}
+	return finish, nil
+}
+
+// metaRuleOutcome is the outcome recorded for a rule write that ended with err.
+func metaRuleOutcome(err error) model.PlatformActionOutcome {
+	var we *model.MetaRuleWriteError
+	switch {
+	case err == nil:
+		return model.PlatformActionDone
+	case errors.As(err, &we) && we.OutcomeUnknown:
+		return model.PlatformActionUnconfirmed
+	}
+	return model.PlatformActionFailed
 }
 
 func (s *BriefService) metaRuleChanged(ctx context.Context, projectID, campaignID, ruleID, outcome string) *briefs.MetaRuleChange {

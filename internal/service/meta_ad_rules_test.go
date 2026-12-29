@@ -49,7 +49,14 @@ func (d *ruleTestDispatcher) DeleteMetaRule(context.Context, string, model.Provi
 func ruleService(d PlatformDispatcher, row *model.Campaign) *BriefService {
 	repo := &adSetRepo{toggleCampaignRepo: &toggleCampaignRepo{got: row}}
 	jobs := newFakeJobRepo()
-	return NewBriefService(newFakeBriefRepo(), repo, jobs, NewOrchestrator(repo, jobs, map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d}))
+	s := NewBriefService(newFakeBriefRepo(), repo, jobs, NewOrchestrator(repo, jobs, map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d}))
+	s.SetPlatformActionRepo(&fakePlatformActions{})
+	return s
+}
+
+// ruleCtx carries the caller every rule write is recorded under.
+func ruleCtx() context.Context {
+	return ctxWithActor(&model.Actor{Username: "alice", Email: "CANARY@example.org"})
 }
 
 func rulePayload() *briefs.CreateMetaRulePayload {
@@ -60,12 +67,12 @@ func rulePayload() *briefs.CreateMetaRulePayload {
 // ruleWrites are the three gated calls.
 func ruleWrites(s *BriefService) map[string]func() (*briefs.MetaRuleChange, error) {
 	return map[string]func() (*briefs.MetaRuleChange, error){
-		"CREATED 15": func() (*briefs.MetaRuleChange, error) { return s.CreateMetaRule(context.Background(), rulePayload()) },
+		"CREATED 15": func() (*briefs.MetaRuleChange, error) { return s.CreateMetaRule(ruleCtx(), rulePayload()) },
 		"APPLIED 11": func() (*briefs.MetaRuleChange, error) {
-			return s.SetMetaRuleStatus(context.Background(), &briefs.SetMetaRuleStatusPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", RuleID: "11", Status: "DISABLED"})
+			return s.SetMetaRuleStatus(ruleCtx(), &briefs.SetMetaRuleStatusPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", RuleID: "11", Status: "DISABLED"})
 		},
 		"DELETED 11": func() (*briefs.MetaRuleChange, error) {
-			return s.DeleteMetaRule(context.Background(), &briefs.DeleteMetaRulePayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", RuleID: "11"})
+			return s.DeleteMetaRule(ruleCtx(), &briefs.DeleteMetaRulePayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", RuleID: "11"})
 		},
 	}
 }
@@ -108,7 +115,7 @@ func TestCreateMetaRule_Refusals(t *testing.T) {
 	} {
 		d, p := &ruleTestDispatcher{}, rulePayload()
 		tc.mut(p)
-		_, err := ruleService(d, tc.row).CreateMetaRule(context.Background(), p)
+		_, err := ruleService(d, tc.row).CreateMetaRule(ruleCtx(), p)
 		if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) || d.calls != 0 {
 			t.Errorf("%s: %v (%s), %d calls", name, err, errMessage(err), d.calls)
 		}
