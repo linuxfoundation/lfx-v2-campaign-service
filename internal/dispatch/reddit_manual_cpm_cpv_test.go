@@ -26,8 +26,8 @@ func TestRedditManualCPMCPV_Preflight(t *testing.T) {
 	d := NewRedditDispatcher(fakeConnReader{}, identityEncryptor{})
 	for _, tc := range []struct{ name, flag, extra, want string }{
 		{"gate off", "", manualAwareness + singleBudgets, "which needs objective \"traffic\""},
-		{"no ad-group budgets", "true", manualAwareness, "with adGroupBudgets"},
-		{"6-second video", "true", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"manual","bidAmount":0.04}` + singleBudgets, "with adGroupBudgets"},
+		{"no ad-group budgets", "true", manualAwareness, "manual bidding needs adGroupBudgets"},
+		{"6-second video", "true", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"manual","bidAmount":0.04}` + singleBudgets, "manual bidding needs adGroupBudgets"},
 		{"CPM below range", "true", `,"objective":"awareness","bidding":{"strategy":"manual","bidAmount":2}` + singleBudgets, "between 3.50 and 100"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestRedditManualCPMCPV_StampsNoMaxCPCBid(t *testing.T) {
 		hasBid bool
 	}{
 		{"awareness CPM", redditConfig{Objective: "awareness", Bidding: &biddingConfig{Strategy: biddingStrategyManual, BidAmount: floatPtr(5)}, AdGroupBudgets: &reddit.AdGroupBudgets{AdGroup: 400}}, false},
-		{"traffic CPC", redditConfig{Objective: "traffic", Bidding: &biddingConfig{Strategy: biddingStrategyManual, BidAmount: floatPtr(0.5)}}, true},
+		{"traffic CPC", redditConfig{Objective: "traffic", Bidding: &biddingConfig{Strategy: biddingStrategyManual, BidAmount: floatPtr(0.5)}, AdGroupBudgets: &reddit.AdGroupBudgets{AdGroup: 400}}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := redditBidPlan(tc.cfg)

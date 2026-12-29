@@ -24,8 +24,8 @@ import (
 //     TARGET_CPX only. MANUAL_BIDDING is an AD GROUP strategy (components_schema_ad_group_manual).
 //     So a new manual CPM or CPV bid is offered only with campaign budget optimization off
 //     (#902's adGroupBudgets), where the campaign carries no bidding and each ad group carries
-//     MANUAL_BIDDING, its bid_type and bid_value. The existing manual CPC bid on a CBO campaign is
-//     #881's question and is not changed here.
+//     MANUAL_BIDDING, its bid_type and bid_value. Manual CPC follows the same rule since #881: a
+//     paused prod create that sent MANUAL_BIDDING on a CBO campaign was refused on 2026-12-29.
 //   - ad group bid_value: "Must be between $3.50 and $100 USD when bid_type is CPM".
 //
 // None of it has been exercised against a live account, which is why the dispatcher admits a
@@ -65,18 +65,18 @@ func createBidType(objective, optimizationGoal string, cpv15 bool) string {
 
 // ManualBidSupported reports whether a campaign with this objective, video goal and campaign
 // budget optimization setting can be created with a manual bid, and the bid type the bid would be
-// in. Traffic bids CPC with CBO on or off (ManualCPCBidSupported). Awareness (CPM) and a 15-second
-// video-views goal (CPV15) need CBO off (cboOff), because MANUAL_BIDDING is not a campaign
-// strategy. objective is resolved the way CreateCampaign resolves it (empty = conversions).
+// in. Every manual bid needs CBO off (cboOff), because MANUAL_BIDDING is not a campaign strategy
+// (#881): traffic bids CPC (ManualCPCBidSupported), awareness CPM, and a 15-second video-views goal
+// CPV15. objective is resolved the way CreateCampaign resolves it (empty = conversions).
 func ManualBidSupported(objective, videoGoal string, cboOff bool) (string, bool) {
 	if objective == "" {
 		objective = defaultRedditObjective
 	}
-	if ManualCPCBidSupported(objective) {
-		return BidTypeCPC, true
-	}
 	if !cboOff {
 		return "", false
+	}
+	if ManualCPCBidSupported(objective) {
+		return BidTypeCPC, true
 	}
 	switch objective {
 	case "awareness":
@@ -89,9 +89,20 @@ func ManualBidSupported(objective, videoGoal string, cboOff bool) (string, bool)
 	return "", false
 }
 
-// manualBidUnsupported is the service-authored refusal for a manual bid ManualBidSupported refuses.
+// CheckManualBidBudgets refuses a manual bid without per-ad-group budgets: Reddit's spec has no
+// MANUAL_BIDDING campaign strategy, and Reddit refused a campaign budget optimized create that sent
+// it (#881). Its error is a service-authored sentence.
+func CheckManualBidBudgets(cboOff bool) error {
+	if !cboOff {
+		return &bidAmountError{msg: "a manual bid needs " + FieldAdGroupBudgets + ": Reddit takes it only on the ad groups, with campaign budget optimization off; set " + FieldAdGroupBudgets + " or use automatic bidding"}
+	}
+	return nil
+}
+
+// manualBidUnsupported is the service-authored refusal for a manual bid whose objective or video
+// goal ManualBidSupported refuses.
 func manualBidUnsupported(objective string) error {
-	return &bidAmountError{msg: fmt.Sprintf("a manual bid needs objective traffic (cost per click), or, with per-ad-group budgets, objective awareness (cost per thousand impressions) or video_views with the VIDEO_VIEW_15S goal (cost per 15-second view); %s cannot carry one", domain.CallerValue(objective))}
+	return &bidAmountError{msg: fmt.Sprintf("a manual bid needs per-ad-group budgets and objective traffic (cost per click), awareness (cost per thousand impressions) or video_views with the VIDEO_VIEW_15S goal (cost per 15-second view); %s cannot carry one", domain.CallerValue(objective))}
 }
 
 // CheckManualBidTrafficGoal refuses a manual bid with the LANDING_PAGE_VISIT traffic goal: a traffic

@@ -20,6 +20,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/microsoft"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/twitter"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // These pin the DISPATCHER half of LFXV2-2665 on Meta, Reddit, X and LinkedIn: the config's
@@ -127,13 +128,14 @@ func TestReddit_DispatchManualBiddingReachesTheAdGroup(t *testing.T) {
 	d := NewRedditDispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
 		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }))
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"bidding":{"strategy":"manual","bidAmount":0.75}}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"adGroupBudgets":{"adGroup":150},"bidding":{"strategy":"manual","bidAmount":0.75}}}`)
+	t.Setenv(constants.EnvRedditAdGroupBudgetsEnabled, "true")
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if c := log.get("campaigns"); !strings.Contains(c, `"bid_strategy":"MANUAL_BIDDING"`) {
-		t.Errorf("campaign body %s is not MANUAL_BIDDING", c)
+	if c := log.get("campaigns"); c == "" || strings.Contains(c, `"bid_strategy"`) {
+		t.Errorf("campaign body %s: want one with no bid_strategy (#881)", c)
 	}
 	if ag := log.get("ad_groups"); !strings.Contains(ag, `"bid_strategy":"MANUAL_BIDDING"`) || !strings.Contains(ag, `"bid_value":750000`) {
 		t.Errorf("ad group body %s lacks MANUAL_BIDDING / bid_value 750000", ag)

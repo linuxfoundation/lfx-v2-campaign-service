@@ -604,13 +604,14 @@ app:
     # single one) with its own goal_type and goal_value. Off until a paused live
     # create confirms Reddit accepts it. Not role-gated. While off, a create
     # naming it is refused with a 400 before any job exists. Any value other
-    # than "true" is treated as off.
+    # than "true" is treated as off. Every Reddit manual bid needs this flag too
+    # (#881).
     REDDIT_ADGROUP_BUDGETS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.spendCap (#902), sent as the
-    # campaign's spend_cap in micro-units. Reddit's v3 spec names the field and,
-    # with campaign budget optimization on, takes it only with a daily budget.
+    # campaign's spend_cap in micro-units. Without adGroupBudgets it needs
+    # budgetType "daily", as Reddit's v3 spec says (#1176).
     # Keep it off until a paused live create confirms it.
     # Not role-gated. While off, a create naming it is refused with a 400 before
     # any job exists. Any value other than "true" is treated as off.

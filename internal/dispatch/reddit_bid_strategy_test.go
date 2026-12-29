@@ -26,8 +26,9 @@ func TestRedditBidStrategies_PreflightRefusesWhileTheDeploymentGateIsOff(t *test
 		}
 	}
 	// Automatic and manual are untouched by the gate.
-	for _, extra := range []string{``, `,"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.75}`} {
-		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, conversionEventCfg(extra)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
+	t.Setenv(constants.EnvRedditAdGroupBudgetsEnabled, "true")
+	for _, extra := range []string{``, `,"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.75}` + singleBudgets} {
+		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(extra)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 			t.Fatalf("%s with the gate off: want admitted, got %v", extra, err)
 		}
 	}

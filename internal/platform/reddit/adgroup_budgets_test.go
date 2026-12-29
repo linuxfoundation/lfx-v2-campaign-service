@@ -91,7 +91,8 @@ func TestCreateCampaign_AdGroupBudgetsAttributionWindow(t *testing.T) {
 	}
 }
 
-// A spend cap is the campaign's spend_cap in micro-units, with CBO on or off.
+// A spend cap is the campaign's spend_cap in micro-units: with CBO on under a daily budget (#1176),
+// with CBO off under either.
 func TestCreateCampaign_SpendCap(t *testing.T) {
 	for _, cboOff := range []bool{false, true} {
 		s := &redditBiddingServer{}
@@ -99,6 +100,8 @@ func TestCreateCampaign_SpendCap(t *testing.T) {
 		in.SpendCap = 750.5
 		if cboOff {
 			in.AdGroupBudgets = &AdGroupBudgets{AdGroup: 500}
+		} else {
+			in.BudgetType = BudgetTypeDaily
 		}
 		if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
 			t.Fatalf("CreateCampaign (cbo off %t): %v", cboOff, err)
@@ -150,6 +153,7 @@ func TestCreateCampaign_AdGroupBudgetsRefusalsSendNoMutation(t *testing.T) {
 			in.AdGroupBudgets = &AdGroupBudgets{Communities: 5, Keywords: 4}
 		}, "adGroupBudgets.keywords: daily budget $4.00 is below"},
 		{"sub-micro spend cap", func(in *CampaignInput) { in.SpendCap = 1.0000001 }, "spendCap 1.0000001 is not a whole number"},
+		{"spend cap on a lifetime campaign budget", func(in *CampaignInput) { in.SpendCap = 750 }, `spendCap needs budgetType "daily" or adGroupBudgets`},
 		{"negative spend cap", func(in *CampaignInput) { in.SpendCap = -1 }, "spendCap must be a finite number greater than zero"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

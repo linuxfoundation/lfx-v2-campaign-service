@@ -14,7 +14,8 @@ import (
 // ---------------------------------------------------------------------------
 // Campaign bid strategies at create (#880)
 //
-// Every campaign this service creates uses campaign budget optimization (CBO). Reddit's Ads API v3
+// A target cost or cost cap needs campaign budget optimization (CBO), which every create uses unless
+// it sets AdGroupBudgets. Reddit's Ads API v3
 // OpenAPI document (components_schema_campaign_create_manual) puts bidding on the CAMPAIGN under
 // CBO: the campaign's bid_strategy is "Required when is_campaign_budget_optimization is true" and is
 // one of BIDLESS, MAXIMIZE_VOLUME or TARGET_CPX; its bid_value is "Used when

@@ -12879,15 +12879,16 @@ type CampaignCreateInputRequestBody struct {
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
 	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
-	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
-	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
-	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
-	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
-	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
-	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
-	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
-	// sent as the ad group's targeting.custom_audience_ids and
+	// only with redditConfig.adGroupBudgets (#881, so
+	// REDDIT_ADGROUP_BUDGETS_ENABLED must be "true") and for the traffic objective
+	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
+	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
+	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
+	// whole cents; X at most the campaign's daily budget (X does not accept a line
+	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
+	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
+	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
+	// exclude, sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
@@ -13261,12 +13262,12 @@ type CampaignCreateInputRequestBody struct {
 	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
 	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
 	// account's currency (> 0, at most 1,000,000, whole micro-units). Under
-	// campaign budget optimization, which every Reddit campaign here uses, Reddit
-	// takes bidding on the campaign: the strategy and the objective's bid_type
-	// (CPC for traffic, CPM otherwise) go on the campaign and every ad group,
-	// split ones included, and bidAmount only as the campaign's bid_value.
-	// Objectives awareness, traffic and conversions only. Recorded as automatic,
-	// so update-campaign-bid answers 409. It is OFF unless
+	// campaign budget optimization, which every Reddit campaign without
+	// adGroupBudgets uses, Reddit takes bidding on the campaign: the strategy and
+	// the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign
+	// and every ad group, split ones included, and bidAmount only as the
+	// campaign's bid_value. Objectives awareness, traffic and conversions only.
+	// Recorded as automatic, so update-campaign-bid answers 409. It is OFF unless
 	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
 	// flag is off, without bidAmount, with objective video_views, or an amount
 	// breaking the rules above is refused with 400 "invalid campaign config:
@@ -13308,18 +13309,19 @@ type CampaignCreateInputRequestBody struct {
 	// equal their total, and each ad group must clear Reddit's $5 daily minimum
 	// for the flight. It cannot be combined with attributionWindow, schedule or a
 	// targetCost/costCap bidding (Reddit documents those only under campaign
-	// budget optimization); a manual bid stays on the ad groups.
-	// update-campaign-budget answers 409 for such a campaign. It is OFF unless
-	// REDDIT_ADGROUP_BUDGETS_ENABLED is exactly "true". null, a non-object, an
-	// unknown or case-variant key, a non-number, keys that do not match the ad
+	// budget optimization); a manual bid needs this field and goes on the ad
+	// groups. update-campaign-budget answers 409 for such a campaign. It is OFF
+	// unless REDDIT_ADGROUP_BUDGETS_ENABLED is exactly "true". null, a non-object,
+	// an unknown or case-variant key, a non-number, keys that do not match the ad
 	// groups, a total other than budgetUsd, an amount below the floor, a forbidden
 	// combination, or the field while the flag is off is refused with 400 "invalid
 	// campaign config: redditConfig.adGroupBudgets: ..." before any job exists.
 	// REDDIT SPEND CAP (#902): redditConfig.spendCap (number, the ad account's
-	// currency) is sent as the campaign's spend_cap in micro-units, with or
-	// without adGroupBudgets. It must be above zero, at most 1,000,000,000 and a
-	// whole number of micro-units. It is OFF unless REDDIT_SPEND_CAP_ENABLED is
-	// exactly "true"; a bad value, null, a case variant of the key, or the field
+	// currency) is sent as the campaign's spend_cap in micro-units. Without
+	// adGroupBudgets it needs budgetType "daily" (#1176). It must be above zero,
+	// at most 1,000,000,000 and a whole number of micro-units. It is OFF unless
+	// REDDIT_SPEND_CAP_ENABLED is exactly "true"; a bad value, a cap with a
+	// lifetime campaign budget, null, a case variant of the key, or the field
 	// while the flag is off is refused with 400 "invalid campaign config:
 	// redditConfig.spendCap: ..." before any job exists. REDDIT DISPLAY URL
 	// (#856): redditConfig.displayUrl (string) is the display_url of every content
