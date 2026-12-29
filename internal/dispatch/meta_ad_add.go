@@ -269,7 +269,7 @@ func checkMetaAdAddGoal(campaign *model.Campaign, adSetID string, variant meta.A
 func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	var snap metaConfig
 	if metaIsBoost(campaign) {
-		return snap, metaAdAddUnfit("this campaign promotes an existing Page post, whose one ad takes no copy of its own; add the ad in Meta Ads Manager", nil)
+		return snap, metaAdAddUnfit("this campaign promotes an existing post, whose one ad takes no copy of its own; add the ad in Meta Ads Manager", nil)
 	}
 	if metaIsDynamicCreative(campaign) {
 		return snap, metaAdAddUnfit("this is a dynamic creative campaign, and Meta allows one ad in its ad set; an ad there can be neither added nor replaced, so create a new campaign instead", nil)

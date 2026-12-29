@@ -6696,7 +6696,8 @@ and passes `meta.CheckCarouselLeadForm` (#1166). See [Meta Carousel Ads](../arch
 
 **Meta boost format (`meta_boost.go`, #1136).** `checkMetaFormat` hands format `"boost"`, and any
 `boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`
-and `Dispatch`. `metaRequestedAds` is one. `metaIsBoost` (result or snapshot) makes `metaAdAddSnapshot`
+and `Dispatch`. `boostInstagramMedia` (#1202) goes there too, behind `META_BOOST_INSTAGRAM_ENABLED` instead.
+`metaRequestedAds` is one. `metaIsBoost` (result or snapshot) makes `metaAdAddSnapshot`
 refuse the campaign. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
 **Meta dynamic creative (`meta_dynamic_creative.go`, #1154).** `checkMetaDynamicCreative`

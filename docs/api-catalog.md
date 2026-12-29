@@ -5826,6 +5826,16 @@ parameters differ adds a warning to Steps. A creative or ad Meta refuses leaves 
 answers `409` on a boost campaign; the audience estimate ignores `format` and `boostPost`; the ad preview
 works as for any ad. `boostPost` does not need `global_marketing_ops`: the post is already public.
 
+`boostInstagramMedia` (#1202, `META_BOOST_INSTAGRAM_ENABLED`, which is independent of the Page post flag) promotes an
+existing Instagram post instead: its numeric id, with `instagramUserId`, the account that published it, and a
+placement on Instagram. Missing either, or sent beside `boostPost`, it is a synchronous 400. The post is read once before anything
+is created (`GET /{media}?fields=id,owner,media_product_type,boost_eligibility_info`); the job fails with nothing
+created when another account published it, it is a story or an ad's own media, Meta does not report it eligible to be
+boosted, or the read fails or leaves one of these open. The creative is `object_id` (the Page), `instagram_user_id`
+and `source_instagram_media_id`, and the result has `BoostedInstagramMediaID` instead of `BoostedPostID`. Everything else is
+as above. Meta does not document whether `url_tags` apply to an Instagram post; Steps carry the warning when the
+creative does not read them back.
+
 Copy limits are enforced by the client before any upstream call, so a variant that
 exceeds them fails the platform job pre-create (async — not a synchronous 4xx). The
 composed ad-creative NAME (`<eventName> - Variant N`) is also capped at 255 runes and

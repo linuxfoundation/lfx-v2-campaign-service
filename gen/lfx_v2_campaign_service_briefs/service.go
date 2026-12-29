@@ -357,14 +357,20 @@ type Service interface {
 	// either while META_BOOST_POST_ENABLED is not "true". The post is read before
 	// anything is created: one the connected Page did not publish, that is not
 	// public or not promotable, or that cannot be read fails the job with nothing
-	// created. So is a metaConfig.dynamicCreative (#1154: ONE ad from which Meta
-	// picks the combination, in place of variants: images, 1 to 10 of
-	// {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024
-	// characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255)
-	// that breaks those limits, has a blank or repeated value or a value of the
-	// wrong type, is sent with variants, a format other than single, boostPost,
-	// leadFormId, advantageCreative true or an optimizationGoal, on anything but
-	// conversions or leads with a conversionEvent or customConversionId, or while
+	// created. Instead of boostPost it takes boostInstagramMedia (#1202), the
+	// numeric id of an existing Instagram post: a 400 beside boostPost, without
+	// instagramUserId (the account that published it), without a placement on
+	// Instagram, or while META_BOOST_INSTAGRAM_ENABLED, its own flag, is not
+	// "true". A post of another account, a story, or one Meta does not report as
+	// eligible to be boosted fails the job the same way. So is a
+	// metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the
+	// combination, in place of variants: images, 1 to 10 of {imageAssetId} or
+	// {imageUrl}; primaryTexts, 1 to 5 of at most 1024 characters; headlines, 1 to
+	// 5, and descriptions, up to 5, of at most 255) that breaks those limits, has
+	// a blank or repeated value or a value of the wrong type, is sent with
+	// variants, a format other than single, boostPost, leadFormId,
+	// advantageCreative true or an optimizationGoal, on anything but conversions
+	// or leads with a conversionEvent or customConversionId, or while
 	// META_DYNAMIC_CREATIVE_ENABLED is not "true". So is a
 	// metaConfig.variants[].storyImageAssetId or storyImageUrl (#1167: a second
 	// image, shown in Stories; the variant's own is used in its other placements)

@@ -1211,6 +1211,14 @@ const (
 	// live ad account.
 	EnvMetaBoostPostEnabled = "META_BOOST_POST_ENABLED"
 
+	// EnvMetaBoostInstagramEnabled opts a deployment IN to metaConfig.boostInstagramMedia with format
+	// "boost" (#1202): one Meta ad that promotes an existing Instagram post of the account in
+	// metaConfig.instagramUserId. It does not need EnvMetaBoostPostEnabled. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create carrying it is refused with a 400
+	// before any job exists. Off until the post read, the creative and its UTM parameters are verified
+	// against a live ad account.
+	EnvMetaBoostInstagramEnabled = "META_BOOST_INSTAGRAM_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a

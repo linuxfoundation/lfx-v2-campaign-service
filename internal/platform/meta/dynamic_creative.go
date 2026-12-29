@@ -101,6 +101,7 @@ func NormalizeDynamicCreative(in CampaignInput) (*DynamicCreative, error) {
 		{len(in.Variants) > 0, "cannot be combined with variants: its one ad takes every image and text from dynamicCreative, and Meta allows one such ad per ad set; omit variants"},
 		{format != "" && !strings.EqualFold(format, FormatSingle), "makes one single-image ad; omit format"},
 		{in.BoostPost != "", "cannot be combined with boostPost; an existing post keeps its own content"},
+		{in.BoostInstagramMedia != "", "cannot be combined with boostInstagramMedia; an existing post keeps its own content"},
 		{strings.TrimSpace(in.LeadFormID) != "", "cannot be combined with leadFormId; Meta does not document an Instant Form on such an ad"},
 		{strings.EqualFold(strings.TrimSpace(in.CreativeEnrollment), EnrollOptIn), "cannot be combined with advantageCreative; omit it"},
 		{objective != "conversions" && !IsWebsiteLeads(objective, in.ConversionEvent, in.CustomConversionID),

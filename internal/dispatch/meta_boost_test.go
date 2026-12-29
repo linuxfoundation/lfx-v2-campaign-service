@@ -44,13 +44,14 @@ func (a *metaBoostAPI) start(t *testing.T, page string) *MetaDispatcher {
 		a.reqs = append(a.reqs, r.Method+" "+last)
 		w.Header().Set("Content-Type", "application/json")
 		answer := map[string]string{
-			"GET act_777":         `{"name":"LF Core","account_status":1,"currency":"USD"}`,
-			"GET 987654321_555":   `{"id":"987654321_555","from":{"id":"987654321"},"is_published":true,"is_inline_created":false,"is_expired":false,"is_eligible_for_promotion":true}`,
-			"POST campaigns":      `{"id":"120100000000123"}`,
-			"POST adsets":         `{"id":"120200000000456"}`,
-			"POST adcreatives":    `{"id":"120300000000789"}`,
-			"GET 120300000000789": `{"id":"120300000000789","object_story_id":"987654321_555"}`,
-			"POST ads":            `{"id":"120400000000321"}`,
+			"GET act_777":           `{"name":"LF Core","account_status":1,"currency":"USD"}`,
+			"GET 18000000000000555": `{"id":"18000000000000555","owner":{"id":"17840000000000001"},"media_product_type":"FEED","boost_eligibility_info":{"eligible_to_boost":true}}`,
+			"GET 987654321_555":     `{"id":"987654321_555","from":{"id":"987654321"},"is_published":true,"is_inline_created":false,"is_expired":false,"is_eligible_for_promotion":true}`,
+			"POST campaigns":        `{"id":"120100000000123"}`,
+			"POST adsets":           `{"id":"120200000000456"}`,
+			"POST adcreatives":      `{"id":"120300000000789"}`,
+			"GET 120300000000789":   `{"id":"120300000000789","object_story_id":"987654321_555","source_instagram_media_id":"18000000000000555"}`,
+			"POST ads":              `{"id":"120400000000321"}`,
 		}[r.Method+" "+last]
 		if answer == "" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -158,6 +159,55 @@ func TestMeta_BoostDispatch(t *testing.T) {
 	}
 }
 
+const metaBoostInstagramFields = `"format":"boost","boostInstagramMedia":"18000000000000555","instagramUserId":"17840000000000001"`
+
+// TestMeta_PreflightCreate_BoostInstagram: an Instagram post needs its own flag only, and each flag opens
+// its own kind of post.
+func TestMeta_PreflightCreate_BoostInstagram(t *testing.T) {
+	t.Setenv(constants.EnvMetaBoostInstagramEnabled, "true")
+	t.Setenv(constants.EnvMetaBoostPostEnabled, "")
+	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+		{name: "boost", config: metaBoostConfig(metaBoostInstagramFields)},
+		{name: "a Page post", config: metaBoostConfig(metaBoostFields), want: constants.EnvMetaBoostPostEnabled},
+		{name: "both", config: metaBoostConfig(metaBoostInstagramFields + `,"boostPost":"987654321_555"`), want: constants.EnvMetaBoostPostEnabled},
+		{name: "a number", config: metaBoostConfig(`"format":"boost","boostInstagramMedia":18000000000000555`), want: `"boostInstagramMedia" must be a string`},
+		{name: "no account", config: metaBoostConfig(`"format":"boost","boostInstagramMedia":"18000000000000555"`), want: "metaConfig.instagramUserId"},
+		{name: "Facebook only", config: metaBoostConfig(metaBoostInstagramFields + `,"placements":{"facebookFeed":true,"instagramFeed":false}`), want: "metaConfig.placements"},
+		{name: "without the format", config: metaBoostConfig(`"boostInstagramMedia":"18000000000000555","variants":[{"primaryText":"P","headline":"H"}]`), want: "applies only to format boost"},
+	})
+	t.Setenv(constants.EnvMetaBoostPostEnabled, "true")
+	for _, v := range []string{"", "false", "TRUE", "1", " true"} {
+		t.Setenv(constants.EnvMetaBoostInstagramEnabled, v)
+		api := &metaBoostAPI{}
+		d, cfg := api.start(t, "987654321"), json.RawMessage(metaBoostConfig(metaBoostInstagramFields))
+		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderMetaAds, cfg); !errors.Is(err, domain.ErrCreateConfigInvalid) || !strings.Contains(err.Error(), constants.EnvMetaBoostInstagramEnabled) {
+			t.Errorf("flag %q: PreflightCreate = %v, want a 400 naming the flag", v, err)
+		}
+		if camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderMetaAds, cfg); camp != nil || !isNoUpstreamCreate(err) || len(api.requests()) != 0 {
+			t.Errorf("flag %q: Dispatch = %+v, %v after %v; want nothing sent", v, camp, err, api.requests())
+		}
+	}
+}
+
+// TestMeta_BoostInstagramDispatch: the post and its account reach the creative, and the campaign records
+// the post in its result and config snapshot.
+func TestMeta_BoostInstagramDispatch(t *testing.T) {
+	t.Setenv(constants.EnvMetaBoostInstagramEnabled, "true")
+	api := &metaBoostAPI{}
+	camp, err := api.start(t, "987654321").Dispatch(context.Background(), testBrief(), model.ProviderMetaAds, json.RawMessage(metaBoostConfig(metaBoostInstagramFields)))
+	if err != nil || camp.Status != campaignStatusCreated {
+		t.Fatalf("Dispatch = %+v, %v", camp, err)
+	}
+	if !strings.Contains(string(camp.Result), `"BoostedInstagramMediaID":"18000000000000555"`) || !strings.Contains(string(camp.ConfigSnapshot), `"boostInstagramMedia":"18000000000000555"`) || !metaIsBoost(camp) {
+		t.Errorf("result = %s\nsnapshot = %s", camp.Result, camp.ConfigSnapshot)
+	}
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	if api.creative["source_instagram_media_id"] != "18000000000000555" || api.creative["instagram_user_id"] != "17840000000000001" || api.creative["object_id"] != "987654321" || api.creative["object_story_id"] != nil {
+		t.Errorf("creative = %v", api.creative)
+	}
+}
+
 // TestMeta_BoostOfAnotherPageSendsNothing: the post is compared with the connection's Page first.
 func TestMeta_BoostOfAnotherPageSendsNothing(t *testing.T) {
 	t.Setenv(constants.EnvMetaBoostPostEnabled, "true")
@@ -180,7 +230,7 @@ func TestMeta_AddMetaAd_RefusesABoost(t *testing.T) {
 	for name, row := range map[string]*model.Campaign{"snapshot": bySnapshot, "result": byResult} {
 		api := &metaAddAPI{}
 		_, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(), nil)
-		if !errors.Is(err, domain.ErrMetaAdAddUnfit) || !strings.Contains(err.Error(), "promotes an existing Page post") {
+		if !errors.Is(err, domain.ErrMetaAdAddUnfit) || !strings.Contains(err.Error(), "promotes an existing post") {
 			t.Errorf("%s: AddMetaAd = %v", name, err)
 		}
 	}

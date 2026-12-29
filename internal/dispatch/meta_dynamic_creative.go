@@ -28,7 +28,8 @@ func checkMetaDynamicCreative(cfg metaConfig, d *meta.DynamicCreative) error {
 	}
 	in := meta.CampaignInput{
 		DynamicCreative: d, Variants: cfg.Variants, Format: cfg.Format, BoostPost: cfg.BoostPost,
-		Objective: cfg.Objective, OptimizationGoal: cfg.OptimizationGoal, LeadFormID: cfg.LeadFormID,
+		BoostInstagramMedia: cfg.BoostInstagramMedia,
+		Objective:           cfg.Objective, OptimizationGoal: cfg.OptimizationGoal, LeadFormID: cfg.LeadFormID,
 		ConversionEvent: cfg.ConversionEvent, CustomConversionID: cfg.CustomConversionID,
 	}
 	if cfg.AdvantageCreative {

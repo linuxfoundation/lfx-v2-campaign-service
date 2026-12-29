@@ -1444,6 +1444,16 @@ app:
     META_BOOST_POST_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.boostInstagramMedia with format
+    # "boost" (#1202): ONE Meta ad that promotes an existing Instagram post of
+    # the account in metaConfig.instagramUserId. Independent of
+    # META_BOOST_POST_ENABLED. Off by default until the post read, the creative
+    # and its UTM parameters are verified against a live ad account; set exactly
+    # "true" in lfx-v2-argocd. While off, a create carrying it is refused with a
+    # 400 before any job exists. Any value other than "true" is off.
+    META_BOOST_INSTAGRAM_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.dynamicCreative (#1154): ONE Meta ad
     # carrying up to 10 images and 5 of each text, from which Meta picks the
     # combination, instead of metaConfig.variants. Off by default until the ad
