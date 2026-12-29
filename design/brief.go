@@ -545,11 +545,11 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
 		"REDDIT TRAFFIC GOAL (#942): redditConfig.trafficGoal (string, objective \"traffic\" only) is "+
-		"\"CLICKS\" or \"LANDING_PAGE_VISIT\", case-insensitive, sent as the campaign's and the ad group's "+
-		"optimization_goal; omitted keeps CLICKS. LANDING_PAGE_VISIT bids CPM, so bidding \"manual\" (a cost per "+
-		"click) is refused with it. It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly \"true\". "+
-		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
-		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
+		"\"CLICKS\", case-insensitive, sent as the campaign's and the ad group's optimization_goal; omitted keeps "+
+		"CLICKS. \"LANDING_PAGE_VISIT\" is refused, because Reddit takes it on no traffic campaign (#1175). "+
+		"It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly \"true\". "+
+		"Any other value (null and blank included), any other objective, a case variant of "+
+		"the key, or the field set while the flag is off (any value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.trafficGoal: ...\" before any job exists. "+
 		"REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget optimization OFF: "+
 		"the campaign is created with is_campaign_budget_optimization false and no goal_type, goal_value, "+
@@ -3473,7 +3473,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
-			"So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective " +
+			"So is a redditConfig.trafficGoal that is not CLICKS (LANDING_PAGE_VISIT included, #1175), is sent with an objective " +
 			"other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). " +
 			"So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while " +
 			"REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). " +
