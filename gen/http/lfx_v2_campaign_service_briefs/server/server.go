@@ -56,6 +56,7 @@ type Server struct {
 	ListMetaAdSets                   http.Handler
 	ListMetaAds                      http.Handler
 	GetMetaAdPreview                 http.Handler
+	PreviewMetaAdDraft               http.Handler
 	ToggleMetaAdSetStatus            http.Handler
 	ToggleMetaAdStatus               http.Handler
 	AddMetaAd                        http.Handler
@@ -176,6 +177,7 @@ func New(
 			{"ListMetaAdSets", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets"},
 			{"ListMetaAds", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads"},
 			{"GetMetaAdPreview", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview"},
+			{"PreviewMetaAdDraft", "POST", "/projects/{project_id}/briefs/{brief_id}/meta-ad-draft-preview"},
 			{"ToggleMetaAdSetStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/status"},
 			{"ToggleMetaAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status"},
 			{"AddMetaAd", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads"},
@@ -268,6 +270,7 @@ func New(
 		ListMetaAdSets:                   NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
 		ListMetaAds:                      NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
 		GetMetaAdPreview:                 NewGetMetaAdPreviewHandler(e.GetMetaAdPreview, mux, decoder, encoder, errhandler, formatter),
+		PreviewMetaAdDraft:               NewPreviewMetaAdDraftHandler(e.PreviewMetaAdDraft, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdStatus:               NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
 		AddMetaAd:                        NewAddMetaAdHandler(e.AddMetaAd, mux, decoder, encoder, errhandler, formatter),
@@ -367,6 +370,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListMetaAdSets = m(s.ListMetaAdSets)
 	s.ListMetaAds = m(s.ListMetaAds)
 	s.GetMetaAdPreview = m(s.GetMetaAdPreview)
+	s.PreviewMetaAdDraft = m(s.PreviewMetaAdDraft)
 	s.ToggleMetaAdSetStatus = m(s.ToggleMetaAdSetStatus)
 	s.ToggleMetaAdStatus = m(s.ToggleMetaAdStatus)
 	s.AddMetaAd = m(s.AddMetaAd)
@@ -466,6 +470,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListMetaAdSetsHandler(mux, h.ListMetaAdSets)
 	MountListMetaAdsHandler(mux, h.ListMetaAds)
 	MountGetMetaAdPreviewHandler(mux, h.GetMetaAdPreview)
+	MountPreviewMetaAdDraftHandler(mux, h.PreviewMetaAdDraft)
 	MountToggleMetaAdSetStatusHandler(mux, h.ToggleMetaAdSetStatus)
 	MountToggleMetaAdStatusHandler(mux, h.ToggleMetaAdStatus)
 	MountAddMetaAdHandler(mux, h.AddMetaAd)
@@ -2449,6 +2454,60 @@ func NewGetMetaAdPreviewHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-meta-ad-preview")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountPreviewMetaAdDraftHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "preview-meta-ad-draft" endpoint.
+func MountPreviewMetaAdDraftHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/meta-ad-draft-preview", f)
+}
+
+// NewPreviewMetaAdDraftHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "preview-meta-ad-draft" endpoint.
+func NewPreviewMetaAdDraftHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodePreviewMetaAdDraftRequest(mux, decoder)
+		encodeResponse = EncodePreviewMetaAdDraftResponse(encoder)
+		encodeError    = EncodePreviewMetaAdDraftError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "preview-meta-ad-draft")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

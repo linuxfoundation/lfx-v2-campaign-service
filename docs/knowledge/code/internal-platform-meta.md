@@ -1492,7 +1492,9 @@ cascade that skips each held ad's POST (and the ad set's when held); `updateCamp
 
 **Ad preview (`ad_preview.go`, #1132).** `GetAdPreview` reads `GET /{ad}/previews?ad_format=…` for one of
 `adPreviewFormats`, needs exactly one row, and returns only the checked `src` and size of its one iframe
-(`parseAdPreview`, `ErrAdPreviewUnusable`). No error carries the address. See
+(`parseAdPreview`, `ErrAdPreviewUnusable`). No error carries the address. `PreviewDraftAd`
+(`ad_draft_preview.go`, #1185) previews an ad that does not exist: it uploads the image, sends the create's
+creative to `/generatepreviews` and strips the request's address from errors (`withoutDraft`). See
 [Meta Ad Preview](../architecture/meta-ad-preview.md).
 
 ## Video ads (`video.go`, #550 gap 9)

@@ -10763,6 +10763,104 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/meta-ad-draft-preview:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: preview-meta-ad-draft lfx-v2-campaign-service-briefs
+            description: 'Read Meta''s preview of an ad BEFORE it is created, in one ad format (#1185). NO campaign, ad set, creative or ad is created and nothing is stored in LFX, so there is no If-Match and no ETag. With `image_asset_id` the image is uploaded to the ad account''s image library first, as the create does; the same image is stored there once. Refused with 400 before anything is read unless the deployment sets META_AD_DRAFT_PREVIEW_ENABLED to exactly "true" (off by default: it has not run against a live ad account). The ad is built as a create builds its first variant: the same copy limits, the brief''s event name, the brief''s registration URL with its tracking parameters, and the connection''s Page. The brief must be approved (400), as for a create. Videos, carousels, dynamic creative, lead form ads, a separate Stories image, Advantage+ creative and a chosen Instagram account are not covered. 400 also for copy over the create''s limits, a stored image that is missing or is a video, `call_to_action` while META_CALL_TO_ACTION_ENABLED is off or outside the create''s list, and a brief without an event name or a usable registration URL. Upstream: POST /act_{id}/adimages with an image, sent once, then GET /act_{id}/generatepreviews?ad_format=…&creative=…. Meta answers with an HTML snippet, which is never returned: as in get-meta-ad-preview only the checked iframe address and size are. Any other answer, or a refusal by Meta, is 503 saying no ad was created. `preview_url` may grant access to the preview: the response is sent with Cache-Control no-store and must not be cached, stored or logged. 404 when the brief does not exist or the project has no Meta connection; an unusable connection, or one with no ad account or Page, is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500.'
+            operationId: lfx-v2-campaign-service-briefs#preview-meta-ad-draft
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Preview-Meta-Ad-DraftRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsPreviewMetaAdDraftRequestBody'
+                    required:
+                        - primary_text
+                        - headline
+                        - format
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaAdDraftPreview'
+                        required:
+                            - format
+                            - preview_url
+                            - read_at
+                    headers:
+                        Cache-Control:
+                            description: 'Cache-Control header value: always no-store.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/metrics:
         get:
             tags:
@@ -34242,6 +34340,60 @@ definitions:
             url: Quis suscipit veniam voluptatem.
         required:
             - session_id
+    LfxV2CampaignServiceBriefsPreviewMetaAdDraftRequestBody:
+        title: LfxV2CampaignServiceBriefsPreviewMetaAdDraftRequestBody
+        type: object
+        properties:
+            call_to_action:
+                type: string
+                description: Optional button, a value metaConfig.callToAction takes. Without it, the create's default.
+                example: SIGN_UP
+                maxLength: 64
+            description:
+                type: string
+                description: Optional link description, at most 30 characters.
+                example: wmc
+                maxLength: 30
+            format:
+                type: string
+                description: The placement to preview the ad in.
+                example: instagram_feed
+                enum:
+                    - facebook_feed
+                    - facebook_feed_desktop
+                    - facebook_stories
+                    - facebook_reels
+                    - instagram_feed
+                    - instagram_stories
+                    - instagram_reels
+            headline:
+                type: string
+                description: 'The headline: required, at most 40 characters.'
+                example: KubeCon + CloudNativeCon Europe
+                minLength: 1
+                maxLength: 40
+            image_asset_id:
+                type: string
+                description: Optional image stored for THIS brief (upload-creative-asset). Without it the ad is a link ad, as at create.
+                example: 2be98717-68b3-4bff-8d76-3dbdd812e872
+                format: uuid
+            primary_text:
+                type: string
+                description: 'The ad''s primary text: required, at most 125 characters.'
+                example: Join the cloud native community in Amsterdam.
+                minLength: 1
+                maxLength: 125
+        example:
+            call_to_action: SIGN_UP
+            description: wmc
+            format: instagram_feed
+            headline: KubeCon + CloudNativeCon Europe
+            image_asset_id: 2be98717-68b3-4bff-8d76-3dbdd812e872
+            primary_text: Join the cloud native community in Amsterdam.
+        required:
+            - primary_text
+            - headline
+            - format
     LfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsRequestBody:
         title: LfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsRequestBody
         type: object
@@ -38549,6 +38701,51 @@ definitions:
             - ad_id
             - creative_id
             - status
+    MetaAdDraftPreview:
+        title: MetaAdDraftPreview
+        type: object
+        properties:
+            format:
+                type: string
+                description: The ad format previewed.
+                example: instagram_feed
+                enum:
+                    - facebook_feed
+                    - facebook_feed_desktop
+                    - facebook_stories
+                    - facebook_reels
+                    - instagram_feed
+                    - instagram_stories
+                    - instagram_reels
+            height:
+                type: integer
+                description: The iframe's height in pixels. Absent when Meta gave no usable one.
+                example: 213
+                format: int64
+            preview_url:
+                type: string
+                description: 'The address of Meta''s preview page, to show in an iframe: always https on www.facebook.com. It may grant access to the preview, so do not store, cache or log it; ask again when it is needed. Meta documents it as valid for 24 hours and visible only to people with a role on the ad account.'
+                example: https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE
+            read_at:
+                type: string
+                description: When Meta was read (RFC3339, UTC).
+                example: "1978-12-24T06:48:56Z"
+                format: date-time
+            width:
+                type: integer
+                description: The iframe's width in pixels. Absent when Meta gave no usable one.
+                example: 274
+                format: int64
+        example:
+            format: instagram_feed
+            height: 213
+            preview_url: https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE
+            read_at: "1978-12-24T06:48:56Z"
+            width: 274
+        required:
+            - format
+            - preview_url
+            - read_at
     MetaAdPreview:
         title: MetaAdPreview
         type: object

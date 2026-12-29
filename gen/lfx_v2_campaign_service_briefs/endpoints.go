@@ -52,6 +52,7 @@ type Endpoints struct {
 	ListMetaAdSets                   goa.Endpoint
 	ListMetaAds                      goa.Endpoint
 	GetMetaAdPreview                 goa.Endpoint
+	PreviewMetaAdDraft               goa.Endpoint
 	ToggleMetaAdSetStatus            goa.Endpoint
 	ToggleMetaAdStatus               goa.Endpoint
 	AddMetaAd                        goa.Endpoint
@@ -151,6 +152,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaAdSets:                   NewListMetaAdSetsEndpoint(s, a.JWTAuth),
 		ListMetaAds:                      NewListMetaAdsEndpoint(s, a.JWTAuth),
 		GetMetaAdPreview:                 NewGetMetaAdPreviewEndpoint(s, a.JWTAuth),
+		PreviewMetaAdDraft:               NewPreviewMetaAdDraftEndpoint(s, a.JWTAuth),
 		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
 		ToggleMetaAdStatus:               NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
 		AddMetaAd:                        NewAddMetaAdEndpoint(s, a.JWTAuth),
@@ -248,6 +250,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaAdSets = m(e.ListMetaAdSets)
 	e.ListMetaAds = m(e.ListMetaAds)
 	e.GetMetaAdPreview = m(e.GetMetaAdPreview)
+	e.PreviewMetaAdDraft = m(e.PreviewMetaAdDraft)
 	e.ToggleMetaAdSetStatus = m(e.ToggleMetaAdSetStatus)
 	e.ToggleMetaAdStatus = m(e.ToggleMetaAdStatus)
 	e.AddMetaAd = m(e.AddMetaAd)
@@ -1134,6 +1137,29 @@ func NewGetMetaAdPreviewEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.
 			return nil, err
 		}
 		return s.GetMetaAdPreview(ctx, p)
+	}
+}
+
+// NewPreviewMetaAdDraftEndpoint returns an endpoint function that calls the
+// method "preview-meta-ad-draft" of service "lfx-v2-campaign-service-briefs".
+func NewPreviewMetaAdDraftEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PreviewMetaAdDraftPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.PreviewMetaAdDraft(ctx, p)
 	}
 }
 

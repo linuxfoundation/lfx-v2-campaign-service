@@ -1213,6 +1213,7 @@ const (
 	opToggleMetaAdSetStatus        = "toggle_meta_ad_set_status"
 	opReadMetaAds                  = "read_meta_ads"
 	opReadMetaAdPreview            = "read_meta_ad_preview"
+	opPreviewMetaAdDraft           = "preview_meta_ad_draft"
 	opToggleMetaAdStatus           = "toggle_meta_ad_status"
 	opAddMetaAd                    = "add_meta_ad"
 	opToggleRedditAdGroupStatus    = "toggle_reddit_ad_group_status"

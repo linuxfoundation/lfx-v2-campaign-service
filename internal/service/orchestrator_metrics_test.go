@@ -1048,6 +1048,14 @@ func (d upstreamCapableDispatcher) ToggleMetaAdSetStatus(context.Context, string
 	return &model.MetaAdSetStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// PreviewMetaAdDraft implements the preview of an ad that does not exist (#1185) for the same reason.
+func (d upstreamCapableDispatcher) PreviewMetaAdDraft(context.Context, string, model.Provider, *model.CampaignBrief, model.MetaAdDraft) (*model.MetaAdPreview, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaAdPreview{}, true, nil
+}
+
 // ReadMetaAdPreview implements the Meta ad preview (#1132) for the same reason.
 func (d upstreamCapableDispatcher) ReadMetaAdPreview(context.Context, string, model.Provider, *model.Campaign, string, string, string) (*model.MetaAdPreview, error) {
 	if d.err != nil {
@@ -1751,6 +1759,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadMetaAdPreview,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaAdPreview(ctx, "p1", platform, campaign, "888", "999", model.MetaAdPreviewFacebookFeed)
+				return err
+			},
+		},
+		{
+			name: "preview meta ad draft",
+			op:   opPreviewMetaAdDraft,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.PreviewMetaAdDraft(ctx, "p1", platform, &model.CampaignBrief{}, model.MetaAdDraft{})
 				return err
 			},
 		},

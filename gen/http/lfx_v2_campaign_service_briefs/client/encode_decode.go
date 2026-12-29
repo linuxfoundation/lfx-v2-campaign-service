@@ -8747,6 +8747,237 @@ func DecodeGetMetaAdPreviewResponse(decoder func(*http.Response) goahttp.Decoder
 	}
 }
 
+// BuildPreviewMetaAdDraftRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "preview-meta-ad-draft" endpoint
+func (c *Client) BuildPreviewMetaAdDraftRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", "*lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PreviewMetaAdDraftLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodePreviewMetaAdDraftRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs preview-meta-ad-draft server.
+func EncodePreviewMetaAdDraftRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", "*lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewPreviewMetaAdDraftRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+		}
+		return nil
+	}
+}
+
+// DecodePreviewMetaAdDraftResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-briefs preview-meta-ad-draft endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodePreviewMetaAdDraftResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodePreviewMetaAdDraftResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body PreviewMetaAdDraftResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			var (
+				cacheControl string
+			)
+			cacheControlRaw := resp.Header.Get("Cache-Control")
+			if cacheControlRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("cache_control", "header"))
+			}
+			cacheControl = cacheControlRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			res := NewPreviewMetaAdDraftMetaAdDraftPreviewOK(&body, cacheControl)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body PreviewMetaAdDraftBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body PreviewMetaAdDraftConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body PreviewMetaAdDraftServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body PreviewMetaAdDraftInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body PreviewMetaAdDraftNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body PreviewMetaAdDraftPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body PreviewMetaAdDraftUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			err = ValidatePreviewMetaAdDraftUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, NewPreviewMetaAdDraftUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "preview-meta-ad-draft", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildToggleMetaAdSetStatusRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "toggle-meta-ad-set-status" endpoint

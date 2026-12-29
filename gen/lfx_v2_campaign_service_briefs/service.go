@@ -1476,6 +1476,32 @@ type Service interface {
 	// not exist or the project has no Meta connection**, never because of anything
 	// Meta answers.
 	GetMetaAdPreview(context.Context, *GetMetaAdPreviewPayload) (res *MetaAdPreview, err error)
+	// Read Meta's preview of an ad BEFORE it is created, in one ad format (#1185).
+	// NO campaign, ad set, creative or ad is created and nothing is stored in LFX,
+	// so there is no If-Match and no ETag. With `image_asset_id` the image is
+	// uploaded to the ad account's image library first, as the create does; the
+	// same image is stored there once. Refused with 400 before anything is read
+	// unless the deployment sets META_AD_DRAFT_PREVIEW_ENABLED to exactly "true"
+	// (off by default: it has not run against a live ad account). The ad is built
+	// as a create builds its first variant: the same copy limits, the brief's
+	// event name, the brief's registration URL with its tracking parameters, and
+	// the connection's Page. The brief must be approved (400), as for a create.
+	// Videos, carousels, dynamic creative, lead form ads, a separate Stories
+	// image, Advantage+ creative and a chosen Instagram account are not covered.
+	// 400 also for copy over the create's limits, a stored image that is missing
+	// or is a video, `call_to_action` while META_CALL_TO_ACTION_ENABLED is off or
+	// outside the create's list, and a brief without an event name or a usable
+	// registration URL. Upstream: POST /act_{id}/adimages with an image, sent
+	// once, then GET /act_{id}/generatepreviews?ad_format=…&creative=…. Meta
+	// answers with an HTML snippet, which is never returned: as in
+	// get-meta-ad-preview only the checked iframe address and size are. Any other
+	// answer, or a refusal by Meta, is 503 saying no ad was created. `preview_url`
+	// may grant access to the preview: the response is sent with Cache-Control
+	// no-store and must not be cached, stored or logged. 404 when the brief does
+	// not exist or the project has no Meta connection; an unusable connection, or
+	// one with no ad account or Page, is 409; a problem with the LF system
+	// connection, stored-credential decryption or this service itself is 500.
+	PreviewMetaAdDraft(context.Context, *PreviewMetaAdDraftPayload) (res *MetaAdDraftPreview, err error)
 	// Pause or resume ONE ad set of a Meta campaign (LFXV2-2665). A MUTATION on a
 	// live paid campaign, guarded like toggle-campaign-status: If-Match carries
 	// the campaign row's ETag (428 when missing, 412 when stale) and the
@@ -2752,7 +2778,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [91]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [92]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -7455,6 +7481,26 @@ type MetaAdAdd struct {
 	Etag *string
 }
 
+// MetaAdDraftPreview is the result type of the lfx-v2-campaign-service-briefs
+// service preview-meta-ad-draft method.
+type MetaAdDraftPreview struct {
+	// The ad format previewed.
+	Format string
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; ask again when it is needed. Meta documents it as valid for 24
+	// hours and visible only to people with a role on the ad account.
+	PreviewURL string
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int
+	// When Meta was read (RFC3339, UTC).
+	ReadAt string
+	// Cache-Control header value: always no-store.
+	CacheControl string
+}
+
 // MetaAdPreview is the result type of the lfx-v2-campaign-service-briefs
 // service get-meta-ad-preview method.
 type MetaAdPreview struct {
@@ -7942,6 +7988,31 @@ type PreconditionRequiredError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+// PreviewMetaAdDraftPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service preview-meta-ad-draft method.
+type PreviewMetaAdDraftPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText string
+	// The headline: required, at most 40 characters.
+	Headline string
+	// Optional link description, at most 30 characters.
+	Description *string
+	// Optional image stored for THIS brief (upload-creative-asset). Without it the
+	// ad is a link ad, as at create.
+	ImageAssetID *string
+	// Optional button, a value metaConfig.callToAction takes. Without it, the
+	// create's default.
+	CallToAction *string
+	// The placement to preview the ad in.
+	Format string
 }
 
 type RecommendationImpact struct {

@@ -1110,6 +1110,13 @@ openssl rand -base64 32
   `META_AD_PAUSE_ENABLED`. Only the exact value `true` enables it; off, the
   endpoint answers 400. It has not run against a live ad account. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_AD_DRAFT_PREVIEW_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `preview-meta-ad-draft` (#1185, `POST .../briefs/{id}/meta-ad-draft-preview`):
+  Meta's preview of an ad before it is created. It creates no ad, but uploads a
+  stored image to the ad account's image library. Only the exact value `true`
+  enables it; off, the endpoint answers 400. It has not run against a live ad
+  account. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_AD_SCHEDULE_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.adSchedule` (#550): days and whole hours, in the ad
   account's time zone, sent as the ad set's `adset_schedule` with

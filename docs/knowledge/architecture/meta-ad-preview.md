@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Meta Ad Preview"
-description: "A read-only endpoint that returns the address of Meta's preview of one existing ad in one ad format: the ad proven to belong to the ad set, campaign and connected ad account first, Meta's HTML reduced to one checked iframe address, and that address never logged, stored or cached."
+description: "Two endpoints that return the address of Meta's preview of one ad in one ad format, an existing ad or one not created yet. For an existing ad: the ad proven to belong to the ad set, campaign and connected ad account first, Meta's HTML reduced to one checked iframe address, and that address never logged, stored or cached."
 resource: "internal/dispatch/meta_ad_preview.go"
 ---
 
@@ -10,7 +10,7 @@ resource: "internal/dispatch/meta_ad_preview.go"
 `GET /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview?format=…`
 (`get-meta-ad-preview`, #1132), `campaign_manager`. Only GETs are sent to Meta and nothing is stored, so
 there is no feature flag, like [the ad listing](meta-ads.md) it sits beside. It previews ads that exist;
-a preview before create would first have to upload the media.
+[Before create](#before-create) is the preview of one that does not.
 
 ## Order
 
@@ -55,6 +55,25 @@ a Graph error message, is reported without the message (`withoutPreviewText`).
 exactly one row (Meta's page does not say how many a dynamic creative ad, #1154, gets), a repeated JSON key, an oversized body, an unusable snippet and any Meta refusal are 503
 with a fixed message.
 
+## Before create
+
+`POST /projects/{project_id}/briefs/{brief_id}/meta-ad-draft-preview` (`preview-meta-ad-draft`, #1185),
+`campaign_manager`, behind `META_AD_DRAFT_PREVIEW_ENABLED` (off by default). The body is one ad: text,
+headline, optional description, stored image and button, and a format from the table above.
+
+- The creative is the one the create would send for its first variant (`objectStorySpec`): the same copy
+  limits, the brief's event name and tracked registration URL, and the connection's Page. The brief must
+  be approved, as for a create.
+- No campaign, creative or ad is created. A creative names an image by its hash, so a stored image is
+  uploaded to the ad account's image library first. The upload is sent once.
+- Then `GET /act_{id}/generatepreviews?ad_format=…&creative=…`, read as above. The creative is in the
+  request's address, so `withoutDraft` rebuilds every error without the address, and drops a message from
+  Meta that repeats the ad's text or may hold an address.
+- Not covered: videos, carousels, dynamic creative, lead form ads, a separate Stories image, Advantage+
+  creative and a chosen Instagram account.
+- Metric op `preview_meta_ad_draft`, recorded only when Meta was called. Errors go through
+  `classifyMetaAdDraftPreviewError`: a refusal is 400 and a failure on Meta is 503 saying no ad was created.
+
 ## From Meta's docs only (not verified against a live account)
 
 - [Ad Preview reference](https://developers.facebook.com/docs/marketing-api/reference/adgroup/previews/):
@@ -63,3 +82,6 @@ with a fixed message.
   `data[].body` iframe on `www.facebook.com`, that an ad account's previews are visible only to people
   with a role on the ad account, and that a user access token is needed. Whether the connection's token
   is accepted is not verified.
+- Same guide: `generatepreviews` on the ad account takes `ad_format` and an inline `creative` with an
+  `object_story_spec`. It shows images by address and does not mention `image_hash`, and gives no limit on
+  the length of the address. Preview one ad with a stored image before the flag goes on.

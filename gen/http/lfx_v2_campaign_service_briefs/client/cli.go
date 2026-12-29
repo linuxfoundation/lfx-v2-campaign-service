@@ -2420,6 +2420,90 @@ func BuildGetMetaAdPreviewPayload(lfxV2CampaignServiceBriefsGetMetaAdPreviewProj
 	return v, nil
 }
 
+// BuildPreviewMetaAdDraftPayload builds the payload for the
+// lfx-v2-campaign-service-briefs preview-meta-ad-draft endpoint from CLI flags.
+func BuildPreviewMetaAdDraftPayload(lfxV2CampaignServiceBriefsPreviewMetaAdDraftBody *string, lfxV2CampaignServiceBriefsPreviewMetaAdDraftProjectID *string, lfxV2CampaignServiceBriefsPreviewMetaAdDraftBriefID *string, lfxV2CampaignServiceBriefsPreviewMetaAdDraftBearerToken *string) (*lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload, error) {
+	var err error
+	var body PreviewMetaAdDraftRequestBody
+	{
+		if lfxV2CampaignServiceBriefsPreviewMetaAdDraftBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsPreviewMetaAdDraftBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"call_to_action\": \"SIGN_UP\",\n      \"description\": \"wmc\",\n      \"format\": \"instagram_feed\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe\",\n      \"image_asset_id\": \"2be98717-68b3-4bff-8d76-3dbdd812e872\",\n      \"primary_text\": \"Join the cloud native community in Amsterdam.\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.PrimaryText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 1, true))
+		}
+		if utf8.RuneCountInString(body.PrimaryText) > 125 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 125, false))
+		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 40 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 40, false))
+		}
+		if body.Description != nil {
+			if utf8.RuneCountInString(*body.Description) > 30 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 30, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.CallToAction != nil {
+			if utf8.RuneCountInString(*body.CallToAction) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.call_to_action", *body.CallToAction, utf8.RuneCountInString(*body.CallToAction), 64, false))
+			}
+		}
+		if !(body.Format == "facebook_feed" || body.Format == "facebook_feed_desktop" || body.Format == "facebook_stories" || body.Format == "facebook_reels" || body.Format == "instagram_feed" || body.Format == "instagram_stories" || body.Format == "instagram_reels") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", body.Format, []any{"facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsPreviewMetaAdDraftProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsPreviewMetaAdDraftProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsPreviewMetaAdDraftBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsPreviewMetaAdDraftBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsPreviewMetaAdDraftBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsPreviewMetaAdDraftBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.PreviewMetaAdDraftPayload{
+		PrimaryText:  body.PrimaryText,
+		Headline:     body.Headline,
+		Description:  body.Description,
+		ImageAssetID: body.ImageAssetID,
+		CallToAction: body.CallToAction,
+		Format:       body.Format,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildToggleMetaAdSetStatusPayload builds the payload for the
 // lfx-v2-campaign-service-briefs toggle-meta-ad-set-status endpoint from CLI
 // flags.

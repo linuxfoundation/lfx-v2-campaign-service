@@ -189,6 +189,11 @@ func GetMetaAdPreviewLfxV2CampaignServiceBriefsPath(projectID string, briefID st
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-ad-sets/%v/ads/%v/preview", projectID, briefID, campaignID, adSetID, adID)
 }
 
+// PreviewMetaAdDraftLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service preview-meta-ad-draft HTTP endpoint.
+func PreviewMetaAdDraftLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/meta-ad-draft-preview", projectID, briefID)
+}
+
 // ToggleMetaAdSetStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-meta-ad-set-status HTTP endpoint.
 func ToggleMetaAdSetStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adSetID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-ad-sets/%v/status", projectID, briefID, campaignID, adSetID)
