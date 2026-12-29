@@ -31,6 +31,11 @@ import (
 //
 // MANUAL_BIDDING is not in the campaign's enum, so a manual CPM bid has no documented CBO shape and
 // is not offered here; the bid type stays the objective's (redditObjectiveParams).
+//
+// The spec names no objective for either strategy. Reddit refused a target cost on a traffic
+// campaign (paused prod create, 2026-12-29, #1192): "Target Cost is not supported for campaign
+// budget optimized campaigns with this objective. Use Lowest Cost or Cost Cap instead." No live
+// create has sent a target cost on another objective, or a cost cap.
 // ---------------------------------------------------------------------------
 
 // The campaign bid strategies a create may choose beyond the default BIDLESS.
@@ -74,6 +79,9 @@ func ResolveCampaignBidStrategy(objective, strategy string, amount float64) (str
 	}
 	if !slices.Contains(campaignBidStrategyObjectives, objective) {
 		return "", 0, fmt.Errorf("a target cost or cost cap is offered only with objective %s; objective %s is not one of them", strings.Join(campaignBidStrategyObjectives, ", "), domain.CallerValue(objective))
+	}
+	if strategy == BidStrategyTargetCost && objective == "traffic" { // #1192
+		return "", 0, fmt.Errorf("reddit does not support a target cost with objective traffic; use a cost cap or automatic bidding")
 	}
 	micros, err := bidAmountMicros("the target cost or cost cap", amount)
 	if err != nil {

@@ -45,6 +45,7 @@ func TestRedditBidStrategies_PreflightRules(t *testing.T) {
 		{"sub-micro amount", `,"bidding":{"strategy":"targetCost","bidAmount":1.0000001}`, "not a whole number of micro-units"},
 		{"over the ceiling", `,"bidding":{"strategy":"costCap","bidAmount":2000000}`, "exceeds the maximum"},
 		{"video objective", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"targetCost","bidAmount":1}`, "offered only with objective awareness, traffic, conversions"},
+		{"target cost on traffic", `,"objective":"traffic","bidding":{"strategy":"targetCost","bidAmount":1.25}`, "does not support a target cost with objective traffic"}, // #1192
 		{"case variant strategy", `,"bidding":{"strategy":"TargetCost","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
 		{"reddit enum spelling", `,"bidding":{"strategy":"TARGET_CPX","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
 		{"manual with the landing-page goal", `,"objective":"traffic","trafficGoal":"LANDING_PAGE_VISIT","bidding":{"strategy":"manual","bidAmount":0.75}`, "cannot be used with trafficGoal LANDING_PAGE_VISIT"},
@@ -58,7 +59,7 @@ func TestRedditBidStrategies_PreflightRules(t *testing.T) {
 	for _, extra := range []string{
 		`,"bidding":{"strategy":"targetCost","bidAmount":25}`, // the default objective, conversions
 		`,"objective":"awareness","bidding":{"strategy":"costCap","bidAmount":6.5}`,
-		`,"objective":"traffic","bidding":{"strategy":"targetCost","bidAmount":1.25}`,
+		`,"objective":"traffic","bidding":{"strategy":"costCap","bidAmount":1.25}`,
 	} {
 		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, conversionEventCfg(extra)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 			t.Fatalf("%s with the gate on: want admitted, got %v", extra, err)
@@ -74,8 +75,8 @@ func TestRedditBidStrategies_DispatchSendsTheStrategyOnCampaignAndEveryAdGroup(t
 		name, extra, strategy, bidType string
 		micros                         float64
 	}{
-		{"target cost, traffic, split", `,"objective":"traffic","keywords":["kubernetes operators"],"bidding":{"strategy":"targetCost","bidAmount":1.25}`, reddit.BidStrategyTargetCost, "CPC", 1250000},
-		{"cost cap, awareness", `,"objective":"awareness","bidding":{"strategy":"costCap","bidAmount":6.5}`, reddit.BidStrategyCostCap, "CPM", 6500000},
+		{"cost cap, traffic, split", `,"objective":"traffic","keywords":["kubernetes operators"],"bidding":{"strategy":"costCap","bidAmount":1.25}`, reddit.BidStrategyCostCap, "CPC", 1250000},
+		{"target cost, awareness", `,"objective":"awareness","bidding":{"strategy":"targetCost","bidAmount":6.5}`, reddit.BidStrategyTargetCost, "CPM", 6500000},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := &attributionAPI{}
@@ -88,7 +89,7 @@ func TestRedditBidStrategies_DispatchSendsTheStrategyOnCampaignAndEveryAdGroup(t
 			if a.campaign["bid_strategy"] != tc.strategy || a.campaign["bid_type"] != tc.bidType || a.campaign["bid_value"] != tc.micros {
 				t.Fatalf("campaign bid_strategy=%v bid_type=%v bid_value=%v, want %s/%s/%v", a.campaign["bid_strategy"], a.campaign["bid_type"], a.campaign["bid_value"], tc.strategy, tc.bidType, tc.micros)
 			}
-			if tc.name == "target cost, traffic, split" && len(a.adGroups) != 2 {
+			if tc.name == "cost cap, traffic, split" && len(a.adGroups) != 2 {
 				t.Fatalf("%d ad groups, want the split create's 2", len(a.adGroups))
 			}
 			for i, ag := range a.adGroups {
@@ -111,6 +112,7 @@ func TestRedditBidStrategies_DispatchSendsTheStrategyOnCampaignAndEveryAdGroup(t
 func TestRedditBidStrategies_DispatchRefusesBeforeAnyRequest(t *testing.T) {
 	for _, tc := range []struct{ name, flag, extra, want string }{
 		{"gate off", "", `,"objective":"traffic","bidding":{"strategy":"targetCost","bidAmount":1}`, constants.EnvRedditBidStrategiesEnabled},
+		{"target cost on traffic", "true", `,"objective":"traffic","bidding":{"strategy":"targetCost","bidAmount":1}`, "does not support a target cost"}, // #1192
 		{"video objective", "true", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"costCap","bidAmount":1}`, "offered only with objective"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -136,7 +138,7 @@ func TestRedditBidStrategies_ConfigSnapshotReplays(t *testing.T) {
 	t.Setenv(constants.EnvRedditBidStrategiesEnabled, "true")
 	for _, strategy := range []string{"targetCost", "costCap"} {
 		var cfg redditConfig
-		mustDecode(t, conversionEventCfg(`,"objective":"traffic","bidding":{"strategy":"`+strategy+`","bidAmount":1.25}`), "redditConfig", &cfg)
+		mustDecode(t, conversionEventCfg(`,"objective":"conversions","bidding":{"strategy":"`+strategy+`","bidAmount":1.25}`), "redditConfig", &cfg)
 		snapshot := campaignFromReddit(context.Background(), &reddit.CampaignResult{}, cfg).ConfigSnapshot
 		replay := json.RawMessage(`{"redditConfig":` + string(snapshot) + `}`)
 		if err := checkBiddingShape(replay, "redditConfig"); err != nil {

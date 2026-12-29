@@ -712,11 +712,12 @@ campaign gets `bid_strategy`, the objective's `bid_type` (`CPC` for `traffic`, o
 subreddit + keyword create included, gets the same `bid_strategy` and `bid_type` and no
 `bid_value`. Objectives `awareness`, `traffic` and `conversions` (the default) only: `video_views`
 is refused because no live create has sent a video target (a `VIDEO_VIEW_15S` campaign bids
-`CPV15`, #882). The campaign is recorded `automatic` with no `max_cpc_bid`, so
+`CPV15`, #882), and `targetCost` is refused with `traffic`, where Reddit does not support it
+(#1192; use `costCap` or `automatic`). The campaign is recorded `automatic` with no `max_cpc_bid`, so
 `PATCH .../bid` answers 409. Refused with a synchronous `400` `invalid campaign config:
 redditConfig.bidding: …` before any job exists, and again at dispatch before any Reddit call:
 either strategy while the flag is not `"true"` (named before any amount problem); no `bidAmount`;
-an amount breaking the rules above; objective `video_views`. With the flag on, an unknown strategy
+an amount breaking the rules above; objective `video_views`; `targetCost` with `traffic`. With the flag on, an unknown strategy
 (`"TARGET_CPX"`, `"TargetCost"`) names all four accepted spellings. Omitted, or `automatic`, the
 request is byte-for-byte as before.
 
