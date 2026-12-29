@@ -58,6 +58,9 @@ starts the periodic sweeper the fast path does. Readiness is flipped LAST, so
 retry succeeds, the connection, brief/job, AND audiences endpoints go live WITHOUT a
 pod restart.
 
+`bindConnectionLiveBackends` binds the connection service's repository and platform action log (#1211) on both startup
+paths; without the log, every action that must be recorded answers 503.
+
 The orchestrator is late-bound the same way and on BOTH paths: `SetOrchestrator` wires it into
 the connection service on the fast path and again after a cold-start retry succeeds. Until it
 runs, account discovery returns its own typed 503 ("account discovery service is unavailable"),

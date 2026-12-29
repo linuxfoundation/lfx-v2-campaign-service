@@ -293,6 +293,23 @@ type CreateMetaAdsCustomAudienceRequestBody struct {
 	StartingRatioPercent *int `form:"starting_ratio_percent,omitempty" json:"starting_ratio_percent,omitempty" xml:"starting_ratio_percent,omitempty"`
 }
 
+// SendMetaAdsConversionEventsRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP request body.
+type SendMetaAdsConversionEventsRequestBody struct {
+	// The pixel to send to (see list-meta-pixels)
+	PixelID string `form:"pixel_id" json:"pixel_id" xml:"pixel_id"`
+	// Must be true: every person in events agreed to their data being sent to Meta
+	// for advertising, or the law does not require it
+	ConsentConfirmed bool `form:"consent_confirmed" json:"consent_confirmed" xml:"consent_confirmed"`
+	// Show the events in the pixel's Test events page in Meta Events Manager, with
+	// the code from that page. Not a dry run: Meta still uses these events for
+	// targeting and measurement. Leave out for real conversions.
+	TestEventCode *string `form:"test_event_code,omitempty" json:"test_event_code,omitempty" xml:"test_event_code,omitempty"`
+	// 1-200 events (this service's cap)
+	Events []*MetaAdsConversionEventRequestBody `form:"events" json:"events" xml:"events"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1617,6 +1634,22 @@ type CreateMetaAdsCustomAudienceResponseBody struct {
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// The audience's name as sent, trimmed
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
+// SendMetaAdsConversionEventsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body.
+type SendMetaAdsConversionEventsResponseBody struct {
+	// The Meta ad account the pixel belongs to: the account a Meta create for this
+	// project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The pixel the events went to
+	PixelID *string `form:"pixel_id,omitempty" json:"pixel_id,omitempty" xml:"pixel_id,omitempty"`
+	// How many events were sent
+	EventsSent *int `form:"events_sent,omitempty" json:"events_sent,omitempty" xml:"events_sent,omitempty"`
+	// How many Meta says it received. Fewer than events_sent means Meta left some
+	// out; it does not say which here.
+	EventsReceived *int `form:"events_received,omitempty" json:"events_received,omitempty" xml:"events_received,omitempty"`
 }
 
 // CreateLinkedinAdsLeadFormResponseBody is the type of the
@@ -7222,6 +7255,83 @@ type CreateMetaAdsCustomAudienceUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// SendMetaAdsConversionEventsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "BadRequest" error.
+type SendMetaAdsConversionEventsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type SendMetaAdsConversionEventsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "Forbidden" error.
+type SendMetaAdsConversionEventsForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "InternalServerError" error.
+type SendMetaAdsConversionEventsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "NotFound" error.
+type SendMetaAdsConversionEventsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type SendMetaAdsConversionEventsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendMetaAdsConversionEventsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint HTTP response body for the
+// "Unauthorized" error.
+type SendMetaAdsConversionEventsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -11127,6 +11237,74 @@ type MetaAdsLeadFormThankYouRequestBody struct {
 	WebsiteURL *string `form:"website_url,omitempty" json:"website_url,omitempty" xml:"website_url,omitempty"`
 }
 
+// MetaAdsConversionEventRequestBody is used to define fields on request body
+// types.
+type MetaAdsConversionEventRequestBody struct {
+	// Meta's standard event name, such as Purchase, Lead or CompleteRegistration,
+	// or a custom one. The same as the browser pixel's for the same action. An @
+	// is a 400.
+	EventName string `form:"event_name" json:"event_name" xml:"event_name"`
+	// The caller's own id for this action, up to 200 characters (this service's
+	// cap). Meta keeps one copy of an event_name and event_id, so give the browser
+	// pixel the same id and repeat it when sending again. Never an email address
+	// or another personal detail; an @ is a 400.
+	EventID string `form:"event_id" json:"event_id" xml:"event_id"`
+	// When it happened, RFC 3339: less than 7 days ago and not in the future
+	EventTime string `form:"event_time" json:"event_time" xml:"event_time"`
+	// The page it happened on: http or https, up to 2,000 characters (this
+	// service's cap), without a query, a fragment, a login or an @, which can hold
+	// personal details
+	EventSourceURL string `form:"event_source_url" json:"event_source_url" xml:"event_source_url"`
+	// The visitor's browser user agent, which Meta requires for a website event.
+	// Up to 1,000 characters (this service's cap).
+	ClientUserAgent string `form:"client_user_agent" json:"client_user_agent" xml:"client_user_agent"`
+	// The visitor's public IPv4 or IPv6 address, never this caller's own. Not
+	// hashed, as Meta requires.
+	ClientIPAddress *string `form:"client_ip_address,omitempty" json:"client_ip_address,omitempty" xml:"client_ip_address,omitempty"`
+	// The value of Meta's _fbc cookie (the ad click). Not hashed.
+	Fbc *string `form:"fbc,omitempty" json:"fbc,omitempty" xml:"fbc,omitempty"`
+	// The value of Meta's _fbp cookie (the browser). Not hashed.
+	Fbp *string `form:"fbp,omitempty" json:"fbp,omitempty" xml:"fbp,omitempty"`
+	// SHA-256 hashes of the person's email addresses, up to 5 (this service's
+	// cap), each 64 lower-case hex characters. Before hashing: trim and lower-case.
+	HashedEmails []string `form:"hashed_emails,omitempty" json:"hashed_emails,omitempty" xml:"hashed_emails,omitempty"`
+	// SHA-256 hashes of the person's phone numbers, up to 5 (this service's cap),
+	// each 64 lower-case hex characters. Before hashing: digits only, with the
+	// country code and no leading zeros.
+	HashedPhones []string `form:"hashed_phones,omitempty" json:"hashed_phones,omitempty" xml:"hashed_phones,omitempty"`
+	// SHA-256 hashes of the caller's own ids for the person, up to 5 (this
+	// service's cap), each 64 lower-case hex characters. Before hashing: nothing,
+	// but always the same way.
+	HashedExternalIds []string `form:"hashed_external_ids,omitempty" json:"hashed_external_ids,omitempty" xml:"hashed_external_ids,omitempty"`
+	// SHA-256 hash of the person's first name, as 64 lower-case hex characters.
+	// Before hashing: lower-case, no punctuation.
+	HashedFirstName *string `form:"hashed_first_name,omitempty" json:"hashed_first_name,omitempty" xml:"hashed_first_name,omitempty"`
+	// SHA-256 hash of the person's last name, as 64 lower-case hex characters.
+	// Before hashing: lower-case, no punctuation.
+	HashedLastName *string `form:"hashed_last_name,omitempty" json:"hashed_last_name,omitempty" xml:"hashed_last_name,omitempty"`
+	// SHA-256 hash of the city, as 64 lower-case hex characters. Before hashing:
+	// lower-case, no punctuation or spaces.
+	HashedCity *string `form:"hashed_city,omitempty" json:"hashed_city,omitempty" xml:"hashed_city,omitempty"`
+	// SHA-256 hash of the state, as 64 lower-case hex characters. Before hashing:
+	// the two-letter code in lower case in the US; elsewhere lower-case, no
+	// punctuation or spaces.
+	HashedState *string `form:"hashed_state,omitempty" json:"hashed_state,omitempty" xml:"hashed_state,omitempty"`
+	// SHA-256 hash of the postal code, as 64 lower-case hex characters. Before
+	// hashing: lower-case, no spaces or dash; the first five digits in the US.
+	HashedZip *string `form:"hashed_zip,omitempty" json:"hashed_zip,omitempty" xml:"hashed_zip,omitempty"`
+	// SHA-256 hash of the country, as 64 lower-case hex characters. Before
+	// hashing: the two-letter ISO 3166-1 code in lower case.
+	HashedCountry *string `form:"hashed_country,omitempty" json:"hashed_country,omitempty" xml:"hashed_country,omitempty"`
+	// What the action was worth, 0 or more, in currency. Needs currency. Required
+	// for a Purchase.
+	Value *float64 `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// The three-letter ISO 4217 code of value, in capitals. Needs value.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// Ask Meta to apply Limited Data Use, its setting for US state privacy laws.
+	// Needs client_ip_address, from which Meta takes the state.
+	LimitedDataUse *bool `form:"limited_data_use,omitempty" json:"limited_data_use,omitempty" xml:"limited_data_use,omitempty"`
+}
+
 // LinkedinAdsLeadFormConsentRequestBody is used to define fields on request
 // body types.
 type LinkedinAdsLeadFormConsentRequestBody struct {
@@ -11587,6 +11765,30 @@ func NewCreateMetaAdsCustomAudienceRequestBody(p *lfxv2campaignserviceconnection
 		for i, val := range p.Countries {
 			body.Countries[i] = val
 		}
+	}
+	return body
+}
+
+// NewSendMetaAdsConversionEventsRequestBody builds the HTTP request body from
+// the payload of the "send-meta-ads-conversion-events" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSendMetaAdsConversionEventsRequestBody(p *lfxv2campaignserviceconnections.SendMetaAdsConversionEventsPayload) *SendMetaAdsConversionEventsRequestBody {
+	body := &SendMetaAdsConversionEventsRequestBody{
+		PixelID:          p.PixelID,
+		ConsentConfirmed: p.ConsentConfirmed,
+		TestEventCode:    p.TestEventCode,
+	}
+	if p.Events != nil {
+		body.Events = make([]*MetaAdsConversionEventRequestBody, len(p.Events))
+		for i, val := range p.Events {
+			if val == nil {
+				body.Events[i] = nil
+				continue
+			}
+			body.Events[i] = marshalLfxv2campaignserviceconnectionsMetaAdsConversionEventToMetaAdsConversionEventRequestBody(val)
+		}
+	} else {
+		body.Events = []*MetaAdsConversionEventRequestBody{}
 	}
 	return body
 }
@@ -18947,6 +19149,105 @@ func NewCreateMetaAdsCustomAudienceUnauthorized(body *CreateMetaAdsCustomAudienc
 	return v
 }
 
+// NewSendMetaAdsConversionEventsMetaAdsConversionEventsSentOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "send-meta-ads-conversion-events" endpoint result from a HTTP "OK" response.
+func NewSendMetaAdsConversionEventsMetaAdsConversionEventsSentOK(body *SendMetaAdsConversionEventsResponseBody) *lfxv2campaignserviceconnections.MetaAdsConversionEventsSent {
+	v := &lfxv2campaignserviceconnections.MetaAdsConversionEventsSent{
+		AccountID:      *body.AccountID,
+		PixelID:        *body.PixelID,
+		EventsSent:     *body.EventsSent,
+		EventsReceived: *body.EventsReceived,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsBadRequest builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint BadRequest error.
+func NewSendMetaAdsConversionEventsBadRequest(body *SendMetaAdsConversionEventsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint ServiceUnavailable error.
+func NewSendMetaAdsConversionEventsServiceUnavailable(body *SendMetaAdsConversionEventsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsForbidden builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint Forbidden error.
+func NewSendMetaAdsConversionEventsForbidden(body *SendMetaAdsConversionEventsForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsInternalServerError builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint InternalServerError error.
+func NewSendMetaAdsConversionEventsInternalServerError(body *SendMetaAdsConversionEventsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsNotFound builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint NotFound error.
+func NewSendMetaAdsConversionEventsNotFound(body *SendMetaAdsConversionEventsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint PayloadTooLarge error.
+func NewSendMetaAdsConversionEventsPayloadTooLarge(body *SendMetaAdsConversionEventsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendMetaAdsConversionEventsUnauthorized builds a
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// endpoint Unauthorized error.
+func NewSendMetaAdsConversionEventsUnauthorized(body *SendMetaAdsConversionEventsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormLinkedinAdsLeadFormCreatedCreated builds a
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint result from a HTTP "Created"
@@ -23335,6 +23636,24 @@ func ValidateCreateMetaAdsCustomAudienceResponseBody(body *CreateMetaAdsCustomAu
 	}
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsResponseBody runs the validations defined
+// on SendMetaAdsConversionEventsResponseBody
+func ValidateSendMetaAdsConversionEventsResponseBody(body *SendMetaAdsConversionEventsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.PixelID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixel_id", "body"))
+	}
+	if body.EventsSent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("events_sent", "body"))
+	}
+	if body.EventsReceived == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("events_received", "body"))
 	}
 	return
 }
@@ -30337,6 +30656,92 @@ func ValidateCreateMetaAdsCustomAudienceUnauthorizedResponseBody(body *CreateMet
 	return
 }
 
+// ValidateSendMetaAdsConversionEventsBadRequestResponseBody runs the
+// validations defined on SendMetaAdsConversionEventsBadRequestResponseBody
+func ValidateSendMetaAdsConversionEventsBadRequestResponseBody(body *SendMetaAdsConversionEventsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsServiceUnavailableResponseBody runs the
+// validations defined on
+// SendMetaAdsConversionEventsServiceUnavailableResponseBody
+func ValidateSendMetaAdsConversionEventsServiceUnavailableResponseBody(body *SendMetaAdsConversionEventsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsForbiddenResponseBody runs the
+// validations defined on SendMetaAdsConversionEventsForbiddenResponseBody
+func ValidateSendMetaAdsConversionEventsForbiddenResponseBody(body *SendMetaAdsConversionEventsForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsInternalServerErrorResponseBody runs the
+// validations defined on
+// SendMetaAdsConversionEventsInternalServerErrorResponseBody
+func ValidateSendMetaAdsConversionEventsInternalServerErrorResponseBody(body *SendMetaAdsConversionEventsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsNotFoundResponseBody runs the validations
+// defined on SendMetaAdsConversionEventsNotFoundResponseBody
+func ValidateSendMetaAdsConversionEventsNotFoundResponseBody(body *SendMetaAdsConversionEventsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsPayloadTooLargeResponseBody runs the
+// validations defined on SendMetaAdsConversionEventsPayloadTooLargeResponseBody
+func ValidateSendMetaAdsConversionEventsPayloadTooLargeResponseBody(body *SendMetaAdsConversionEventsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendMetaAdsConversionEventsUnauthorizedResponseBody runs the
+// validations defined on SendMetaAdsConversionEventsUnauthorizedResponseBody
+func ValidateSendMetaAdsConversionEventsUnauthorizedResponseBody(body *SendMetaAdsConversionEventsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateCreateLinkedinAdsLeadFormBadRequestResponseBody runs the validations
 // defined on CreateLinkedinAdsLeadFormBadRequestResponseBody
 func ValidateCreateLinkedinAdsLeadFormBadRequestResponseBody(body *CreateLinkedinAdsLeadFormBadRequestResponseBody) (err error) {
@@ -36247,6 +36652,186 @@ func ValidateMetaAdsLeadFormThankYouRequestBody(body *MetaAdsLeadFormThankYouReq
 func validateMetaAdsLeadFormThankYouRequestBody(body *MetaAdsLeadFormThankYouRequestBody, path string) (err error) {
 	if !(body.ButtonType == "VIEW_WEBSITE" || body.ButtonType == "NONE") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".button_type", body.ButtonType, []any{"VIEW_WEBSITE", "NONE"}))
+	}
+	return
+}
+
+// ValidateMetaAdsConversionEventRequestBody runs the validations defined on
+// meta-ads-conversion-event
+func ValidateMetaAdsConversionEventRequestBody(body *MetaAdsConversionEventRequestBody) (err error) {
+	if utf8.RuneCountInString(body.EventName) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_name", body.EventName, utf8.RuneCountInString(body.EventName), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventName) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_name", body.EventName, utf8.RuneCountInString(body.EventName), 50, false))
+	}
+	if utf8.RuneCountInString(body.EventID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_id", body.EventID, utf8.RuneCountInString(body.EventID), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventID) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_id", body.EventID, utf8.RuneCountInString(body.EventID), 200, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("body.event_time", body.EventTime, goa.FormatDateTime))
+	if utf8.RuneCountInString(body.EventSourceURL) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventSourceURL) > 2000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 2000, false))
+	}
+	if utf8.RuneCountInString(body.ClientUserAgent) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.client_user_agent", body.ClientUserAgent, utf8.RuneCountInString(body.ClientUserAgent), 1, true))
+	}
+	if utf8.RuneCountInString(body.ClientUserAgent) > 1000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.client_user_agent", body.ClientUserAgent, utf8.RuneCountInString(body.ClientUserAgent), 1000, false))
+	}
+	if body.ClientIPAddress != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.client_ip_address", *body.ClientIPAddress, goa.FormatIP))
+	}
+	if body.Fbc != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.fbc", *body.Fbc, "^fb\\.[0-9]+\\.[0-9]+\\.[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.Fbc) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.fbc", *body.Fbc, utf8.RuneCountInString(*body.Fbc), 500, false))
+		}
+	}
+	if body.Fbp != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.fbp", *body.Fbp, "^fb\\.[0-9]+\\.[0-9]+\\.[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.Fbp) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.fbp", *body.Fbp, utf8.RuneCountInString(*body.Fbp), 500, false))
+		}
+	}
+	if len(body.HashedEmails) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_emails", body.HashedEmails, len(body.HashedEmails), 5, false))
+	}
+	for _, e := range body.HashedEmails {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_emails[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if len(body.HashedPhones) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_phones", body.HashedPhones, len(body.HashedPhones), 5, false))
+	}
+	for _, e := range body.HashedPhones {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_phones[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if len(body.HashedExternalIds) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_external_ids", body.HashedExternalIds, len(body.HashedExternalIds), 5, false))
+	}
+	for _, e := range body.HashedExternalIds {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_external_ids[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedFirstName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_first_name", *body.HashedFirstName, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedLastName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_last_name", *body.HashedLastName, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedCity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_city", *body.HashedCity, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedState != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_state", *body.HashedState, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedZip != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_zip", *body.HashedZip, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedCountry != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_country", *body.HashedCountry, "^[0-9a-f]{64}$"))
+	}
+	if body.Value != nil {
+		if *body.Value < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", *body.Value, 0, true))
+		}
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	return
+}
+
+// validateMetaAdsConversionEventRequestBody checks meta-ads-conversion-event
+// and reports errors using the path supplied by its caller
+func validateMetaAdsConversionEventRequestBody(body *MetaAdsConversionEventRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.EventName) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_name", body.EventName, utf8.RuneCountInString(body.EventName), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventName) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_name", body.EventName, utf8.RuneCountInString(body.EventName), 50, false))
+	}
+	if utf8.RuneCountInString(body.EventID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_id", body.EventID, utf8.RuneCountInString(body.EventID), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventID) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_id", body.EventID, utf8.RuneCountInString(body.EventID), 200, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat(path+".event_time", body.EventTime, goa.FormatDateTime))
+	if utf8.RuneCountInString(body.EventSourceURL) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventSourceURL) > 2000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 2000, false))
+	}
+	if utf8.RuneCountInString(body.ClientUserAgent) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".client_user_agent", body.ClientUserAgent, utf8.RuneCountInString(body.ClientUserAgent), 1, true))
+	}
+	if utf8.RuneCountInString(body.ClientUserAgent) > 1000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".client_user_agent", body.ClientUserAgent, utf8.RuneCountInString(body.ClientUserAgent), 1000, false))
+	}
+	if body.ClientIPAddress != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".client_ip_address", *body.ClientIPAddress, goa.FormatIP))
+	}
+	if body.Fbc != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".fbc", *body.Fbc, "^fb\\.[0-9]+\\.[0-9]+\\.[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.Fbc) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".fbc", *body.Fbc, utf8.RuneCountInString(*body.Fbc), 500, false))
+		}
+	}
+	if body.Fbp != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".fbp", *body.Fbp, "^fb\\.[0-9]+\\.[0-9]+\\.[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.Fbp) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".fbp", *body.Fbp, utf8.RuneCountInString(*body.Fbp), 500, false))
+		}
+	}
+	if len(body.HashedEmails) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".hashed_emails", body.HashedEmails, len(body.HashedEmails), 5, false))
+	}
+	for _, e := range body.HashedEmails {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_emails[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if len(body.HashedPhones) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".hashed_phones", body.HashedPhones, len(body.HashedPhones), 5, false))
+	}
+	for _, e := range body.HashedPhones {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_phones[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if len(body.HashedExternalIds) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".hashed_external_ids", body.HashedExternalIds, len(body.HashedExternalIds), 5, false))
+	}
+	for _, e := range body.HashedExternalIds {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_external_ids[*]", e, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedFirstName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_first_name", *body.HashedFirstName, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedLastName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_last_name", *body.HashedLastName, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedCity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_city", *body.HashedCity, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedState != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_state", *body.HashedState, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedZip != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_zip", *body.HashedZip, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedCountry != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_country", *body.HashedCountry, "^[0-9a-f]{64}$"))
+	}
+	if body.Value != nil {
+		if *body.Value < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", *body.Value, 0, true))
+		}
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".currency", *body.Currency, "^[A-Z]{3}$"))
 	}
 	return
 }

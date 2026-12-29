@@ -267,6 +267,13 @@ never run live.
 (`POST .../meta-ads/custom-audience-creations`) on the same terms: a 400 before the body is read while off,
 only exactly `"true"` enables it, `global_marketing_ops` at the gateway and in the service. Never run live.
 
+`META_CONVERSION_EVENTS_ENABLED` defaults to `"false"` (#1211) and gates sending website conversions to Meta
+(`POST .../meta-ads/conversion-events`) on the same terms. It sends data about people to Meta. Before it is turned on:
+a privacy review, and one event sent and seen in Meta Events Manager. Who sent events, and to which pixel, is in the
+`platform_action_log` table, not in the logs. A
+`test_event_code` is not a dry run: Meta still uses the event for targeting and measurement. So make that event a custom
+name with no value, to a pixel no campaign optimizes for. Never run live.
+
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a
 create naming one is refused with a 400 before any job exists. See

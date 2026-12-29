@@ -189,7 +189,7 @@ never complete.
 
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
 It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`:
-`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations` and `meta-ads/custom-audience-creations` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
+`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations`, `meta-ads/custom-audience-creations` and `meta-ads/conversion-events` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
 so only its top level is checked for unknown keys). Such a body is decoded with `DisallowUnknownFields` and must
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
@@ -211,6 +211,7 @@ each of its keys (#1005), so a null `objective` is refused as the create refuses
 form is live at once and can never be edited, so a misspelled `disclaimer`, or a consent whose `required`
 is null, must not publish a form without its consent text. `meta-ads/custom-audience-creations` (#1207) is
 decoded the same way, so a misspelled or null field never makes another audience than the one asked for.
+`meta-ads/conversion-events` (#1211) is too, so a plain `email` is refused rather than dropped.
 
 ## Repeated JSON keys (`duplicate_keys.go`, cs#850)
 

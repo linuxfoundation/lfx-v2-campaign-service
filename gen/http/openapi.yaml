@@ -19179,6 +19179,95 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/conversion-events:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: send-meta-ads-conversion-events lfx-v2-campaign-service-connections
+            description: 'Send website conversions to a Meta pixel from a server (#1211), with Meta''s Conversions API (POST /{pixel_id}/events), so conversions a browser pixel misses still count. The pixel must be one the ad account of a Meta create for this project uses (see list-meta-pixels). People''s contact details are taken only as SHA-256 hashes the caller made; a plain value in one of those fields is a 400, and so is an @ in an event name, an event id or a page address. The browser user agent, IP address and Meta''s two cookie values are sent as they are, as Meta requires. Each event needs client_ip_address, fbc, fbp or a hashed email, phone or external id. Nothing from an event is stored or logged; only the project, the pixel and the counts are logged. Who asked is recorded before Meta is called, a 503 when it cannot be. `consent_confirmed` must be true: the caller states that every person agreed to this use, or that the law does not require it. global_marketing_ops only: the shared LF ad account holds every foundation''s pixels. Behind META_CONVERSION_EVENTS_ENABLED, a 400 unless exactly "true". Sent once, never retried here. After a 503 or a refusal by Meta (a 400 naming only Meta''s status and codes) some events may have been taken: send the same events again with the same event_id values within 48 hours, and Meta counts each once. An unknown, repeated or null field is a 400. Built from Meta''s documentation and never run live.'
+            operationId: lfx-v2-campaign-service-connections#send-meta-ads-conversion-events
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: Send-Meta-Ads-Conversion-EventsRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsRequestBody'
+                    required:
+                        - pixel_id
+                        - consent_confirmed
+                        - events
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaAdsConversionEventsSent'
+                        required:
+                            - account_id
+                            - pixel_id
+                            - events_sent
+                            - events_received
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    schema:
+                        $ref: '#/definitions/ForbiddenError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/custom-audience-creations:
         post:
             tags:
@@ -36862,6 +36951,137 @@ definitions:
         required:
             - campaigns
             - capped
+    LfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsRequestBody:
+        title: LfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsRequestBody
+        type: object
+        properties:
+            consent_confirmed:
+                type: boolean
+                description: 'Must be true: every person in events agreed to their data being sent to Meta for advertising, or the law does not require it'
+                example: true
+            events:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaAdsConversionEvent'
+                description: 1-200 events (this service's cap)
+                example:
+                    - client_ip_address: 203.0.113.7
+                      client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                      currency: USD
+                      event_id: registration-48213
+                      event_name: CompleteRegistration
+                      event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                      event_time: "2026-12-29T10:15:00Z"
+                      fbc: fb.1.1554763741205.AbCdEfGhIjKlMnOp
+                      fbp: fb.1.1558571054389.1098115397
+                      hashed_city: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_country: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_emails:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_external_ids:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_first_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_last_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_phones:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_state: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_zip: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      limited_data_use: false
+                      value: 599
+                    - client_ip_address: 203.0.113.7
+                      client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                      currency: USD
+                      event_id: registration-48213
+                      event_name: CompleteRegistration
+                      event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                      event_time: "2026-12-29T10:15:00Z"
+                      fbc: fb.1.1554763741205.AbCdEfGhIjKlMnOp
+                      fbp: fb.1.1558571054389.1098115397
+                      hashed_city: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_country: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_emails:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_external_ids:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_first_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_last_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_phones:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_state: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_zip: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      limited_data_use: false
+                      value: 599
+                    - client_ip_address: 203.0.113.7
+                      client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                      currency: USD
+                      event_id: registration-48213
+                      event_name: CompleteRegistration
+                      event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                      event_time: "2026-12-29T10:15:00Z"
+                      fbc: fb.1.1554763741205.AbCdEfGhIjKlMnOp
+                      fbp: fb.1.1558571054389.1098115397
+                      hashed_city: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_country: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_emails:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_external_ids:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_first_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_last_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_phones:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_state: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      hashed_zip: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                      limited_data_use: false
+                      value: 599
+                minItems: 1
+                maxItems: 200
+            pixel_id:
+                type: string
+                description: The pixel to send to (see list-meta-pixels)
+                example: "1234567890123456"
+                pattern: ^[0-9]+$
+                maxLength: 20
+            test_event_code:
+                type: string
+                description: 'Show the events in the pixel''s Test events page in Meta Events Manager, with the code from that page. Not a dry run: Meta still uses these events for targeting and measurement. Leave out for real conversions.'
+                example: TEST12345
+                pattern: ^[A-Za-z0-9_-]+$
+                maxLength: 50
+        example:
+            consent_confirmed: true
+            events:
+                - client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                  currency: USD
+                  event_id: registration-48213
+                  event_name: CompleteRegistration
+                  event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                  event_time: "2026-12-29T10:15:00Z"
+                  fbp: fb.1.1558571054389.1098115397
+                  value: 599
+            pixel_id: "1234567890123456"
+        required:
+            - pixel_id
+            - consent_confirmed
+            - events
     LfxV2CampaignServiceConnectionsSetCredentialGoogleAdsRequestBody:
         title: LfxV2CampaignServiceConnectionsSetCredentialGoogleAdsRequestBody
         type: object
@@ -40646,6 +40866,205 @@ definitions:
             page_id: "123456789012345"
         required:
             - page_id
+    MetaAdsConversionEvent:
+        title: MetaAdsConversionEvent
+        type: object
+        properties:
+            client_ip_address:
+                type: string
+                description: The visitor's public IPv4 or IPv6 address, never this caller's own. Not hashed, as Meta requires.
+                example: 203.0.113.7
+                format: ip
+            client_user_agent:
+                type: string
+                description: The visitor's browser user agent, which Meta requires for a website event. Up to 1,000 characters (this service's cap).
+                example: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                minLength: 1
+                maxLength: 1000
+            currency:
+                type: string
+                description: The three-letter ISO 4217 code of value, in capitals. Needs value.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            event_id:
+                type: string
+                description: The caller's own id for this action, up to 200 characters (this service's cap). Meta keeps one copy of an event_name and event_id, so give the browser pixel the same id and repeat it when sending again. Never an email address or another personal detail; an @ is a 400.
+                example: registration-48213
+                minLength: 1
+                maxLength: 200
+            event_name:
+                type: string
+                description: Meta's standard event name, such as Purchase, Lead or CompleteRegistration, or a custom one. The same as the browser pixel's for the same action. An @ is a 400.
+                example: CompleteRegistration
+                minLength: 1
+                maxLength: 50
+            event_source_url:
+                type: string
+                description: 'The page it happened on: http or https, up to 2,000 characters (this service''s cap), without a query, a fragment, a login or an @, which can hold personal details'
+                example: https://events.linuxfoundation.org/kubecon/register/thanks
+                minLength: 1
+                maxLength: 2000
+            event_time:
+                type: string
+                description: 'When it happened, RFC 3339: less than 7 days ago and not in the future'
+                example: "2026-12-29T10:15:00Z"
+                format: date-time
+            fbc:
+                type: string
+                description: The value of Meta's _fbc cookie (the ad click). Not hashed.
+                example: fb.1.1554763741205.AbCdEfGhIjKlMnOp
+                pattern: ^fb\.[0-9]+\.[0-9]+\.[A-Za-z0-9_.-]+$
+                maxLength: 500
+            fbp:
+                type: string
+                description: The value of Meta's _fbp cookie (the browser). Not hashed.
+                example: fb.1.1558571054389.1098115397
+                pattern: ^fb\.[0-9]+\.[0-9]+\.[A-Za-z0-9_.-]+$
+                maxLength: 500
+            hashed_city:
+                type: string
+                description: 'SHA-256 hash of the city, as 64 lower-case hex characters. Before hashing: lower-case, no punctuation or spaces.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_country:
+                type: string
+                description: 'SHA-256 hash of the country, as 64 lower-case hex characters. Before hashing: the two-letter ISO 3166-1 code in lower case.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_emails:
+                type: array
+                items:
+                    type: string
+                    example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    pattern: ^[0-9a-f]{64}$
+                description: 'SHA-256 hashes of the person''s email addresses, up to 5 (this service''s cap), each 64 lower-case hex characters. Before hashing: trim and lower-case.'
+                example:
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                maxItems: 5
+            hashed_external_ids:
+                type: array
+                items:
+                    type: string
+                    example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    pattern: ^[0-9a-f]{64}$
+                description: 'SHA-256 hashes of the caller''s own ids for the person, up to 5 (this service''s cap), each 64 lower-case hex characters. Before hashing: nothing, but always the same way.'
+                example:
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                maxItems: 5
+            hashed_first_name:
+                type: string
+                description: 'SHA-256 hash of the person''s first name, as 64 lower-case hex characters. Before hashing: lower-case, no punctuation.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_last_name:
+                type: string
+                description: 'SHA-256 hash of the person''s last name, as 64 lower-case hex characters. Before hashing: lower-case, no punctuation.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_phones:
+                type: array
+                items:
+                    type: string
+                    example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    pattern: ^[0-9a-f]{64}$
+                description: 'SHA-256 hashes of the person''s phone numbers, up to 5 (this service''s cap), each 64 lower-case hex characters. Before hashing: digits only, with the country code and no leading zeros.'
+                example:
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                maxItems: 5
+            hashed_state:
+                type: string
+                description: 'SHA-256 hash of the state, as 64 lower-case hex characters. Before hashing: the two-letter code in lower case in the US; elsewhere lower-case, no punctuation or spaces.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_zip:
+                type: string
+                description: 'SHA-256 hash of the postal code, as 64 lower-case hex characters. Before hashing: lower-case, no spaces or dash; the first five digits in the US.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            limited_data_use:
+                type: boolean
+                description: Ask Meta to apply Limited Data Use, its setting for US state privacy laws. Needs client_ip_address, from which Meta takes the state.
+                example: false
+            value:
+                type: number
+                description: What the action was worth, 0 or more, in currency. Needs currency. Required for a Purchase.
+                example: 599
+                format: double
+                minimum: 0
+        example:
+            client_ip_address: 203.0.113.7
+            client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+            currency: USD
+            event_id: registration-48213
+            event_name: CompleteRegistration
+            event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+            event_time: "2026-12-29T10:15:00Z"
+            fbc: fb.1.1554763741205.AbCdEfGhIjKlMnOp
+            fbp: fb.1.1558571054389.1098115397
+            hashed_city: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_country: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_emails:
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_external_ids:
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_first_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_last_name: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_phones:
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_state: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            hashed_zip: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            limited_data_use: false
+            value: 599
+        required:
+            - event_name
+            - event_id
+            - event_time
+            - event_source_url
+            - client_user_agent
+    MetaAdsConversionEventsSent:
+        title: MetaAdsConversionEventsSent
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Meta ad account the pixel belongs to: the account a Meta create for this project uses'
+                example: act_193556282970417
+            events_received:
+                type: integer
+                description: How many Meta says it received. Fewer than events_sent means Meta left some out; it does not say which here.
+                example: 1
+                format: int64
+            events_sent:
+                type: integer
+                description: How many events were sent
+                example: 1
+                format: int64
+            pixel_id:
+                type: string
+                description: The pixel the events went to
+                example: "1234567890123456"
+        example:
+            account_id: act_193556282970417
+            events_received: 1
+            events_sent: 1
+            pixel_id: "1234567890123456"
+        required:
+            - account_id
+            - pixel_id
+            - events_sent
+            - events_received
     MetaAdsCredentials:
         title: MetaAdsCredentials
         type: object

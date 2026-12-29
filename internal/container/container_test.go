@@ -1719,6 +1719,14 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 		"the shared live-wiring helper must bind the platform action log; without it BOTH startup paths refuse every recorded action with a 503 forever")
 }
 
+// Both startup paths bind the connection service through this helper.
+func TestBindConnectionLiveBackends_BindsThePlatformActionLog(t *testing.T) {
+	s := service.NewConnectionService(nil, nil)
+	require.False(t, s.PlatformActionRepoIsSet(), "premise: unbound before wiring")
+	bindConnectionLiveBackends(s, nil, nil, nil)
+	assert.True(t, s.PlatformActionRepoIsSet(), "without the platform action log both startup paths refuse every recorded action with a 503 forever")
+}
+
 // TestSetCreativeAssetRepo_IgnoresNil guards the degraded path: a nil repo must leave the service
 // reporting unbound rather than storing a nil interface that panics on first upload.
 func TestSetCreativeAssetRepo_IgnoresNil(t *testing.T) {

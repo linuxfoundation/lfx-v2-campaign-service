@@ -409,6 +409,11 @@ func CreateMetaAdsCustomAudienceLfxV2CampaignServiceConnectionsPath(projectID st
 	return fmt.Sprintf("/projects/%v/meta-ads/custom-audience-creations", projectID)
 }
 
+// SendMetaAdsConversionEventsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service send-meta-ads-conversion-events HTTP endpoint.
+func SendMetaAdsConversionEventsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/conversion-events", projectID)
+}
+
 // CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.
 func CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-form-drafts", projectID)

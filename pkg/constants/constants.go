@@ -1344,6 +1344,14 @@ const (
 	// Off by default: no lead has been read through this service.
 	EnvMetaLeadsEnabled = "META_LEADS_ENABLED"
 
+	// EnvMetaConversionEventsEnabled opts a deployment IN to sending website conversions to Meta (#1211),
+	// POST /projects/{project_id}/meta-ads/conversion-events (Meta's Conversions API, POST /{pixel_id}/events).
+	// It sends data about people: contact details as SHA-256 hashes only, and the browser's IP address, user agent
+	// and Meta cookies as they are. Only the exact value "true" enables it; unset or any other value answers 400
+	// before the body is read, without contacting Meta. The route is global_marketing_ops only, at the gateway and
+	// in the service. Built from Meta's docs and never run live. Needs a privacy review before it is turned on.
+	EnvMetaConversionEventsEnabled = "META_CONVERSION_EVENTS_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is

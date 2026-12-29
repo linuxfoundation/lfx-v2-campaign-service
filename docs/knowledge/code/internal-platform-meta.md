@@ -1914,6 +1914,24 @@ campaign edge, and a form can serve many campaigns, so it lists the campaign's a
 - `is_checked` is `"1"` or `""` in Meta's guide. Any value it does not show fails the read: a consent is not guessed.
 - No error holds a value from a lead. No lead has been read through this code.
 
+## Conversion events (`conversion_events.go`, #1211)
+
+`SendConversionEvents(ctx, accountID, spec)` sends website conversions with Meta's Conversions API,
+`POST /{pixel_id}/events`. From Meta's guides, never run live.
+
+- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run. Contact details are
+  accepted only as 64 lower-case hex characters, and the hash of an empty text is refused. No error holds a value from
+  an event. A page address with a query, fragment, login or `@` (encoded or not), or an `@` in an event's name or id, is refused,
+  since those can hold personal details.
+- Meta refuses a whole request over one event 7 days old, and an event with only a user agent and a rough place. Both
+  are refused here first; at least one of an IP address, `fbc`, `fbp`, or a hashed email, phone or external id is needed.
+- Limited Data Use is sent as `["LDU"]` with country 0 and state 0, which ask Meta to take the place from the IP address.
+- `checkConversionPixel` first lists the ad account's pixels. A pixel that is not there is a `PreflightRefusal`; a
+  failed read is a `ConversionEventsNotSentError`, which never unwraps.
+- The POST is sent once. After a refusal Meta still keeps the valid events, so neither a refusal nor an unclear outcome
+  says nothing was taken. Sending again is safe because Meta keeps the first copy of an `event_name` and `event_id`.
+  Meta's text is withheld from the errors: it may quote an event.
+
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 
 `SearchTargeting(ctx, kind, query)` runs one Targeting Search for the metaConfig.targeting pickers:

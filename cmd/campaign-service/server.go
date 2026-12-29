@@ -205,6 +205,9 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	// The Meta custom audience create (#1207) the same way: the ad account is always the connection's.
 	connServer.CreateMetaAdsCustomAudience = gateCreateRoute(service.MetaAudienceCreateEnabled, service.MetaAudienceCreateDisabledError,
 		connsvcsvr.EncodeCreateMetaAdsCustomAudienceError(nonEchoingResponseEncoder, nil), connServer.CreateMetaAdsCustomAudience)
+	// Sending Meta conversion events (#1211) the same way.
+	connServer.SendMetaAdsConversionEvents = gateCreateRoute(service.MetaConversionEventsEnabled, service.MetaConversionEventsDisabledError,
+		connsvcsvr.EncodeSendMetaAdsConversionEventsError(nonEchoingResponseEncoder, nil), connServer.SendMetaAdsConversionEvents)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

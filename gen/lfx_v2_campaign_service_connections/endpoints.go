@@ -96,6 +96,7 @@ type Endpoints struct {
 	EstimateMetaAdsAudience                 goa.Endpoint
 	CreateMetaAdsLeadForm                   goa.Endpoint
 	CreateMetaAdsCustomAudience             goa.Endpoint
+	SendMetaAdsConversionEvents             goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
 	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
@@ -212,6 +213,7 @@ func NewEndpoints(s Service) *Endpoints {
 		EstimateMetaAdsAudience:                 NewEstimateMetaAdsAudienceEndpoint(s, a.JWTAuth),
 		CreateMetaAdsLeadForm:                   NewCreateMetaAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateMetaAdsCustomAudience:             NewCreateMetaAdsCustomAudienceEndpoint(s, a.JWTAuth),
+		SendMetaAdsConversionEvents:             NewSendMetaAdsConversionEventsEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
@@ -326,6 +328,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.EstimateMetaAdsAudience = m(e.EstimateMetaAdsAudience)
 	e.CreateMetaAdsLeadForm = m(e.CreateMetaAdsLeadForm)
 	e.CreateMetaAdsCustomAudience = m(e.CreateMetaAdsCustomAudience)
+	e.SendMetaAdsConversionEvents = m(e.SendMetaAdsConversionEvents)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
 	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
@@ -2243,6 +2246,30 @@ func NewCreateMetaAdsCustomAudienceEndpoint(s Service, authJWTFn security.AuthJW
 			return nil, err
 		}
 		return s.CreateMetaAdsCustomAudience(ctx, p)
+	}
+}
+
+// NewSendMetaAdsConversionEventsEndpoint returns an endpoint function that
+// calls the method "send-meta-ads-conversion-events" of service
+// "lfx-v2-campaign-service-connections".
+func NewSendMetaAdsConversionEventsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SendMetaAdsConversionEventsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.SendMetaAdsConversionEvents(ctx, p)
 	}
 }
 

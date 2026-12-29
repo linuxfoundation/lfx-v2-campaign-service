@@ -57,6 +57,7 @@ func metaLeadFormPayload() *conn.CreateMetaAdsLeadFormPayload {
 
 func metaLeadFormService(d PlatformDispatcher, ops MarketingOpsChecker) *ConnectionService {
 	svc := metaLookupService(d)
+	svc.SetPlatformActionRepo(&fakePlatformActions{})
 	if ops != nil {
 		svc.SetMarketingOpsChecker(ops)
 	}

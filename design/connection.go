@@ -2070,6 +2070,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	metaAdsLeadFormCreateMethod()
 	// The Meta custom audience create (#1207) is declared in design/meta_custom_audience_create.go.
 	metaAdsCustomAudienceCreateMethod()
+	// Sending conversion events to Meta (#1211) is declared in design/meta_conversion_events.go.
+	metaAdsConversionEventsMethod()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
@@ -58,4 +59,30 @@ func (s *BriefService) platformActionRepo() domain.PlatformActionRepository {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.platformActions
+}
+
+// SetPlatformActionRepo binds the record of who asked for a sensitive platform action. Unbound, those actions answer 503.
+func (s *ConnectionService) SetPlatformActionRepo(r domain.PlatformActionRepository) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.platformActions = r
+}
+
+// PlatformActionRepoIsSet reports whether the repository was bound, for the container test that pins both startup paths.
+func (s *ConnectionService) PlatformActionRepoIsSet() bool { return s.platformActionRepo() != nil }
+
+func (s *ConnectionService) platformActionRepo() domain.PlatformActionRepository {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.platformActions
+}
+
+// beginPlatformAction is the package's beginPlatformAction with this service's typed 503. notDone ends the message:
+// what was not done as a result.
+func (s *ConnectionService) beginPlatformAction(ctx context.Context, a model.PlatformAction, notDone string) (func(model.PlatformActionOutcome, string), error) {
+	finish, err := beginPlatformAction(ctx, s.platformActionRepo(), a)
+	if err != nil {
+		return nil, &conn.ConnServiceUnavailableError{Code: "503", Message: "who asked for this could not be recorded, so " + notDone + ". Try again"}
+	}
+	return finish, nil
 }

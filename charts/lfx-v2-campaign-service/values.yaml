@@ -1419,6 +1419,18 @@ app:
     META_LEADS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to sending website conversions to Meta (#1211),
+    # POST /projects/{project_id}/meta-ads/conversion-events (Meta's Conversions
+    # API, POST /{pixel_id}/events). It sends data about people: contact details
+    # as SHA-256 hashes only, and the browser's IP address, user agent and Meta
+    # cookies as they are. Nothing from an event is stored or logged. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. Get a privacy review before turning it on. Built from Meta's docs
+    # and never run live. While off, the route answers 400 before the body is
+    # read. Any value other than "true" is treated as off.
+    META_CONVERSION_EVENTS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to Meta video ads (#550 gap 9):
     # metaConfig.variants[].videoAssetId, a stored MP4 uploaded to the ad account
     # (/advideos), awaited until Meta has encoded it (at most 60 s, inside the
