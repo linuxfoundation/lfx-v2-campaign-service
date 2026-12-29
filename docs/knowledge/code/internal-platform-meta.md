@@ -1715,8 +1715,10 @@ refuses a phone number, a special ad category, and device or operating system ta
 
 `GetAdvantageState` reads `advantage_state_info` after the last ad set is created, since the state covers the ad sets, and
 `CampaignResult.AdvantageState` records it. A state that is off, or a failed read, is a warning step and never an error:
-the campaign exists by then. Brand safety controls are not refused: whether they turn the state off is not documented, and
-the readback says. From Meta's docs only, not verified live, including how soon after the create the state is right.
+the campaign exists by then. The read, throttle retries included, stops after `advantageStateTimeout` (10 seconds), so it
+cannot use up the time the ads still need, and its step leaves out a body that is not Meta's own error. Brand safety controls are not refused: whether they turn the state off is not documented, and
+the readback says. The response shape was read from live campaigns on 2026-12-29 (v25.0 and v27.0), none of which counted.
+Not verified live: a create, the two Advantage+ values, and how soon after the create the state is right.
 
 ## Audience targeting (`targeting.go`, #550)
 

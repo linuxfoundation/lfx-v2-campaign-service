@@ -5936,7 +5936,8 @@ one to change. It needs `campaignBudget: true`, `advantagePlacements: true`, `ta
 
 Once the ad sets exist, the create reads `advantage_state_info`. The result's `AdvantageState` is `ADVANTAGE_PLUS_SALES`,
 `ADVANTAGE_PLUS_LEADS`, or another value such as `DISABLED` when Meta does not count the campaign. That, or a read that
-failed (no `AdvantageState`), adds a warning step. Neither fails the create. Not verified against a live ad account.
+failed or took over 10 seconds (no `AdvantageState`), adds a warning step. Neither fails the create. The response shape was
+read from live campaigns on 2026-12-29; a create, and the two Advantage+ values, are not verified live.
 
 **Meta boost** (`metaConfig.format: "boost"` + `boostPost`, #1136). One campaign, one ad set and one
 ad, all PAUSED; the creative names the post (`object_story_id`) instead of new copy:

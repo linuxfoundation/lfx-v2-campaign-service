@@ -10,8 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
@@ -36,6 +39,7 @@ func advantagePlusInput(adSets int) CampaignInput {
 func advantageServer(t *testing.T, status int, body string) (s *adSetsServer, url string, seen func() [][2]int) {
 	t.Helper()
 	s = newAdSetsServer(t, nil)
+	var mu sync.Mutex
 	var reads [][2]int
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.URL.Query().Get("fields"), "advantage_state_info") {
@@ -45,13 +49,20 @@ func advantageServer(t *testing.T, status int, body string) (s *adSetsServer, ur
 		if r.Method != http.MethodGet || r.URL.Path != "/101" {
 			t.Errorf("state request = %s %s", r.Method, r.URL.Path)
 		}
-		reads = append(reads, [2]int{len(s.bodies("adsets")), len(s.bodies("adcreatives"))})
+		made := [2]int{len(s.bodies("adsets")), len(s.bodies("adcreatives"))}
+		mu.Lock()
+		reads = append(reads, made)
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	}))
 	t.Cleanup(front.Close)
-	return s, front.URL, func() [][2]int { return reads }
+	return s, front.URL, func() [][2]int {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(reads)
+	}
 }
 
 // The state is read once, after the last ad set and before the ads. No answer to it stops the create, and
@@ -67,6 +78,7 @@ func TestCreateCampaign_AdvantagePlus(t *testing.T) {
 		{"no state", `{"id":"101"}`, "", "Warning: could not read", 200, 0},
 		{"another campaign", `{"id":"9","advantage_state_info":{"advantage_state":"ADVANTAGE_PLUS_SALES"}}`, "", "Warning: could not read", 200, 0},
 		{"not a state", `{"id":"101","advantage_state_info":{"advantage_state":"<b>on</b>"}}`, "", "Warning: could not read", 200, 0},
+		{"not from Graph", `<html>proxy-marker</html>`, "", "502", 502, 0},
 		{"refused", `{"error":{"message":"bad","code":100}}`, "", "Warning: could not read", 400, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,7 +87,7 @@ func TestCreateCampaign_AdvantagePlus(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if steps := strings.Join(r.Steps, "\n"); r.AdvantageState != tc.state || !strings.Contains(steps, tc.step) || strings.Contains(steps, "<b>") || r.AdCount == 0 {
+			if steps := strings.Join(r.Steps, "\n"); r.AdvantageState != tc.state || !strings.Contains(steps, tc.step) || strings.Contains(steps, "<b>") || strings.Contains(steps, "proxy-marker") || r.AdCount == 0 {
 				t.Errorf("state %q, %d ads, steps %s", r.AdvantageState, r.AdCount, steps)
 			}
 			if got, want := reads(), [][2]int{{max(tc.adSets, 1), 0}}; !reflect.DeepEqual(got, want) {
@@ -110,6 +122,54 @@ func TestCreateCampaign_AdvantagePlus(t *testing.T) {
 				t.Errorf("campaign = %v", campaign)
 			}
 		})
+	}
+}
+
+// stateReadDeadlines records how long each state read may still take when it is sent.
+type stateReadDeadlines struct {
+	mu   sync.Mutex
+	left []time.Duration
+}
+
+func (d *stateReadDeadlines) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.Contains(r.URL.Query().Get("fields"), "advantage_state_info") {
+		left := time.Duration(-1)
+		if deadline, ok := r.Context().Deadline(); ok {
+			left = time.Until(deadline)
+		}
+		d.mu.Lock()
+		d.left = append(d.left, left)
+		d.mu.Unlock()
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// A throttled state read, its retries included, has its own short limit instead of the time the create has
+// left, and the ads are still created after it fails.
+func TestCreateCampaign_AdvantagePlus_ThrottledReadIsBounded(t *testing.T) {
+	_, url, _ := advantageServer(t, http.StatusTooManyRequests, `{"error":{"message":"slow down","code":17}}`)
+	c := biddingClient(url, 100)
+	c.retryBaseDelay = time.Millisecond
+	deadlines := &stateReadDeadlines{}
+	c.httpClient.Transport = deadlines
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	r, err := c.CreateCampaign(ctx, advantagePlusInput(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadlines.mu.Lock()
+	defer deadlines.mu.Unlock()
+	if len(deadlines.left) != retryMax+1 {
+		t.Errorf("%d reads, want %d", len(deadlines.left), retryMax+1)
+	}
+	for i, left := range deadlines.left {
+		if left < 0 || left > advantageStateTimeout {
+			t.Errorf("read %d may take %v, want at most %v", i+1, left, advantageStateTimeout)
+		}
+	}
+	if r.AdCount == 0 || r.AdvantageState != "" || !strings.Contains(strings.Join(r.Steps, "\n"), "Warning: could not read whether Meta counts") {
+		t.Errorf("%d ads, state %q, steps %v", r.AdCount, r.AdvantageState, r.Steps)
 	}
 }
 

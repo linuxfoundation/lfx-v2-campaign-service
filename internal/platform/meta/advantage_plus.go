@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // FieldAdvantagePlus is the metaConfig field that asks for an Advantage+ sales or leads campaign (#1233).
@@ -27,6 +28,10 @@ const (
 	AdvantageStateLeads    = "ADVANTAGE_PLUS_LEADS"
 	AdvantageStateDisabled = "DISABLED"
 )
+
+// advantageStateTimeout caps the state read, throttle retries included. The ads are created after it, so a
+// slow read must not use up the time the create has left.
+const advantageStateTimeout = 10 * time.Second
 
 // advantageStateRE is the form of Meta's state values; anything else is not recorded.
 var advantageStateRE = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
@@ -103,10 +108,12 @@ func (c *Client) advantageStateStep(ctx context.Context, in CampaignInput, campa
 	if !in.AdvantagePlus {
 		return "", nil
 	}
-	state, err := c.GetAdvantageState(ctx, campaignID)
+	readCtx, cancel := context.WithTimeout(ctx, advantageStateTimeout)
+	defer cancel()
+	state, err := c.GetAdvantageState(readCtx, campaignID)
 	switch {
 	case err != nil:
-		return "", []string{fmt.Sprintf("Warning: could not read whether Meta counts the campaign as Advantage+; check it in Meta Ads Manager: %s", truncateErr(err, 300))}
+		return "", []string{fmt.Sprintf("Warning: could not read whether Meta counts the campaign as Advantage+; check it in Meta Ads Manager: %s", stepSafeErrText(err, 300))}
 	case state == AdvantageStateSales || state == AdvantageStateLeads:
 		return state, []string{"Meta counts the campaign as Advantage+ (" + state + ")"}
 	}
