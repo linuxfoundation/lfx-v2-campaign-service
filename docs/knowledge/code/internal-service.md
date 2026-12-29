@@ -2700,7 +2700,8 @@ filled in afterwards, best effort, and the username never reaches a log line. Th
 
 `list-meta-leads` returns personal data. In order: `META_LEADS_ENABLED` (400), the range (400), the
 `global_marketing_ops` check (403, or 503 when it cannot be made; the gateway admits `campaign_manager` to every
-briefs route, so this check is the one that counts), then the campaign row and the optional `MetaLeadReader`
+briefs route, so this check is the one that counts), then the campaign row, the record of who asked in
+`platform_action_log` (503 when it cannot be written, and Meta is not called) and the optional `MetaLeadReader`
 (`read_meta_leads`, 90 s). Only the number of leads and the range are logged, and the response carries `Cache-Control: no-store`.
 `classifyMetaLeadsError` turns too many leads or ads into a 409, a timeout into its own 503, and words the ownership
 refusals for leads; the rest is `classifyMetaAdSetError`'s

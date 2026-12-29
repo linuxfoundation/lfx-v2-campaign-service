@@ -48,7 +48,7 @@ func metaLeadMethods() {
 	Method("list-meta-leads", func() {
 		Description("Read the leads people sent through the Instant Forms of one Meta campaign's ads, live (#1210). PERSONAL DATA: " +
 			"it requires global_marketing_ops of {project_id}, checked in the service on top of the route's campaign_manager (403, or 503 when the check cannot be made). " +
-			"Nothing is stored or logged but the number of leads, and the response is sent with Cache-Control no-store: do not cache it. " +
+			"No lead is stored, only their number is logged, and who asked is recorded before Meta is called (503 when it cannot be). The response is sent with Cache-Control no-store: do not cache it. " +
 			"Refused with 400 unless the deployment sets META_LEADS_ENABLED to exactly \"true\" (off by default: no lead has been read through this service). " +
 			"Upstream: GET /{campaign_id}/ads, archived ads included, each of which must be this campaign's in the connected ad account, then GET /{ad_id}/leads for each. " +
 			"The form's own list is not used, because one form can serve many campaigns. The leads of a deleted ad cannot be read this way, and test leads, which belong to no ad, are not returned. " +

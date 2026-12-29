@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,7 @@ func leadService(d PlatformDispatcher, ops MarketingOpsChecker) *BriefService {
 	jobs := newFakeJobRepo()
 	s := NewBriefService(newFakeBriefRepo(), repo, jobs, NewOrchestrator(repo, jobs, map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d}))
 	s.SetMarketingOpsChecker(ops)
+	s.SetPlatformActionRepo(&fakePlatformActions{})
 	return s
 }
 
@@ -87,6 +89,34 @@ func TestListMetaLeads_RefusedBeforeAnyRead(t *testing.T) {
 		if out != nil || d.calls != 0 || (tc.code == 403 && !errors.As(err, &forbidden)) || (tc.code != 403 && !isStatus(err, tc.code)) {
 			t.Errorf("%s: %+v, %v, %d reads, want %d", name, out, err, d.calls, tc.code)
 		}
+	}
+}
+
+// Every read records who asked before Meta is called, then how it ended. A read that cannot be recorded is not made.
+func TestListMetaLeads_RecordsWhoRead(t *testing.T) {
+	t.Setenv(constants.EnvMetaLeadsEnabled, "true")
+	want := []model.PlatformAction{{ProjectID: "cncf", CampaignID: "c1", Platform: model.ProviderMetaAds, Action: opReadMetaLeads, ActorUsername: testActor.Username}}
+	for outcome, readErr := range map[string]error{"done": nil, "failed": errors.New("x")} {
+		d := &leadTestDispatcher{err: readErr}
+		s := leadService(d, &fakeMarketingOps{allow: true})
+		f := &fakePlatformActions{onBegin: func() {
+			if d.calls != 0 {
+				t.Error("Meta was called before the read was recorded")
+			}
+		}}
+		s.SetPlatformActionRepo(f)
+		if _, err := s.ListMetaLeads(ctxWithActor(testActor), leadPayload("", "")); (err == nil) != (readErr == nil) {
+			t.Errorf("%s: %v", outcome, err)
+		}
+		if !reflect.DeepEqual(f.begun, want) || !reflect.DeepEqual(f.finished, []string{"row-1 " + outcome + ` "" <nil>`}) {
+			t.Errorf("%s: begun %+v, finished %v", outcome, f.begun, f.finished)
+		}
+	}
+	d := &leadTestDispatcher{}
+	s := leadService(d, &fakeMarketingOps{allow: true})
+	s.SetPlatformActionRepo(&fakePlatformActions{beginErr: errors.New("x")})
+	if out, err := s.ListMetaLeads(ctxWithActor(testActor), leadPayload("", "")); out != nil || !isStatus(err, 503) || d.calls != 0 {
+		t.Errorf("unrecorded: %+v, %v, %d calls", out, err, d.calls)
 	}
 }
 

@@ -79,7 +79,8 @@ func metaLeadRange(from, before *string) (r meta.LeadRange, err error) {
 //
 // ORDER, every step before anything is resolved or sent: the deployment gate (400), the range (400), the
 // global_marketing_ops check (403, or 503 when it cannot be made), then the campaign row, whose (project,
-// brief, campaign) triple is the ownership guard. The gateway admits campaign_manager to every briefs
+// brief, campaign) triple is the ownership guard, then the record of who asked (503 when it cannot be
+// written, and nothing is read). The gateway admits campaign_manager to every briefs
 // route, so the role check here is the only one that keeps personal data to marketing ops.
 func (s *BriefService) ListMetaLeads(ctx context.Context, p *briefs.ListMetaLeadsPayload) (*briefs.MetaLeads, error) {
 	if !metaLeadsEnabled() {
@@ -103,10 +104,17 @@ func (s *BriefService) ListMetaLeads(ctx context.Context, p *briefs.ListMetaLead
 	if err != nil {
 		return nil, mapBriefErr(err)
 	}
+	finish, err := beginPlatformAction(ctx, s.platformActionRepo(), model.PlatformAction{ProjectID: p.ProjectID, CampaignID: p.CampaignID,
+		Platform: c.Platform, Action: opReadMetaLeads})
+	if err != nil {
+		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "who asked for these leads could not be recorded, so they were not read. Try again"}
+	}
 	leads, err := orch.ReadMetaLeads(ctx, p.ProjectID, c.Platform, c, r)
 	if err != nil {
+		finish(model.PlatformActionFailed, "")
 		return nil, s.classifyMetaLeadsError(ctx, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
+	finish(model.PlatformActionDone, "")
 	slog.InfoContext(ctx, "read meta leads", "project_id", p.ProjectID, "campaign_id", p.CampaignID, "leads", len(leads),
 		"created_from", deref(p.CreatedFrom), "created_before", deref(p.CreatedBefore))
 	out := &briefs.MetaLeads{CampaignID: p.CampaignID, PlatformCampaignID: c.PlatformCampaignID, CacheControl: metaLeadsCacheControl,
