@@ -837,43 +837,44 @@ type Service interface {
 	// billing or charge unit. An unreported strategy is refused the same way
 	// rather than assumed manual. On Reddit the CAMPAIGN's strategy is checked
 	// first and then the ad group's: with Campaign Budget Optimization on (as on
-	// every campaign this service creates) the ad group's strategy must match the
-	// campaign's, so both must be MANUAL_BIDDING. ELIGIBILITY FOLLOWS THE
-	// PLATFORM'S CURRENT STRATEGY, not how the campaign was created: campaigns
-	// created with strategy manual are immediately eligible, an automatic one an
-	// operator later switches to a manual per-click bid becomes eligible, and a
-	// manual one switched to automatic becomes ineligible. Since LFXV2-2665 a
-	// Microsoft campaign created without `bidding` (and without cpcBid) is
-	// MaxClicks, not Microsoft's EnhancedCpc default, so this endpoint answers 409
-	// for it until switched, and a LinkedIn one is WEBSITE_VISIT + MAX_CLICK.
-	// CAMPAIGNS THIS SERVICE CREATES: one created with the dispatch config's
-	// `bidding.strategy` `manual` (create-campaigns) is created in exactly the
-	// shape this endpoint accepts on its platform — Microsoft EnhancedCpc with the
-	// ad group's CpcBid, Meta a link-click bid cap, Reddit MANUAL_BIDDING CPC on
-	// campaign and ad group, X MAX per link click, LinkedIn CPC with
-	// optimizationTargetType NONE and unitCost — so it can be re-bid here. One
-	// created with AUTOMATIC bidding (the default) is refused (409) until an
-	// operator moves it to a manual per-click bid in the platform's own UI:
-	// Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, Reddit
-	// BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which
-	// `bidding` does not cover, is the exception: a SEARCH campaign this service
-	// creates defaults to MANUAL_CPC, so the guard is expected to pass there
-	// without any operator change — while a Demand Gen, Performance Max, Video or
-	// Display campaign defaults to an automated strategy and is refused. Either
-	// way the guard decides on what the platform REPORTS, never on what was
-	// created. On every adapter the amount is in the AD ACCOUNT's own currency,
-	// not USD, and this service converts nothing; the LinkedIn adapter writes it
-	// in the currency the campaign's current unitCost reports and refuses (409) a
-	// campaign whose bid currency is unreported or malformed. Google Ads,
-	// Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a campaign on any
-	// other platform is refused with 400. **409** when the change is refused
-	// BEFORE the platform is written, so nothing has changed: the campaign is
-	// unprovisioned; it belongs to a different ad account than the project's
-	// connection now resolves to, or does not record which ad account it was
-	// created under; its bid strategy is automated, a target, or unreported; or
-	// the bid could not be addressed (no recorded ad group, ad set or line item,
-	// one reporting another campaign or deleted, or one bidding in a unit other
-	// than `bid_type`). None is retryable. **400** for a request fault: a
+	// every campaign this service creates without adGroupBudgets) the ad group's
+	// strategy must match the campaign's, so both must be MANUAL_BIDDING; with it
+	// off (as on every manual campaign this service creates) the campaign reports
+	// no strategy and the ad group's decides. ELIGIBILITY FOLLOWS THE PLATFORM'S
+	// CURRENT STRATEGY, not how the campaign was created: campaigns created with
+	// strategy manual are immediately eligible, an automatic one an operator later
+	// switches to a manual per-click bid becomes eligible, and a manual one
+	// switched to automatic becomes ineligible. Since LFXV2-2665 a Microsoft
+	// campaign created without `bidding` (and without cpcBid) is MaxClicks, not
+	// Microsoft's EnhancedCpc default, so this endpoint answers 409 for it until
+	// switched, and a LinkedIn one is WEBSITE_VISIT + MAX_CLICK. CAMPAIGNS THIS
+	// SERVICE CREATES: one created with the dispatch config's `bidding.strategy`
+	// `manual` (create-campaigns) is created in exactly the shape this endpoint
+	// accepts on its platform — Microsoft EnhancedCpc with the ad group's CpcBid,
+	// Meta a link-click bid cap, Reddit MANUAL_BIDDING CPC on the ad group, X MAX
+	// per link click, LinkedIn CPC with optimizationTargetType NONE and unitCost —
+	// so it can be re-bid here. One created with AUTOMATIC bidding (the default)
+	// is refused (409) until an operator moves it to a manual per-click bid in the
+	// platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or
+	// COST_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE
+	// ADS, which `bidding` does not cover, is the exception: a SEARCH campaign
+	// this service creates defaults to MANUAL_CPC, so the guard is expected to
+	// pass there without any operator change — while a Demand Gen, Performance
+	// Max, Video or Display campaign defaults to an automated strategy and is
+	// refused. Either way the guard decides on what the platform REPORTS, never on
+	// what was created. On every adapter the amount is in the AD ACCOUNT's own
+	// currency, not USD, and this service converts nothing; the LinkedIn adapter
+	// writes it in the currency the campaign's current unitCost reports and
+	// refuses (409) a campaign whose bid currency is unreported or malformed.
+	// Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a
+	// campaign on any other platform is refused with 400. **409** when the change
+	// is refused BEFORE the platform is written, so nothing has changed: the
+	// campaign is unprovisioned; it belongs to a different ad account than the
+	// project's connection now resolves to, or does not record which ad account it
+	// was created under; its bid strategy is automated, a target, or unreported;
+	// or the bid could not be addressed (no recorded ad group, ad set or line
+	// item, one reporting another campaign or deleted, or one bidding in a unit
+	// other than `bid_type`). None is retryable. **400** for a request fault: a
 	// non-positive, non-finite or out-of-range bid, an unknown bid type, a
 	// platform with no bid-write capability wired, or a bid the campaign's
 	// platform refuses on its own minimum or maximum — the response names what it
@@ -3492,15 +3493,15 @@ type CampaignCreateInput struct {
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
 	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
-	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
-	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
-	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
-	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
-	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
-	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
-	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
-	// sent as the ad group's targeting.custom_audience_ids and
+	// only with redditConfig.adGroupBudgets (#881) and for the traffic objective
+	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
+	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
+	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
+	// whole cents; X at most the campaign's daily budget (X does not accept a line
+	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
+	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
+	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
+	// exclude, sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
@@ -3921,18 +3922,19 @@ type CampaignCreateInput struct {
 	// equal their total, and each ad group must clear Reddit's $5 daily minimum
 	// for the flight. It cannot be combined with attributionWindow, schedule or a
 	// targetCost/costCap bidding (Reddit documents those only under campaign
-	// budget optimization); a manual bid stays on the ad groups.
-	// update-campaign-budget answers 409 for such a campaign. It is OFF unless
-	// REDDIT_ADGROUP_BUDGETS_ENABLED is exactly "true". null, a non-object, an
-	// unknown or case-variant key, a non-number, keys that do not match the ad
+	// budget optimization); a manual bid needs this field and goes on the ad
+	// groups. update-campaign-budget answers 409 for such a campaign. It is OFF
+	// unless REDDIT_ADGROUP_BUDGETS_ENABLED is exactly "true". null, a non-object,
+	// an unknown or case-variant key, a non-number, keys that do not match the ad
 	// groups, a total other than budgetUsd, an amount below the floor, a forbidden
 	// combination, or the field while the flag is off is refused with 400 "invalid
 	// campaign config: redditConfig.adGroupBudgets: ..." before any job exists.
 	// REDDIT SPEND CAP (#902): redditConfig.spendCap (number, the ad account's
-	// currency) is sent as the campaign's spend_cap in micro-units, with or
-	// without adGroupBudgets. It must be above zero, at most 1,000,000,000 and a
-	// whole number of micro-units. It is OFF unless REDDIT_SPEND_CAP_ENABLED is
-	// exactly "true"; a bad value, null, a case variant of the key, or the field
+	// currency) is sent as the campaign's spend_cap in micro-units. Without
+	// adGroupBudgets it needs budgetType "daily" (#1176). It must be above zero,
+	// at most 1,000,000,000 and a whole number of micro-units. It is OFF unless
+	// REDDIT_SPEND_CAP_ENABLED is exactly "true"; a bad value, a cap with a
+	// lifetime campaign budget, null, a case variant of the key, or the field
 	// while the flag is off is refused with 400 "invalid campaign config:
 	// redditConfig.spendCap: ..." before any job exists. REDDIT DISPLAY URL
 	// (#856): redditConfig.displayUrl (string) is the display_url of every content

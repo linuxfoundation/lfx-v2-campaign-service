@@ -189,7 +189,7 @@ func TestMeta_PreflightCreate_Bidding(t *testing.T) {
 func TestReddit_PreflightCreate_Bidding(t *testing.T) {
 	runBiddingPreflight(t, &RedditDispatcher{}, model.ProviderRedditAds, []biddingPreflightCase{
 		{name: "no bidding", config: `{"redditConfig":{"budgetUsd":50}}`},
-		{name: "manual on traffic", config: `{"redditConfig":{"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.75}}}`},
+		{name: "manual on traffic without adGroupBudgets", config: `{"redditConfig":{"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.75}}}`, want: "a manual bid needs adGroupBudgets"},
 		{name: "automatic on conversions", config: `{"redditConfig":{"objective":"conversions","bidding":{"strategy":"automatic"}}}`},
 		{name: "manual on the default objective", config: `{"redditConfig":{"bidding":{"strategy":"manual","bidAmount":1}}}`, want: "needs objective \"traffic\""},
 		{name: "manual on awareness", config: `{"redditConfig":{"objective":"awareness","bidding":{"strategy":"manual","bidAmount":1}}}`, want: "needs objective \"traffic\""},

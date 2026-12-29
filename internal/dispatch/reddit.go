@@ -167,12 +167,12 @@ type redditConfig struct {
 	SpendCap       *float64               `json:"spendCap,omitempty"`
 }
 
-// redditBidPlan resolves redditConfig's bidding choice. Manual bidding on traffic creates campaign
-// and ad group as MANUAL_BIDDING with bid_type CPC and the ad group's bid_value — the shape the
-// bid lever accepts (reddit.ManualCPCBidSupported). Behind REDDIT_MANUAL_CPM_CPV_ENABLED, and only
-// with adGroupBudgets (campaign budget optimization off), it also takes awareness (CPM, within
-// Reddit's documented 3.50 to 100, reddit.CheckManualBidRange) and video_views with VIDEO_VIEW_15S
-// (CPV15) (#943); such a plan is recorded manual with no max_cpc_bid (nonCPC), since the bid lever
+// redditBidPlan resolves redditConfig's bidding choice. Manual bidding needs adGroupBudgets
+// (campaign budget optimization off), because Reddit takes a manual bid only on the ad groups
+// (#881): on traffic each ad group is MANUAL_BIDDING with bid_type CPC and its bid_value, the shape
+// the bid lever accepts (reddit.ManualCPCBidSupported). Behind REDDIT_MANUAL_CPM_CPV_ENABLED it
+// also takes awareness (CPM, within Reddit's documented 3.50 to 100, reddit.CheckManualBidRange)
+// and video_views with VIDEO_VIEW_15S (CPV15) (#943); such a plan is recorded manual with no max_cpc_bid (nonCPC), since the bid lever
 // re-bids CPC only. Reddit sets bids in micro-units, so the generic whole-micro rule is its
 // precision rule too; beyond the CPM range Reddit's refusal fails the job.
 //
@@ -201,6 +201,9 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 		if err := reddit.CheckManualBidTrafficGoal(cfg.TrafficGoal); err != nil {
 			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
 		}
+		if err := reddit.CheckManualBidBudgets(cfg.AdGroupBudgets != nil); err != nil {
+			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
+		}
 		return plan, nil
 	}
 	// A manual CPM (awareness) or CPV15 (VIDEO_VIEW_15S) bid (#943) needs per-ad-group budgets,
@@ -208,7 +211,7 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	if redditManualCPMCPVEnabled() {
 		bidType, ok := reddit.ManualBidSupported(cfg.Objective, cfg.VideoGoal, cfg.AdGroupBudgets != nil)
 		if !ok {
-			return bidPlan{}, biddingInvalid(key, "manual bidding needs objective \"traffic\" (cost per click), or, with adGroupBudgets, objective \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective")
+			return bidPlan{}, biddingInvalid(key, "manual bidding needs adGroupBudgets, with objective \"traffic\" (cost per click), \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective")
 		}
 		if err := reddit.CheckManualBidRange(bidType, plan.amount); err != nil {
 			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
@@ -460,7 +463,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if gerr := checkRedditAdGroupBudgets(config, cfg, time.Now()); gerr != nil {
 			return nil, notCreated(gerr)
 		}
-		if serr := checkRedditSpendCap(config); serr != nil {
+		if serr := checkRedditSpendCap(config, cfg); serr != nil {
 			return nil, notCreated(serr)
 		}
 		return nil, notCreated(err)
@@ -518,7 +521,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditAdGroupBudgets(config, cfg, time.Now()); err != nil {
 		return nil, notCreated(err)
 	}
-	if err := checkRedditSpendCap(config); err != nil {
+	if err := checkRedditSpendCap(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// Gender, languages and dayparting (#549 gap 13): the gate and rules, for any path that

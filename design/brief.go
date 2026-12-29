@@ -215,8 +215,8 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective (leads without leadFormId, conversionEvent or customConversionId); "+
-		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
-		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
+		"Reddit only with redditConfig.adGroupBudgets (#881) and for the traffic objective (a target cost or cost "+
+		"cap: see REDDIT BID STRATEGIES; with REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
 		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
@@ -560,16 +560,16 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"ad groups), else {\"adGroup\": n}; budgetUsd must equal their total, and each ad group must clear "+
 		"Reddit's $5 daily minimum for the flight. It cannot be combined with attributionWindow, schedule or a "+
 		"targetCost/costCap bidding (Reddit documents those only under campaign budget optimization); a manual "+
-		"bid stays on the ad groups. update-campaign-budget answers 409 for such a campaign. It is OFF unless "+
+		"bid needs this field and goes on the ad groups. update-campaign-budget answers 409 for such a campaign. It is OFF unless "+
 		"REDDIT_ADGROUP_BUDGETS_ENABLED is exactly \"true\". null, a non-object, an unknown or case-variant "+
 		"key, a non-number, keys that do not match the ad groups, a total other than budgetUsd, an amount "+
 		"below the floor, a forbidden combination, or the field while the flag is off is refused with 400 "+
 		"\"invalid campaign config: redditConfig.adGroupBudgets: ...\" before any job exists. "+
 		"REDDIT SPEND CAP (#902): redditConfig.spendCap (number, the ad account's currency) is sent as the "+
-		"campaign's spend_cap in micro-units, with or without adGroupBudgets. It must be above zero, at most "+
+		"campaign's spend_cap in micro-units. Without adGroupBudgets it needs budgetType \"daily\" (#1176). It must be above zero, at most "+
 		"1,000,000,000 and a whole number of micro-units. It is OFF unless REDDIT_SPEND_CAP_ENABLED is exactly "+
-		"\"true\"; a bad value, null, a case variant of the key, or the field while the flag is off is refused "+
-		"with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
+		"\"true\"; a bad value, a cap with a lifetime campaign budget, null, a case variant of the key, or the field "+
+		"while the flag is off is refused with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
 		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
 		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
 		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
@@ -4165,8 +4165,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"endpoint NEVER switches strategy, billing or charge unit. An unreported strategy is refused " +
 			"the same way rather than assumed manual. On Reddit the CAMPAIGN's strategy is checked first " +
 			"and then the ad group's: with Campaign Budget Optimization on (as on every campaign this " +
-			"service creates) the ad group's strategy must match the campaign's, so both must be " +
-			"MANUAL_BIDDING. ELIGIBILITY FOLLOWS THE PLATFORM'S CURRENT STRATEGY, not how the campaign was " +
+			"service creates without adGroupBudgets) the ad group's strategy must match the campaign's, so both must be " +
+			"MANUAL_BIDDING; with it off (as on every manual campaign this service creates) the campaign reports no " +
+			"strategy and the ad group's decides. ELIGIBILITY FOLLOWS THE PLATFORM'S CURRENT STRATEGY, not how the campaign was " +
 			"created: campaigns created with strategy manual are immediately eligible, an automatic one " +
 			"an operator later switches to a manual per-click bid becomes eligible, and a manual one switched " +
 			"to automatic becomes ineligible. Since LFXV2-2665 a Microsoft campaign created without `bidding` " +
@@ -4174,7 +4175,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"409 for it until switched, and a LinkedIn one is WEBSITE_VISIT + MAX_CLICK. CAMPAIGNS THIS SERVICE CREATES: one created with the dispatch config's " +
 			"`bidding.strategy` `manual` (create-campaigns) is created in exactly the shape this endpoint " +
 			"accepts on its platform — Microsoft EnhancedCpc with the ad group's CpcBid, Meta a link-click " +
-			"bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC " +
+			"bid cap, Reddit MANUAL_BIDDING CPC on the ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
 			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +

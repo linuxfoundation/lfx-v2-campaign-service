@@ -118,8 +118,10 @@ func checkRedditAdGroupBudgets(config json.RawMessage, cfg redditConfig, now tim
 
 // checkRedditSpendCap applies every spendCap rule, shared by PreflightCreate and Dispatch: on the
 // raw key (exact spelling, a number, not null), then the deployment gate, then the amount
-// (reddit.SpendCapMicros). An absent field is never refused.
-func checkRedditSpendCap(config json.RawMessage) error {
+// (reddit.SpendCapMicros), then the budget it goes with (reddit.CheckSpendCapBudget): without
+// adGroupBudgets it needs budgetType "daily" (#1176). It reads budgetType and adGroupBudgets from
+// cfg, so it runs after their own checks. An absent field is never refused.
+func checkRedditSpendCap(config json.RawMessage, cfg redditConfig) error {
 	key := reddit.FieldSpendCap
 	raw, present, err := redditConfigField(config, key)
 	if err != nil || !present {
@@ -134,6 +136,13 @@ func checkRedditSpendCap(config json.RawMessage) error {
 		return redditFieldInvalid(key, "disabled on this deployment (%s is not \"true\"); omit %s, or ask an operator to set %s to \"true\"", env, key, env)
 	}
 	if _, err := reddit.SpendCapMicros(amount); err != nil {
+		return redditFieldInvalid(key, "%s", err.Error())
+	}
+	goalType, err := reddit.ResolveBudgetGoalType(cfg.BudgetType)
+	if err != nil {
+		return redditFieldInvalid(reddit.FieldBudgetType, "%s", err.Error())
+	}
+	if err := reddit.CheckSpendCapBudget(goalType, cfg.AdGroupBudgets != nil); err != nil {
 		return redditFieldInvalid(key, "%s", err.Error())
 	}
 	return nil

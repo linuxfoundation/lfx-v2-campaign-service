@@ -514,9 +514,8 @@ single-campaign GET on that path, whether it reports `is_campaign_budget_optimiz
 
 `bid_update.go` backs `RedditDispatcher.WriteBid`. A Reddit ad group bids through `bid_strategy`
 (BIDLESS, MANUAL_BIDDING, MAXIMIZE_VOLUME, TARGET_CPX), `bid_type` (CPC, CPM, CPV, ...) and
-`bid_value` in micro-units; only MANUAL_BIDDING pays the `bid_value` given. **The create path
-sends `bid_strategy: "BIDLESS"` on the campaign and the ad group**, so every campaign this
-service creates is refused by the dispatcher until an operator switches BOTH the campaign's bid strategy (Campaign Budget Optimization is on for every campaign this service creates, so the ad group must match it) AND the ad group to `MANUAL_BIDDING` in Reddit Ads Manager — the adapter checks the campaign first, then the ad group.
+`bid_value` in micro-units; only MANUAL_BIDDING pays the `bid_value` given. **An automatic create
+sends `bid_strategy: "BIDLESS"` on the campaign and the ad group**, so every such campaign is refused by the dispatcher until an operator switches BOTH the campaign's bid strategy (Campaign Budget Optimization is on unless the create set `AdGroupBudgets`, so the ad group must match it) AND the ad group to `MANUAL_BIDDING` in Reddit Ads Manager — the adapter checks the campaign first, then the ad group.
 The field names and enum follow the OpenAPI document this package already cites
 (`https://ads-api.reddit.com/api/v3/openapi.json`); it could not be re-fetched when this was
 written (the host refuses automated fetches), so the guards fail closed on anything they do not
@@ -1164,15 +1163,13 @@ ledger is gone, and releasing the last slot returns the map to 0).
 ## Create-time bidding (`CampaignInput.ManualCPCBid`, LFXV2-2665)
 
 `ManualCPCBid` zero is AUTOMATIC: campaign and ad group are created `BIDLESS` exactly as before. A
-positive value is MANUAL: campaign AND ad group `bid_strategy` `MANUAL_BIDDING` (under Campaign
-Budget Optimization the ad group's strategy and `bid_type` must match the campaign's) and the ad
-group's `bid_value` in micro-units — what `RedditDispatcher.WriteBid` checks before it re-bids.
-With campaign budget optimization on, only an objective whose `bid_type` is `CPC` can take it
-(`ManualCPCBidSupported`: `traffic`); with it off, CPM and CPV15 too (see the #943 section below), and `manualBidMicros` refuses an amount that is not a
-whole number of micro-units; both run before the first mutating call. The Reddit reference could
-not be re-fetched from the authoring environment (the host refuses automated fetches); the field
-names match the create body and the bid lever's, and a secondary reference states the CBO
-matching rule.
+positive value is MANUAL and needs `AdGroupBudgets` (campaign budget optimization off,
+`CheckManualBidBudgets`): the campaign carries no bidding and each ad group carries `MANUAL_BIDDING`
+and `bid_value` in micro-units — what `RedditDispatcher.WriteBid` checks before it re-bids. Reddit
+refused a paused prod create that sent `MANUAL_BIDDING` on a campaign budget optimized campaign
+(2026-12-29, 400 with no field named, #881). `traffic` bids `CPC` (`ManualCPCBidSupported`); CPM and
+CPV15 are in the #943 section below. `manualBidMicros` refuses an amount that is not a
+whole number of micro-units; all of it runs before the first mutating call.
 
 `CampaignResult.BidApplied` is always true on success: this client never reuses a campaign or ad
 group by name.
@@ -1182,10 +1179,10 @@ group by name.
 Reddit's Ads API v3 OpenAPI document (fetched 2026-12-20) lists `MANUAL_BIDDING` only in the ad
 group's `bid_strategy` enum, and the ad group's `bid_type` as `CPC`, `CPM`, `CPV`, `CPV6`, `CPV15`;
 its CPM `bid_value` "Must be between $3.50 and $100 USD". `ManualBidSupported`
-(`manual_bid_types.go`) therefore admits a manual bid on `traffic` (CPC, CBO on or off as before)
-and, only with campaign budget optimization off (`AdGroupBudgets`, where the campaign carries no
-bidding), on `awareness` (CPM, `CheckManualBidRange`) and on `video_views` with `VIDEO_VIEW_15S`
-(CPV15). The dispatcher admits the new two behind `REDDIT_MANUAL_CPM_CPV_ENABLED`.
+(`manual_bid_types.go`) therefore admits a manual bid only with campaign budget
+optimization off (`AdGroupBudgets`, where the campaign carries no bidding): on `traffic` (CPC, #881),
+on `awareness` (CPM, `CheckManualBidRange`) and on `video_views` with `VIDEO_VIEW_15S`
+(CPV15). The dispatcher admits the last two behind `REDDIT_MANUAL_CPM_CPV_ENABLED`.
 `createBidType` sends `CPV15` for a `VIDEO_VIEW_15S` goal on the campaign and the ad groups, which
 the optimization-goal enum says that goal "requires" (#882), only when `CampaignInput.VideoCPV15` is
 set (the dispatcher's `REDDIT_VIDEO_CPV15_ENABLED`, default off) or the create carries a manual
@@ -1225,9 +1222,8 @@ optimization-goal table for `TARGET_CPX` or `MAXIMIZE_VOLUME` (only that `bid_ty
 `optimization_goal` and campaign `objective`"), no minimum or maximum for a campaign-level
 `bid_value` (the "$3.50 and $100 USD when `bid_type` is `CPM`" range is stated on the ad group's
 `bid_value` only, so it is not applied), and nothing on whether a cost target can change after
-publish. A manual CPM bid is not offered: `MANUAL_BIDDING` is absent from the campaign enum, so it
-has no documented CBO shape. The existing manual CPC create sends `MANUAL_BIDDING` on the campaign
-anyway; that predates this page's spec reading and is unchanged here.
+publish. No manual bid is offered under CBO: `MANUAL_BIDDING` is absent from the campaign enum, and
+Reddit refused a create that sent it there (#881).
 
 ## Conversion event (`CampaignInput.ConversionEvent`, #549)
 
@@ -1458,7 +1454,7 @@ the create makes, and requires `BudgetUSD` to equal their micro-unit total, so t
 stays the whole create's. `ValidateAdGroupBudgetFloors` holds each ad group to Reddit's $5 daily
 minimum (`ValidateBudgetFloor`) over the flight as sent, beside the campaign-level check.
 `CheckAdGroupBudgetsCompatible` refuses what Reddit documents only under CBO: an attribution
-window (#854), a schedule (#549 gap 13) and a campaign bid strategy (#880). A manual CPC bid is
+window (#854), a schedule (#549 gap 13) and a campaign bid strategy (#880). A manual bid is
 kept on the ad groups, and the bid lever already defers to the ad group when CBO is off and the
 campaign reports no strategy. All of it runs before the first upstream call.
 
@@ -1471,7 +1467,8 @@ dates too, because the campaign carries no flight; the account monitor likewise 
 it, so its pacing is unknown. The end-date lever refuses it with 409 and the CBO-off reason.
 
 `CampaignInput.SpendCap` (major units) is the campaign's `spend_cap` in micro-units, with CBO on
-or off; under CBO the spec takes it only with a daily budget, which this service does not check.
+or off. Under CBO the spec takes it only with a daily budget, so `CheckSpendCapBudget` refuses it with
+a lifetime one unless `AdGroupBudgets` is set (#1176).
 `SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
 never rounded). The `Campaign created` step names the ad-group budgets and the cap.
 

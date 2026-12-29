@@ -26,16 +26,16 @@ import (
 //   - dayparting (#549 gap 13): Reddit documents the campaign schedule only under CBO;
 //   - a target cost or cost cap (#880): the spec defines the campaign's bid_strategy and bid_value
 //     only under CBO.
-// A manual CPC bid is kept: it is an ad-group bid (MANUAL_BIDDING and bid_value on each ad group),
-// and the bid lever already accepts a CBO-off campaign with no campaign strategy.
+// A manual bid needs CBO off (#881): it is an ad-group bid (MANUAL_BIDDING and bid_value on each ad
+// group), and the bid lever already accepts a CBO-off campaign with no campaign strategy.
 //
 // The budget lever (PATCH .../budget) keeps refusing a CBO-off campaign with 409
 // (domain.ErrBudgetUnwritable): it will not choose how to split an amount across ad groups.
 //
 // CampaignInput.SpendCap is the campaign's spend_cap in micro-units. Reddit's v3 spec (2026-12-29)
 // names the field, "Available for non-CBO campaigns and when goal_type is DAILY_SPEND for CBO
-// campaigns", so a lifetime budget with a cap is expected to be refused under CBO. No live create
-// has sent it yet; the dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED.
+// campaigns", so CheckSpendCapBudget refuses a cap with a lifetime budget under CBO (#1176). No live
+// create has sent it yet; the dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED.
 
 // cboOnlyCampaignFields are the campaign fields left out when campaign budget optimization is off.
 // Reddit's v3 spec (2026-12-29) describes goal_type, goal_value, bid_strategy, bid_type and
@@ -189,6 +189,16 @@ func ValidateAdGroupBudgetFloorsDates(b AdGroupBudgets, budgetType, startDate, e
 	return eachAdGroupBudget(b, func(amount float64) error {
 		return ValidateBudgetFloorDates(amount, budgetType, startDate, endDate, now)
 	})
+}
+
+// CheckSpendCapBudget refuses a spend cap on a campaign budget optimized create whose goalType is
+// not DAILY_SPEND: Reddit documents spend_cap under CBO only with a daily budget (#1176). With CBO
+// off either pacing is accepted. Its error is a plain sentence.
+func CheckSpendCapBudget(goalType string, cboOff bool) error {
+	if cboOff || goalType == GoalTypeDailySpend {
+		return nil
+	}
+	return fmt.Errorf("%s needs %s \"%s\" or %s: Reddit does not take a spend cap on a campaign with one lifetime budget", FieldSpendCap, FieldBudgetType, BudgetTypeDaily, FieldAdGroupBudgets)
 }
 
 // SpendCapMicros encodes a campaign spend cap in micro-units: finite, above zero, at most the

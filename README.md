@@ -402,9 +402,9 @@ openssl rand -base64 32
   has sent one yet. The chart sets it to `"false"`.
 - `REDDIT_MANUAL_CPM_CPV_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to manual bids beyond traffic (#943): with
-  `redditConfig.adGroupBudgets` (campaign budget optimization off),
-  `bidding.strategy` `"manual"` also works on `awareness` (CPM, 3.50 to 100)
-  and on `video_views` with `videoGoal` `VIDEO_VIEW_15S` (CPV15). Each ad
+  `redditConfig.adGroupBudgets` (campaign budget optimization off), which every
+  manual bid needs (#881), `bidding.strategy` `"manual"` also works on
+  `awareness` (CPM, 3.50 to 100) and on `video_views` with `videoGoal` `VIDEO_VIEW_15S` (CPV15). Each ad
   group carries `MANUAL_BIDDING`, the bid type and `bid_value`. Only the exact
   value `true` enables it; off, such a bid keeps the CPC-only 400. Not
   role-gated. No live create has sent one yet. The chart sets it to `"false"`.
@@ -447,8 +447,8 @@ openssl rand -base64 32
   with it yet (#1173). The chart sets it to `"false"`.
 - `REDDIT_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `redditConfig.spendCap` (#902), sent as the campaign's `spend_cap` in
-  micro-units. Reddit's v3 spec names the field and, with campaign budget
-  optimization on, takes it only with a daily budget. Keep it off until a
+  micro-units. Without `adGroupBudgets` it needs `budgetType` `"daily"`,
+  as Reddit's v3 spec says (#1176). Keep it off until a
   paused live create confirms it. Only the exact value `true` enables it;
   anything else fails closed, and a create naming the field is refused with a
   400 before any job exists. Not role-gated. The chart sets it to `"false"`.

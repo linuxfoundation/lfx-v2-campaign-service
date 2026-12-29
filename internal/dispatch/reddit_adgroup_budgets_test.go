@@ -50,6 +50,7 @@ func TestRedditAdGroupBudgets_PreflightRules(t *testing.T) {
 	t.Setenv(constants.EnvRedditSpendCapEnabled, "true")
 	t.Setenv(constants.EnvRedditAttributionWindowEnabled, "true")
 	t.Setenv(constants.EnvRedditBidStrategiesEnabled, "true")
+	t.Setenv(constants.EnvRedditDailyBudgetEnabled, "true")
 	d := NewRedditDispatcher(fakeConnReader{}, identityEncryptor{})
 	for _, tc := range []struct{ name, extra, want string }{
 		{"null", `,"adGroupBudgets":null`, "redditConfig.adGroupBudgets: must be an object"},
@@ -70,6 +71,7 @@ func TestRedditAdGroupBudgets_PreflightRules(t *testing.T) {
 		{"spend cap null", `,"spendCap":null`, "redditConfig.spendCap: must be a number"},
 		{"spend cap string", `,"spendCap":"500"`, "redditConfig.spendCap: must be a number"},
 		{"spend cap zero", `,"spendCap":0`, "spendCap must be a finite number greater than zero"},
+		{"spend cap on a lifetime campaign budget", `,"spendCap":750`, `redditConfig.spendCap: spendCap needs budgetType "daily" or adGroupBudgets`},
 		{"spend cap sub-micro", `,"spendCap":1.0000001`, "not a whole number of micro-units"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,7 +82,7 @@ func TestRedditAdGroupBudgets_PreflightRules(t *testing.T) {
 			requireConversionEventRefusal(t, err, tc.want)
 		})
 	}
-	for _, extra := range []string{splitBudgets, singleBudgets, `,"spendCap":750.25`, splitBudgets + `,"spendCap":400`,
+	for _, extra := range []string{splitBudgets, singleBudgets, `,"budgetType":"daily","spendCap":750.25`, splitBudgets + `,"spendCap":400`,
 		`,"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.5}` + singleBudgets} {
 		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(extra)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 			t.Fatalf("%s with the gates on: want admitted, got %v", extra, err)
@@ -152,7 +154,7 @@ func TestRedditAdGroupBudgets_ConfigSnapshotReplays(t *testing.T) {
 		if err := checkRedditAdGroupBudgets(replay, again, time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)); err != nil {
 			t.Fatalf("snapshot %s does not replay: %v", snapshot, err)
 		}
-		if err := checkRedditSpendCap(replay); err != nil {
+		if err := checkRedditSpendCap(replay, again); err != nil {
 			t.Fatalf("snapshot %s does not replay: %v", snapshot, err)
 		}
 	}
