@@ -870,7 +870,11 @@ type objectiveParams struct {
 // field but the reddit-ads.service.ts client never writes it into any request
 // body, so it is intentionally omitted here; a manual bid is the caller's amount.
 var redditObjectiveParams = map[string]objectiveParams{
-	"awareness": {redditObjective: "IMPRESSIONS", bidType: "CPM", optimizationGoal: "IMPRESSIONS"},
+	// awareness carries no optimizationGoal, and the requests then leave the field out: Reddit's v3
+	// spec requires a goal of conversions and video view campaigns only, and its goal enum has no
+	// IMPRESSIONS. A campaign, and an ad group, that sent IMPRESSIONS was refused with a 400 naming
+	// no field (paused prod creates, 2026-12-29, #1191).
+	"awareness": {redditObjective: "IMPRESSIONS", bidType: "CPM"},
 	"traffic":   {redditObjective: "CLICKS", bidType: "CPC", optimizationGoal: "CLICKS"},
 	"conversions": {
 		redditObjective:           "CONVERSIONS",
@@ -2317,7 +2321,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	// Resolve the effective optimization goal. Most objectives carry a static goal
-	// in objParams; "video_views" resolves it from VideoGoal because Reddit has no
+	// in objParams; "awareness" has none and sends none (#1191); "video_views" resolves it from VideoGoal because Reddit has no
 	// bare "VIDEO_VIEWS" goal. Validate before any mutating call so a bad/empty
 	// goal fails fast rather than after the campaign POST orphans a PAUSED campaign.
 	optimizationGoal := objParams.optimizationGoal
@@ -2946,11 +2950,14 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"is_campaign_budget_optimization": true,
 		"bid_strategy":                    bidStrategy,
 		"bid_type":                        bidType,
-		"optimization_goal":               optimizationGoal,
 		"goal_type":                       goalType,
 		"goal_value":                      budgetMicros,
 		"start_time":                      effectiveStart,
 		"end_time":                        campaignEndTime,
+	}
+	// Awareness has no optimization goal (#1191).
+	if optimizationGoal != "" {
+		campaignData["optimization_goal"] = optimizationGoal
 	}
 	// Campaign budget optimization off (#902): the campaign carries no budget, bidding, goal or
 	// flight, and no view_through_conversion_type. Reddit's spec ties each to CBO (start_time is
@@ -2966,7 +2973,8 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if viewThroughConversionType != "" && !cboOff {
 		campaignData["view_through_conversion_type"] = viewThroughConversionType
 	}
-	// The campaign spend cap (#902), in micro-units like goal_value. Not yet accepted live.
+	// The campaign spend cap (#902), in micro-units like goal_value. Reddit accepted 500 on a
+	// paused daily-budget campaign on 2026-12-29.
 	if spendCapMicros > 0 {
 		campaignData["spend_cap"] = spendCapMicros
 	}
@@ -3214,10 +3222,13 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			"configured_status": "PAUSED",
 			"bid_strategy":      bidStrategy,
 			"bid_type":          bidType,
-			"optimization_goal": optimizationGoal,
 			"targeting":         targeting,
 			"start_time":        effectiveStart,
 			"end_time":          campaignEndTime,
+		}
+		// Awareness has no optimization goal (#1191).
+		if optimizationGoal != "" {
+			data["optimization_goal"] = optimizationGoal
 		}
 		// MANUAL bidding: the ad group's bid_value is the max CPC, in micro-units of the account
 		// currency like every Reddit money field. Ad Group fields per the Reddit Ads API v3
