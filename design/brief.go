@@ -4364,7 +4364,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"the create recorded; with several, the one `meta_targeting.ad_set_id` names, judged on its own locations and audience. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list " +
 			"clears it. Meta replaces an ad set's whole targeting on every update, so the ad set is read first and every other " +
 			"member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one " +
-			"POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set's learning phase after an audience change. " +
+			"POST /{ad_set_id} of targeting only, never retried in-call. With META_GRAPH_V27_ENABLED the Instagram Explore feed, which " +
+			"Meta no longer takes, is left out, and an ad set whose only Instagram placement it is gets a 400. Meta may restart the ad set's learning phase after an audience change. " +
 			"custom_audiences and excluded_custom_audiences require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, " +
 			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +

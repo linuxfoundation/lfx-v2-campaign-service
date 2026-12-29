@@ -1873,6 +1873,10 @@ fields on both versions. No write has been tried on v27.0. What the v26.0 and v2
 - **Operating systems.** From v27.0, and later on every version, a Sales ad set naming `user_os` also reaches other
   mobile devices unless `targeting_automation.individual_setting.device` is 0. `holdsUserOS` sends the 0 on either
   version, except in a special ad category, where Meta does not offer the setting. An existing ad set keeps its own.
+- **Catalog products.** From v27.0 Meta may add products of the account's catalog to a creative that does not set
+  `product_extensions`. On v27.0 `optOutCatalogProducts` sets it `OPT_OUT` on variant, carousel and dynamic
+  creatives, whatever `advantageCreative` says. A boosted post's creative does not: Meta documents no such field
+  beside an existing post, so check the first boost made on v27.0.
 - **Lookalikes** name no country, on either version (below).
 
 ## Custom audience create (`custom_audience_create.go`, #1207)

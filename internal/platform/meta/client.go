@@ -4998,6 +4998,7 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	}
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")
+	c.optOutCatalogProducts(creativeBody)
 
 	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
 	if err != nil {

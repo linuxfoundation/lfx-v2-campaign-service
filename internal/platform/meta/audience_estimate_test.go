@@ -153,6 +153,13 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 			in.BrandSafety = &BrandSafety{ExcludedPublisherListIDs: []string{"111"}, ContentFilterLevels: []string{"FACEBOOK_STRICT"}}
 		},
 		"special ad category": func(in *CampaignInput) { in.SpecialAdCategories = []string{"EMPLOYMENT"} },
+		"operating system on conversions": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.Targeting = "conversions", "4242", &AudienceTargeting{UserOS: []string{"iOS"}}
+		},
+		"operating system in a special ad category": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.Targeting = "conversions", "4242", &AudienceTargeting{UserOS: []string{"iOS"}}
+			in.SpecialAdCategories = []string{"EMPLOYMENT"}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := metaFieldInput()
