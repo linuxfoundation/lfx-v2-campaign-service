@@ -47,6 +47,8 @@ func optimizationGoals(objective string, leadForm bool) []string {
 		return []string{OptimizationReach, OptimizationImpressions, OptimizationAdRecallLift, OptimizationThruPlay}
 	case objective == "leads" && leadForm:
 		return []string{OptimizationLeadGeneration, OptimizationQualityLead}
+	case objective == "conversions":
+		return []string{OptimizationOffsiteConversions, OptimizationValue}
 	}
 	return nil
 }
@@ -63,7 +65,7 @@ func NormalizeOptimizationGoal(objective, leadFormID, goal string) (string, erro
 	obj := defaultObjective(strings.ToLower(strings.TrimSpace(objective)))
 	allowed := optimizationGoals(obj, strings.TrimSpace(leadFormID) != "")
 	if allowed == nil {
-		return "", creativeOptionInvalid("optimizationGoal", "applies only to the traffic and awareness objectives, and to leads with a leadFormId (objective is %s); omit it", domain.CallerValue(obj))
+		return "", creativeOptionInvalid("optimizationGoal", "applies only to the traffic, awareness and conversions objectives, and to leads with a leadFormId (objective is %s); omit it", domain.CallerValue(obj))
 	}
 	if !slices.Contains(allowed, v) {
 		return "", creativeOptionInvalid("optimizationGoal", "%s is not one of %s", domain.CallerValue(goal), strings.Join(allowed, ", "))
@@ -72,7 +74,7 @@ func NormalizeOptimizationGoal(objective, leadFormID, goal string) (string, erro
 }
 
 // IsTrafficClickGoal reports whether goal is one of the two #550 goals, which only traffic accepts and
-// which have their own deployment flag. Every other goal is #1159's.
+// which have their own deployment flag, as VALUE does (IsValueGoal). Every other goal is #1159's.
 func IsTrafficClickGoal(goal string) bool {
 	v := strings.ToUpper(strings.TrimSpace(goal))
 	return v == OptimizationLinkClicks || v == OptimizationLandingPageViews
@@ -88,6 +90,9 @@ func CheckGoalDelivery(goal string, frequencyCap, costCap bool) error {
 	}
 	if costCap && (v == OptimizationReach || v == OptimizationImpressions) {
 		return creativeOptionInvalid("costCap", "cannot be combined with optimizationGoal %s, which counts views of the ad and not a result with a cost; remove one of the two", v)
+	}
+	if costCap && v == OptimizationValue {
+		return creativeOptionInvalid("costCap", "cannot be combined with optimizationGoal VALUE, which aims for purchase value; use minRoas for a floor on the return")
 	}
 	return nil
 }

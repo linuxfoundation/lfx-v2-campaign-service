@@ -154,7 +154,8 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `global_marketing_ops`.
 
 `META_MORE_OPTIMIZATION_GOALS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1159): it opts a
-cluster in to the goals that flag does not cover, on traffic, awareness and leads with an Instant Form. Off, a
+cluster in to the goals that flag does not cover, except `VALUE`, on traffic, awareness, conversions and leads with
+an Instant Form. Off, a
 create carrying one is refused with a 400 before any job exists. See
 [internal/platform/meta](../code/internal-platform-meta.md).
 
@@ -186,6 +187,10 @@ lists in a category keeps its targeting rules in `update-campaign-targeting` wha
 `META_COST_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#1038), for
 `metaConfig.costCap` (the ad set's `bid_strategy: COST_CAP` and `bid_amount`). Only exactly `"true"`
 enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
+`META_VALUE_BIDDING_ENABLED` is the same kind of gate, defaulting to `"false"` (#1187), for
+`metaConfig.optimizationGoal` `VALUE` and `metaConfig.minRoas`, and the only flag either needs. Before it
+is turned on, one paused create must pass: the ad account needs Meta's access to value optimization.
 
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign

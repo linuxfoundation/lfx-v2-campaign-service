@@ -1088,8 +1088,9 @@ const (
 
 	// EnvMetaMoreOptimizationGoalsEnabled opts a deployment IN to the further metaConfig.optimizationGoal
 	// values of #1159: REACH and IMPRESSIONS on traffic; REACH, IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY on
-	// awareness; LEAD_GENERATION and QUALITY_LEAD on leads with an Instant Form. It is the only goal flag
-	// those values need, and it does not cover the two of EnvMetaOptimizationGoalEnabled. Only the exact
+	// awareness; LEAD_GENERATION and QUALITY_LEAD on leads with an Instant Form; OFFSITE_CONVERSIONS on
+	// conversions. It is the only goal flag those values need, and it does not cover the two of
+	// EnvMetaOptimizationGoalEnabled or VALUE (EnvMetaValueBiddingEnabled). Only the exact
 	// value "true" enables it; anything else refuses them with a 400 before any job exists. Off by default
 	// until the payloads are verified against a live ad account.
 	EnvMetaMoreOptimizationGoalsEnabled = "META_MORE_OPTIMIZATION_GOALS_ENABLED"
@@ -1137,6 +1138,11 @@ const (
 	// while it is off is a 400 before any job exists, and it is off by default until the payload is
 	// verified against a live ad account. It names no account resource.
 	EnvMetaCostCapEnabled = "META_COST_CAP_ENABLED"
+	// EnvMetaValueBiddingEnabled opts a deployment IN to metaConfig.optimizationGoal VALUE and
+	// metaConfig.minRoas (#1187): a conversions ad set that aims for the highest total purchase value,
+	// with an optional floor on the return on ad spend. Same rules as EnvMetaFrequencyCapEnabled; it is
+	// the only flag either needs. The ad account must also have Meta's access to value optimization.
+	EnvMetaValueBiddingEnabled = "META_VALUE_BIDDING_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the

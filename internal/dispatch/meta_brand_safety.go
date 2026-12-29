@@ -55,6 +55,11 @@ func decodeMetaBrandSafety(config json.RawMessage) (*meta.BrandSafety, error) {
 // here instead. Two case-variant keys are refused as decodeMetaConfigObject refuses them. Null or
 // absent is no cap.
 func decodeMetaAmount(config json.RawMessage, field string) (*float64, error) {
+	return decodeMetaNumber(config, field, "an amount in the ad account's currency")
+}
+
+// decodeMetaNumber is decodeMetaAmount for a number that is not an amount; what says what it is.
+func decodeMetaNumber(config json.RawMessage, field, what string) (*float64, error) {
 	if len(config) == 0 {
 		return nil, nil
 	}
@@ -85,7 +90,7 @@ func decodeMetaAmount(config json.RawMessage, field string) (*float64, error) {
 	}
 	var v float64
 	if err := json.Unmarshal(platformCfg[keys[0]], &v); err != nil {
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a number (an amount in the ad account's currency)", domain.ErrCreateConfigInvalid, quoteKey(keys[0])))
+		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a number (%s)", domain.ErrCreateConfigInvalid, quoteKey(keys[0]), what))
 	}
 	return &v, nil
 }

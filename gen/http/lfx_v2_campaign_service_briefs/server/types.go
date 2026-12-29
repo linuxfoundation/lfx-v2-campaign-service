@@ -12967,19 +12967,20 @@ type CampaignCreateInputRequestBody struct {
 	// (LFXV2-2665): microsoftConfig, metaConfig, redditConfig, twitterConfig and
 	// linkedInConfig each accept an optional `bidding` object, {"strategy":
 	// "automatic" | "manual", "bidAmount": number}. Omitted means automatic
-	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with
-	// metaConfig.costCap; Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft
-	// campaign created with no bidding and no cpcBid used to get Microsoft's
-	// EnhancedCpc default and is now MaxClicks, so update-campaign-bid answers 409
-	// for it; a LinkedIn campaign created with no bidding is now WEBSITE_VISIT /
-	// MAX_CLICK / CPM with a Traffic name segment. Manual-created campaigns are
-	// immediately eligible for the bid lever; eligibility follows the platform's
-	// current strategy. LinkedIn automatic creates an objectiveType WEBSITE_VISIT
-	// campaign bidding MAX_CLICK with costType CPM (decision 2026-10-13: automatic
-	// LinkedIn campaigns optimise for clicks because MAX_CONVERSION, the only
-	// automated target of WEBSITE_CONVERSION, needs a conversion association,
-	// which this service creates only when linkedInConfig.conversions is supplied
-	// (#552); automatic targets MAX_CLICK unless linkedInConfig.objective is
+	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, COST_CAP with
+	// metaConfig.costCap, or LOWEST_COST_WITH_MIN_ROAS with metaConfig.minRoas;
+	// Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft campaign created with
+	// no bidding and no cpcBid used to get Microsoft's EnhancedCpc default and is
+	// now MaxClicks, so update-campaign-bid answers 409 for it; a LinkedIn
+	// campaign created with no bidding is now WEBSITE_VISIT / MAX_CLICK / CPM with
+	// a Traffic name segment. Manual-created campaigns are immediately eligible
+	// for the bid lever; eligibility follows the platform's current strategy.
+	// LinkedIn automatic creates an objectiveType WEBSITE_VISIT campaign bidding
+	// MAX_CLICK with costType CPM (decision 2026-10-13: automatic LinkedIn
+	// campaigns optimise for clicks because MAX_CONVERSION, the only automated
+	// target of WEBSITE_CONVERSION, needs a conversion association, which this
+	// service creates only when linkedInConfig.conversions is supplied (#552);
+	// automatic targets MAX_CLICK unless linkedInConfig.objective is
 	// "conversions", see LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType
 	// WEBSITE_CONVERSION. `manual` requires `bidAmount`, the starting max
 	// cost-per-click bid in the ad account's own currency (LinkedIn: USD), greater

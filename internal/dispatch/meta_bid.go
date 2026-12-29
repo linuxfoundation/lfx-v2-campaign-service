@@ -29,8 +29,8 @@ import (
 // 409), never re-bid, and the strategy is never sent.
 //
 // WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW: only a create with manual bidding makes a
-// link-click bid cap. Any other ad set is billed on IMPRESSIONS under LOWEST_COST_WITHOUT_CAP or
-// COST_CAP (#1038), so its campaign is refused here until an operator moves the ad set to a
+// link-click bid cap. Any other ad set is billed on IMPRESSIONS under LOWEST_COST_WITHOUT_CAP,
+// COST_CAP (#1038) or LOWEST_COST_WITH_MIN_ROAS (#1187), so its campaign is refused here until an operator moves the ad set to a
 // link-click bid cap in Ads Manager.
 //
 // NOTHING IS MUTATED UNTIL EVERY GUARD HAS PASSED.

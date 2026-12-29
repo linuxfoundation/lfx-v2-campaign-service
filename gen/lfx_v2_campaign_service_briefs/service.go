@@ -256,26 +256,29 @@ type Service interface {
 	// synchronous 400 when the objective does not accept it: traffic takes
 	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
 	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
-	// LEAD_GENERATION and QUALITY_LEAD; no other objective takes one. So is any
-	// goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with
-	// frequencyCap, REACH or IMPRESSIONS with costCap, THRUPLAY with a variant
-	// that is not a video or a format other than single, AD_RECALL_LIFT with
-	// images and videos mixed, LINK_CLICKS or LANDING_PAGE_VIEWS while
-	// META_OPTIMIZATION_GOAL_ENABLED is not "true", and any other goal (#1159)
-	// while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true". metaConfig.adSets
-	// (#1161) makes 2 to 5 ad sets in one campaign, each with its own name,
-	// budget, geoTargets and targeting, all running the same ads: one ad per
-	// variant in each. It takes the place of budget, geoTargets and targeting,
-	// which are a synchronous 400 beside it. So is an unknown or wrong-typed
-	// field, a blank, long or repeated name, a carousel, boost or dynamic
-	// creative, whatever a check of the campaign-level fields refuses in any entry
-	// (the message names it: "metaConfig.adSets entry 2: …"), and the field while
-	// META_AD_SETS_ENABLED is not "true". The campaign's recorded budget is the
-	// sum. Changing a budget or the targeting, or adding an ad, then names the ad
-	// set (ad_set_id); an end date goes to all; the shared bid is changed in Meta
-	// Ads Manager. So is a metaConfig.frequencyCap on an objective other than
-	// awareness, with maxImpressions or intervalDays outside 1-90, or while
-	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
+	// LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and VALUE
+	// (#1187: the highest total purchase value); no other objective takes one. So
+	// is any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or
+	// AD_RECALL_LIFT with frequencyCap, REACH or IMPRESSIONS with costCap,
+	// THRUPLAY with a variant that is not a video or a format other than single,
+	// AD_RECALL_LIFT with images and videos mixed, LINK_CLICKS or
+	// LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is not "true", VALUE
+	// with customConversionId, a conversionEvent other than PURCHASE or costCap,
+	// or while META_VALUE_BIDDING_ENABLED is not "true", and any other goal
+	// (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true".
+	// metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each with
+	// its own name, budget, geoTargets and targeting, all running the same ads:
+	// one ad per variant in each. It takes the place of budget, geoTargets and
+	// targeting, which are a synchronous 400 beside it. So is an unknown or
+	// wrong-typed field, a blank, long or repeated name, a carousel, boost or
+	// dynamic creative, whatever a check of the campaign-level fields refuses in
+	// any entry (the message names it: "metaConfig.adSets entry 2: …"), and the
+	// field while META_AD_SETS_ENABLED is not "true". The campaign's recorded
+	// budget is the sum. Changing a budget or the targeting, or adding an ad, then
+	// names the ad set (ad_set_id); an end date goes to all; the shared bid is
+	// changed in Meta Ads Manager. So is a metaConfig.frequencyCap on an objective
+	// other than awareness, with maxImpressions or intervalDays outside 1-90, or
+	// while META_FREQUENCY_CAP_ENABLED is not "true". So is a
 	// metaConfig.attributionSetting (#964: the conversions ad set's
 	// attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1,
 	// engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective
@@ -307,7 +310,11 @@ type Service interface {
 	// strategy) that is not a positive number, is not below the budget, is sent
 	// with manual bidding, an adSchedule or the awareness objective, or while
 	// META_COST_CAP_ENABLED is not "true"; one finer than the currency's minor
-	// unit fails the job before anything is created. So is a
+	// unit fails the job before anything is created. So is a metaConfig.minRoas
+	// (#1187: the lowest return on ad spend to accept, a ratio, sent as the ad
+	// set's LOWEST_COST_WITH_MIN_ROAS bid strategy) that is not a number from 0.01
+	// to 1000 with at most four decimal places, is sent without optimizationGoal
+	// VALUE, or while META_VALUE_BIDDING_ENABLED is not "true". So is a
 	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
 	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
@@ -860,33 +867,33 @@ type Service interface {
 	// per link click, LinkedIn CPC with optimizationTargetType NONE and unitCost —
 	// so it can be re-bid here. One created with AUTOMATIC bidding (the default)
 	// is refused (409) until an operator moves it to a manual per-click bid in the
-	// platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or
-	// COST_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE
-	// ADS, which `bidding` does not cover, is the exception: a SEARCH campaign
-	// this service creates defaults to MANUAL_CPC, so the guard is expected to
-	// pass there without any operator change — while a Demand Gen, Performance
-	// Max, Video or Display campaign defaults to an automated strategy and is
-	// refused. Either way the guard decides on what the platform REPORTS, never on
-	// what was created. On every adapter the amount is in the AD ACCOUNT's own
-	// currency, not USD, and this service converts nothing; the LinkedIn adapter
-	// writes it in the currency the campaign's current unitCost reports and
-	// refuses (409) a campaign whose bid currency is unreported or malformed.
-	// Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a
-	// campaign on any other platform is refused with 400. **409** when the change
-	// is refused BEFORE the platform is written, so nothing has changed: the
-	// campaign is unprovisioned; it belongs to a different ad account than the
-	// project's connection now resolves to, or does not record which ad account it
-	// was created under; its bid strategy is automated, a target, or unreported;
-	// or the bid could not be addressed (no recorded ad group, ad set or line
-	// item, one reporting another campaign or deleted, or one bidding in a unit
-	// other than `bid_type`). None is retryable. **400** for a request fault: a
-	// non-positive, non-finite or out-of-range bid, an unknown bid type, a
-	// platform with no bid-write capability wired, or a bid the campaign's
-	// platform refuses on its own minimum or maximum — the response names what it
-	// was. **503** when the platform could not be reached or did not confirm —
-	// including a throttled Meta, X or LinkedIn write, which is never retried
-	// in-call; the row is unchanged. Setting the same bid twice converges, but
-	// verify the bid in the ad platform before retrying.
+	// platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP,
+	// COST_CAP or LOWEST_COST_WITH_MIN_ROAS, Reddit BIDLESS, X AUTO, LinkedIn
+	// WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not cover, is
+	// the exception: a SEARCH campaign this service creates defaults to
+	// MANUAL_CPC, so the guard is expected to pass there without any operator
+	// change — while a Demand Gen, Performance Max, Video or Display campaign
+	// defaults to an automated strategy and is refused. Either way the guard
+	// decides on what the platform REPORTS, never on what was created. On every
+	// adapter the amount is in the AD ACCOUNT's own currency, not USD, and this
+	// service converts nothing; the LinkedIn adapter writes it in the currency the
+	// campaign's current unitCost reports and refuses (409) a campaign whose bid
+	// currency is unreported or malformed. Google Ads, Microsoft Advertising,
+	// Reddit, Meta, X and LinkedIn today: a campaign on any other platform is
+	// refused with 400. **409** when the change is refused BEFORE the platform is
+	// written, so nothing has changed: the campaign is unprovisioned; it belongs
+	// to a different ad account than the project's connection now resolves to, or
+	// does not record which ad account it was created under; its bid strategy is
+	// automated, a target, or unreported; or the bid could not be addressed (no
+	// recorded ad group, ad set or line item, one reporting another campaign or
+	// deleted, or one bidding in a unit other than `bid_type`). None is retryable.
+	// **400** for a request fault: a non-positive, non-finite or out-of-range bid,
+	// an unknown bid type, a platform with no bid-write capability wired, or a bid
+	// the campaign's platform refuses on its own minimum or maximum — the response
+	// names what it was. **503** when the platform could not be reached or did not
+	// confirm — including a throttled Meta, X or LinkedIn write, which is never
+	// retried in-call; the row is unchanged. Setting the same bid twice converges,
+	// but verify the bid in the ad platform before retrying.
 	UpdateCampaignBid(context.Context, *UpdateCampaignBidPayload) (res *Campaign, err error)
 	// REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create
 	// (#666), then record it on the row's config snapshot. LinkedIn, Reddit (#903,
@@ -3500,19 +3507,20 @@ type CampaignCreateInput struct {
 	// (LFXV2-2665): microsoftConfig, metaConfig, redditConfig, twitterConfig and
 	// linkedInConfig each accept an optional `bidding` object, {"strategy":
 	// "automatic" | "manual", "bidAmount": number}. Omitted means automatic
-	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with
-	// metaConfig.costCap; Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft
-	// campaign created with no bidding and no cpcBid used to get Microsoft's
-	// EnhancedCpc default and is now MaxClicks, so update-campaign-bid answers 409
-	// for it; a LinkedIn campaign created with no bidding is now WEBSITE_VISIT /
-	// MAX_CLICK / CPM with a Traffic name segment. Manual-created campaigns are
-	// immediately eligible for the bid lever; eligibility follows the platform's
-	// current strategy. LinkedIn automatic creates an objectiveType WEBSITE_VISIT
-	// campaign bidding MAX_CLICK with costType CPM (decision 2026-10-13: automatic
-	// LinkedIn campaigns optimise for clicks because MAX_CONVERSION, the only
-	// automated target of WEBSITE_CONVERSION, needs a conversion association,
-	// which this service creates only when linkedInConfig.conversions is supplied
-	// (#552); automatic targets MAX_CLICK unless linkedInConfig.objective is
+	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, COST_CAP with
+	// metaConfig.costCap, or LOWEST_COST_WITH_MIN_ROAS with metaConfig.minRoas;
+	// Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft campaign created with
+	// no bidding and no cpcBid used to get Microsoft's EnhancedCpc default and is
+	// now MaxClicks, so update-campaign-bid answers 409 for it; a LinkedIn
+	// campaign created with no bidding is now WEBSITE_VISIT / MAX_CLICK / CPM with
+	// a Traffic name segment. Manual-created campaigns are immediately eligible
+	// for the bid lever; eligibility follows the platform's current strategy.
+	// LinkedIn automatic creates an objectiveType WEBSITE_VISIT campaign bidding
+	// MAX_CLICK with costType CPM (decision 2026-10-13: automatic LinkedIn
+	// campaigns optimise for clicks because MAX_CONVERSION, the only automated
+	// target of WEBSITE_CONVERSION, needs a conversion association, which this
+	// service creates only when linkedInConfig.conversions is supplied (#552);
+	// automatic targets MAX_CLICK unless linkedInConfig.objective is
 	// "conversions", see LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType
 	// WEBSITE_CONVERSION. `manual` requires `bidAmount`, the starting max
 	// cost-per-click bid in the ad account's own currency (LinkedIn: USD), greater

@@ -117,6 +117,9 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 		"conversions": func(in *CampaignInput) {
 			in.Objective, in.PixelID, in.ConversionEvent = "conversions", "4242", "PURCHASE"
 		},
+		"purchase value": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.OptimizationGoal = "conversions", "4242", "VALUE"
+		},
 		"website leads": func(in *CampaignInput) {
 			in.Objective, in.PixelID, in.ConversionEvent = "leads", " 4242 ", "lead"
 		},

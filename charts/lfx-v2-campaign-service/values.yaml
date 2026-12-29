@@ -1172,8 +1172,9 @@ app:
     # Opt this deployment IN to the further metaConfig.optimizationGoal values
     # (#1159): REACH and IMPRESSIONS on traffic; REACH, IMPRESSIONS,
     # AD_RECALL_LIFT and THRUPLAY on awareness; LEAD_GENERATION and QUALITY_LEAD
-    # on leads with an Instant Form. The only goal flag those values need; it does
-    # not cover LINK_CLICKS and LANDING_PAGE_VIEWS. Off by default until the
+    # on leads with an Instant Form; OFFSITE_CONVERSIONS on conversions. The only
+    # goal flag those values need; it does not cover LINK_CLICKS,
+    # LANDING_PAGE_VIEWS or VALUE. Off by default until the
     # payloads are verified against a live ad account; set exactly "true" in
     # lfx-v2-argocd. While off, a create carrying one of them is refused with a
     # 400 before any job exists. It names no account resource, so it needs no
@@ -1240,6 +1241,17 @@ app:
     # exists. It names no account resource. Any value other than "true" is
     # treated as off.
     META_COST_CAP_ENABLED:
+      value: "false"
+    # Opts this deployment IN to metaConfig.optimizationGoal VALUE and
+    # metaConfig.minRoas (#1187): a conversions ad set that aims for the
+    # highest total purchase value, with an optional floor on the return on
+    # ad spend. Off by default until one paused create passes on the live ad
+    # account, which needs Meta's access to value optimization and purchase
+    # values from the pixel; set exactly "true" in lfx-v2-argocd. While off, a
+    # create carrying either is refused with a 400 before any job exists. It
+    # names no account resource. Any value other than "true" is treated as
+    # off.
+    META_VALUE_BIDDING_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's

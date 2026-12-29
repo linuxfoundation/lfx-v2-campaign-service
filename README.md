@@ -1037,7 +1037,8 @@ openssl rand -base64 32
   deployment IN to the further `metaConfig.optimizationGoal` values (#1159):
   `REACH` and `IMPRESSIONS` on traffic; `REACH`, `IMPRESSIONS`,
   `AD_RECALL_LIFT` and `THRUPLAY` on awareness; `LEAD_GENERATION` and
-  `QUALITY_LEAD` on leads with an Instant Form. It is the only goal flag those
+  `QUALITY_LEAD` on leads with an Instant Form; `OFFSITE_CONVERSIONS` on
+  conversions. It is the only goal flag those
   values need. Only the exact value `true` enables it; anything else fails
   closed, and a create carrying one of them is refused with a 400 before any
   job exists. The chart sets it to `"false"`; enable it per-environment in the
@@ -1085,6 +1086,14 @@ openssl rand -base64 32
   in whole units of the ad account's currency, sent as the ad set's
   `bid_strategy: COST_CAP` and `bid_amount`. Only the exact value `true`
   enables it; anything else fails closed, and a create carrying the field is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
+- `META_VALUE_BIDDING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.optimizationGoal` `VALUE` and `metaConfig.minRoas`
+  (#1187): a conversions ad set that aims for the highest total purchase
+  value, with an optional floor on the return on ad spend
+  (`bid_strategy: LOWEST_COST_WITH_MIN_ROAS`). Only the exact value `true`
+  enables it; anything else fails closed, and a create carrying either is
   refused with a 400 before any job exists. The chart sets it to `"false"`;
   enable it per-environment in the ArgoCD overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment

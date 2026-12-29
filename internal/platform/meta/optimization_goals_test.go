@@ -93,8 +93,8 @@ func TestCreateCampaign_GoalRefusalsSendNothing(t *testing.T) {
 		edit func(*CampaignInput)
 		want string
 	}{
-		"engagement takes none": {func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "engagement", "REACH" }, "applies only to the traffic and awareness objectives"},
-		"leads without a form":  {func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "leads", "QUALITY_LEAD" }, "applies only to the traffic and awareness objectives"},
+		"engagement takes none": {func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "engagement", "REACH" }, "applies only to the traffic, awareness and conversions objectives"},
+		"leads without a form":  {func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "leads", "QUALITY_LEAD" }, "applies only to the traffic, awareness and conversions objectives"},
 		"link clicks on a form": {func(in *CampaignInput) {
 			in.Objective, in.LeadFormID, in.OptimizationGoal = "leads", "555", "LINK_CLICKS"
 		}, "is not one of LEAD_GENERATION, QUALITY_LEAD"},

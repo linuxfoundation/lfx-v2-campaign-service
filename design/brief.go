@@ -193,7 +193,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"each accept an optional `bidding` object, {\"strategy\": "+
 		"\"automatic\" | \"manual\", \"bidAmount\": number}. "+
 		"Omitted means automatic (Microsoft MaxClicks; "+
-		"Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with metaConfig.costCap; "+
+		"Meta LOWEST_COST_WITHOUT_CAP, COST_CAP with metaConfig.costCap, or LOWEST_COST_WITH_MIN_ROAS with metaConfig.minRoas; "+
 		"Reddit BIDLESS; "+
 		"X AUTO). "+
 		"DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid used to get Microsoft's "+
@@ -3548,11 +3548,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is not \"true\" (the only flag it needs), it is a synchronous 400. " +
 			"Likewise metaConfig.optimizationGoal is a synchronous 400 when the objective does not accept it: traffic " +
 			"takes LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH, IMPRESSIONS, AD_RECALL_LIFT " +
-			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; no other objective takes one. So is " +
+			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and " +
+			"VALUE (#1187: the highest total purchase value); no other objective takes one. So is " +
 			"any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or " +
 			"IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a format other than single, " +
 			"AD_RECALL_LIFT with images and videos mixed, LINK_CLICKS or LANDING_PAGE_VIEWS while " +
-			"META_OPTIMIZATION_GOAL_ENABLED is not \"true\", and any other goal (#1159) while " +
+			"META_OPTIMIZATION_GOAL_ENABLED is not \"true\", VALUE with customConversionId, a conversionEvent other than " +
+			"PURCHASE or costCap, or while META_VALUE_BIDDING_ENABLED is not \"true\", and any other goal (#1159) while " +
 			"META_MORE_OPTIMIZATION_GOALS_ENABLED is not \"true\". " +
 			"metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each with its own name, budget, geoTargets " +
 			"and targeting, all running the same ads: one ad per variant in each. It takes the place of budget, " +
@@ -3589,6 +3591,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"not below the budget, is sent with manual bidding, an adSchedule or the awareness objective, or while " +
 			"META_COST_CAP_ENABLED is not \"true\"; one finer than the currency's minor unit fails the job before " +
 			"anything is created. " +
+			"So is a metaConfig.minRoas (#1187: the lowest return on ad spend to accept, a ratio, sent as the ad set's " +
+			"LOWEST_COST_WITH_MIN_ROAS bid strategy) that is not a number from 0.01 to 1000 with at most four " +
+			"decimal places, is sent without optimizationGoal VALUE, or while META_VALUE_BIDDING_ENABLED is not \"true\". " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
@@ -4193,7 +4198,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid cap, Reddit MANUAL_BIDDING CPC on the ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
-			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +
+			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, COST_CAP " +
+			"or LOWEST_COST_WITH_MIN_ROAS, " +
 			"Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not " +
 			"cover, is the exception: a SEARCH campaign this service creates " +
 			"defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — " +

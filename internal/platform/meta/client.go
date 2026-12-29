@@ -2917,7 +2917,8 @@ type CampaignInput struct {
 	Variants       []AdVariant
 	// BidCap is the manual starting bid (LFXV2-2665), in whole units of the ad ACCOUNT's currency
 	// like Budget. ZERO means Meta sets every bid: billing_event IMPRESSIONS, with bid_strategy
-	// LOWEST_COST_WITHOUT_CAP, or COST_CAP when CostCap is set. A positive value creates
+	// LOWEST_COST_WITHOUT_CAP, COST_CAP when CostCap is set, or LOWEST_COST_WITH_MIN_ROAS when
+	// MinROAS is. A positive value creates
 	// the ad set as a LINK-CLICK BID CAP — bid_strategy LOWEST_COST_WITH_BID_CAP, billing_event
 	// LINK_CLICKS, bid_amount in minor units — the one shape the bid lever reads as a max cost per
 	// click (AdSetBid.CPCBidCap; see bid_update.go for the cited reasoning). Only an objective that
@@ -2930,6 +2931,11 @@ type CampaignInput struct {
 	// Refused before any request by CheckCostCap, and before the first write when it is finer than
 	// the currency's minor unit. A reused ad set keeps its own bidding, as for BidCap.
 	CostCap *float64
+	// MinROAS (metaConfig.minRoas, #1187) creates the ad set with bid_strategy
+	// LOWEST_COST_WITH_MIN_ROAS and this return on ad spend as its floor, a ratio. Nil sends nothing.
+	// Refused before any request by CheckMinROAS, which needs the VALUE goal. A reused ad set keeps its
+	// own bidding.
+	MinROAS *float64
 	// CallToAction is the button on every variant's ad (metaConfig.callToAction, #550): one of
 	// NormalizeCallToAction's allow-list, empty meaning DefaultCallToAction (LEARN_MORE, the only
 	// button before #550). Refused before any request when not in the list.
@@ -3543,6 +3549,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckGoalCreatives(goal, in.Format, in.Variants); err != nil {
 		return nil, err
 	}
+	// Value bidding and its minimum ROAS (#1187), before any request.
+	if err := CheckValueGoal(goal, conversionEvent, in.CustomConversionID); err != nil {
+		return nil, err
+	}
+	minROASFloor, err := CheckMinROAS(in.MinROAS, goal)
+	if err != nil {
+		return nil, err
+	}
 	if goal != "" {
 		optimizationGoal = goal
 		promotedObject = goalPromotedObject(objective, goal, c.account.PageID, promotedObject)
@@ -4042,6 +4056,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if costCapMinor > 0 {
 		adSetBody["bid_strategy"] = BidStrategyCostCap
 		adSetBody["bid_amount"] = costCapMinor
+	}
+	// A minimum ROAS (#1187), never beside a bid_amount (see BidStrategyMinROAS).
+	if in.MinROAS != nil {
+		adSetBody["bid_strategy"] = BidStrategyMinROAS
+		adSetBody["bid_constraints"] = map[string]any{"roas_average_floor": minROASFloor}
 	}
 
 	if len(in.AdSets) > 0 {
