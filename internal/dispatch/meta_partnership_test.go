@@ -87,12 +87,14 @@ func TestMeta_PartnerDispatch(t *testing.T) {
 // An added ad names the campaign's partner, while the snapshot and the create's result agree on it and
 // the flag is on.
 func TestMeta_AddMetaAd_Partner(t *testing.T) {
-	const snapshot, result = `{"objective":"traffic","partnerPageId":" 4242","variants":[{"Headline":"H"}]}`, `{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","PartnerPageID":"4242"}`
+	const snapshot, result = `{"objective":"traffic","partnerPageId":" 4242","partnerInstagramUserId":"1784","variants":[{"Headline":"H"}]}`, `{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","PartnerPageID":"4242","PartnerInstagramUserID":"1784"}`
 	for name, tc := range map[string]struct{ snapshot, result, flag, want string }{
 		"named":            {snapshot, result, "true", ""},
 		"flag off":         {snapshot, result, "", constants.EnvMetaPartnershipAdsEnabled},
 		"only in snapshot": {snapshot, string(metaAddRow().Result), "true", "do not name the same partner"},
 		"only in result":   {metaAddSnapshotJSON, result, "true", "do not name the same partner"},
+		"another account":  {strings.Replace(snapshot, "1784", "1785", 1), result, "true", "do not name the same partner"},
+		"account added":    {snapshot, strings.Replace(result, `,"PartnerInstagramUserID":"1784"`, "", 1), "true", "do not name the same partner"},
 		"another":          {strings.Replace(snapshot, "4242", "4243", 1), result, "true", "do not name the same partner"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -111,9 +113,21 @@ func TestMeta_AddMetaAd_Partner(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := api.body("POST /act_777/adcreatives")["facebook_branded_content"]; !reflect.DeepEqual(got, map[string]any{"sponsor_page_id": "4242"}) {
-				t.Errorf("facebook_branded_content = %v", got)
+			body := api.body("POST /act_777/adcreatives")
+			if !reflect.DeepEqual(body["facebook_branded_content"], map[string]any{"sponsor_page_id": "4242"}) ||
+				!reflect.DeepEqual(body["instagram_branded_content"], map[string]any{"sponsor_id": "1784"}) {
+				t.Errorf("creative = %v", body)
 			}
 		})
+	}
+}
+
+// The audience estimate refuses a partner the create would.
+func TestMeta_EstimateInputChecksThePartner(t *testing.T) {
+	for flag, want := range map[string]string{"": constants.EnvMetaPartnershipAdsEnabled, "true": "must be the partner's numeric id"} {
+		t.Setenv(constants.EnvMetaPartnershipAdsEnabled, flag)
+		if _, err := metaEstimateInput(json.RawMessage(`{"metaConfig":{"partnerPageId":"acme"}}`)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("flag %q: %v, want a refusal with %q", flag, err, want)
+		}
 	}
 }

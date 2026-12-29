@@ -1568,7 +1568,8 @@ same way, read by `checkBoostInstagramMedia` and recorded as `BoostedInstagramMe
 on a boost) and `applyPartner` puts `facebook_branded_content.sponsor_page_id` and
 `instagram_branded_content.sponsor_id` on variant, carousel and dynamic creatives. `CampaignResult` records both, and
 `partnerStep` says the ads may be held pending. `AddAd` sends the campaign's own partner: the dispatcher refuses a
-config snapshot whose partner is not the result's, because replacing a snapshot does not check the role.
+config snapshot whose partner is not the result's, because replacing a snapshot does not check the role, and the service
+asks for the role again, since the new copy runs under the partner's name.
 
 The fields need `global_marketing_ops` (`MetaMarketingOpsInputs`): they put another organization's name on the ad, and Meta
 may ask it for permission in the name of the shared Page.

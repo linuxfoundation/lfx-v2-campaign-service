@@ -7200,6 +7200,16 @@ type AddMetaAdServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// AddMetaAdForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Forbidden" error.
+type AddMetaAdForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // AddMetaAdInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -20416,6 +20426,17 @@ func NewAddMetaAdConflict(body *AddMetaAdConflictResponseBody) *lfxv2campaignser
 // service add-meta-ad endpoint ServiceUnavailable error.
 func NewAddMetaAdServiceUnavailable(body *AddMetaAdServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
 	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdForbidden builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint Forbidden error.
+func NewAddMetaAdForbidden(body *AddMetaAdForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -34760,6 +34781,18 @@ func ValidateAddMetaAdConflictResponseBody(body *AddMetaAdConflictResponseBody) 
 // ValidateAddMetaAdServiceUnavailableResponseBody runs the validations defined
 // on AddMetaAdServiceUnavailableResponseBody
 func ValidateAddMetaAdServiceUnavailableResponseBody(body *AddMetaAdServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdForbiddenResponseBody runs the validations defined on
+// AddMetaAdForbiddenResponseBody
+func ValidateAddMetaAdForbiddenResponseBody(body *AddMetaAdForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

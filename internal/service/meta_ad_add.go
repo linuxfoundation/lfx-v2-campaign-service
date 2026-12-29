@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -127,6 +128,10 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 		return nil, &briefs.BadRequestError{Code: "400", Message: "brief must be approved before adding an ad"}
 	}
 
+	if err := s.requireMetaAdAddPartnerRole(ctx, p.ProjectID, existing); err != nil {
+		return nil, err
+	}
+
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
 		return nil, mapBriefErr(cerr)
@@ -221,6 +226,20 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 	out.ReplacedOutcome = &change.Outcome
 	out.Etag = change.Etag
 	return out, nil
+}
+
+// requireMetaAdAddPartnerRole asks for the create's global_marketing_ops when the campaign's ads name a
+// partner (#1224): the new ad puts the caller's own copy under that partner's name. The partner is read
+// from the create's result, which the caller cannot edit; the dispatcher refuses a config snapshot naming
+// another, and a result it cannot read.
+func (s *BriefService) requireMetaAdAddPartnerRole(ctx context.Context, projectID string, campaign *model.Campaign) error {
+	var result struct{ PartnerPageID, PartnerInstagramUserID string }
+	if err := json.Unmarshal(campaign.Result, &result); err != nil || result.PartnerPageID+result.PartnerInstagramUserID == "" {
+		return nil
+	}
+	return s.requireGlobalMarketingOps(ctx, projectID, "an ad on a meta partner campaign",
+		&briefs.ConnServiceUnavailableError{Code: "503", Message: "could not verify the global_marketing_ops role that adding an ad to a campaign whose ads name a partner requires; nothing was created, retry"},
+		&briefs.ForbiddenError{Code: "403", Message: "this campaign's ads name a partner, so adding one requires the global_marketing_ops role on this project"})
 }
 
 // metaAdAddWriteErr answers an add that failed at or after its first write, naming what exists.

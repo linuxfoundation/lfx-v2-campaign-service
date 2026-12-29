@@ -9575,6 +9575,7 @@ func EncodeAddMetaAdRequest(encoder func(*http.Request) goahttp.Encoder) func(*h
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -9667,6 +9668,20 @@ func DecodeAddMetaAdResponse(decoder func(*http.Response) goahttp.Decoder, resto
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-meta-ad", err)
 			}
 			return nil, NewAddMetaAdServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body AddMetaAdForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-meta-ad", err)
+			}
+			err = ValidateAddMetaAdForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-meta-ad", err)
+			}
+			return nil, NewAddMetaAdForbidden(&body)
 		case http.StatusInternalServerError:
 			var (
 				body AddMetaAdInternalServerErrorResponseBody

@@ -396,7 +396,7 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // another foundation's.
 //
 // partnerPageId and partnerInstagramUserId (#1224) are gated: they put another organization's name on the ad,
-// and Meta may ask it for permission, in the name of the shared Page.
+// and Meta may ask it for permission, in the name of the shared Page. add-meta-ad on such a campaign needs the role too.
 //
 // leadFormId, customConversionId, boostInstagramMedia, the partner ids, and pixelId where it is gated, count when they hold any value but
 // null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.

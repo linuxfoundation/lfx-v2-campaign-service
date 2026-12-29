@@ -7200,6 +7200,16 @@ type AddMetaAdServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// AddMetaAdForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Forbidden" error.
+type AddMetaAdForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // AddMetaAdInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -21009,6 +21019,17 @@ func NewAddMetaAdConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictEr
 // "lfx-v2-campaign-service-briefs" service.
 func NewAddMetaAdServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *AddMetaAdServiceUnavailableResponseBody {
 	body := &AddMetaAdServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdForbiddenResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *AddMetaAdForbiddenResponseBody {
+	body := &AddMetaAdForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
