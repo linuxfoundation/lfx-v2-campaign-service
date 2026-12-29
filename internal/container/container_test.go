@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/postgres"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/membudget"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 	"github.com/stretchr/testify/assert"
@@ -2021,5 +2023,26 @@ func TestRegisterDispatchers_AcceptsNAT64Prefixes(t *testing.T) {
 	}
 	if _, ok := registerDispatchers(nil, nil, nil, nil, nil)[model.ProviderHubSpot]; !ok {
 		t.Fatal("no HubSpot dispatcher was registered without prefixes")
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Only the exact "true" moves Meta to Graph v27.0 (#1223), read off the request a client with the options makes.
+// TestMetaDispatcherIsBuiltWithTheMetaOptions covers the dispatcher being given them.
+func TestMetaOptions_GraphV27(t *testing.T) {
+	for v, want := range map[string]string{"": "/v25.0/123", "TRUE": "/v25.0/123", "false": "/v25.0/123", "true": "/v27.0/123"} {
+		t.Setenv(constants.EnvMetaGraphV27Enabled, v)
+		var path string
+		transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+			path = r.URL.Path
+			return nil, errors.New("not sent")
+		})
+		c := meta.NewClient(meta.Credentials{AccessToken: "tok"}, meta.AccountConfig{}, append(metaOptions(), meta.WithHTTPClient(&http.Client{Transport: transport}))...)
+		if _, err := c.GetCampaign(context.Background(), "123"); err == nil || path != want {
+			t.Errorf("%q: called %q (%v), want %q", v, path, err, want)
+		}
 	}
 }

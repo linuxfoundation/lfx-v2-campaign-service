@@ -21,7 +21,7 @@ import (
 
 // Making a custom audience (#1207): website visitors, people who engaged with a Page, an Instagram
 // business account or an Instant Form, and lookalikes. From Meta's Marketing API audience guides (website,
-// engagement, lookalike and audience rules, read 2026-12-29); never run live. No personal data is sent:
+// engagement, lookalike and audience rules, read 2026-12-30); never run live. No personal data is sent:
 // Meta fills every audience itself.
 
 // The kinds of audience CreateCustomAudience makes.
@@ -40,7 +40,6 @@ const (
 	AudienceDescriptionMax = 500
 	AudienceURLTextMax     = 500
 	AudienceURLTextsMax    = 10
-	AudienceCountriesMax   = 25
 	AudienceRatioMax       = 20
 
 	secondsPerDay = 24 * 60 * 60
@@ -94,10 +93,10 @@ type CustomAudienceSpec struct {
 	Event           string
 	InstagramUserID string
 	LeadFormID      string
-	// The lookalike's: the audience to resemble, where to look, and how much of that population to take, as
-	// a percentage. With StartingRatioPercent the closest part up to it is left out.
+	// The lookalike's: the audience to resemble, and how much of a country's population to take, as a
+	// percentage. With StartingRatioPercent the closest part up to it is left out. It names no country: Meta
+	// finds the people in the locations of the ad set that uses it (#1223).
 	OriginAudienceID     string
-	Countries            []string
 	RatioPercent         int
 	StartingRatioPercent int
 }
@@ -161,7 +160,6 @@ func NormalizeCustomAudienceSpec(in CustomAudienceSpec) (CustomAudienceSpec, err
 		{"instagram_user_id", in.InstagramUserID != "", []string{AudienceKindInstagram}},
 		{"lead_form_id", in.LeadFormID != "", []string{AudienceKindLeadForm}},
 		{"origin_audience_id", in.OriginAudienceID != "", []string{AudienceKindLookalike}},
-		{"countries", in.Countries != nil, []string{AudienceKindLookalike}},
 		{"ratio_percent", in.RatioPercent != 0, []string{AudienceKindLookalike}},
 		{"starting_ratio_percent", in.StartingRatioPercent != 0, []string{AudienceKindLookalike}},
 		{"retention_days", in.RetentionDays != 0, []string{AudienceKindWebsite, AudienceKindPage, AudienceKindInstagram, AudienceKindLeadForm}},
@@ -216,22 +214,6 @@ func normalizeLookalike(in, out CustomAudienceSpec) (CustomAudienceSpec, error) 
 	if out.OriginAudienceID, err = audienceID(in.OriginAudienceID, "origin_audience_id"); err != nil {
 		return out, err
 	}
-	if n := len(in.Countries); n < 1 || n > AudienceCountriesMax {
-		return out, audienceInvalid("countries must hold 1 to %d country codes", AudienceCountriesMax)
-	}
-	for i, raw := range in.Countries {
-		cc := strings.ToUpper(strings.TrimSpace(raw))
-		if _, ok := iso3166Alpha2[cc]; !ok {
-			return out, audienceInvalid("countries[%d] must be an ISO 3166-1 alpha-2 country code, such as GB (not UK)", i)
-		}
-		if metaIneligibleCountries[cc] {
-			return out, audienceInvalid("countries[%d] is a country Meta ads cannot target", i)
-		}
-		if slices.Contains(out.Countries, cc) {
-			return out, audienceInvalid("countries[%d] is listed twice", i)
-		}
-		out.Countries = append(out.Countries, cc)
-	}
 	if in.RatioPercent < 1 || in.RatioPercent > AudienceRatioMax {
 		return out, audienceInvalid("ratio_percent must be 1 to %d", AudienceRatioMax)
 	}
@@ -248,10 +230,7 @@ func customAudienceCreateBody(s CustomAudienceSpec, pageID string) (map[string]a
 	body := map[string]any{"name": s.Name}
 	putNonEmpty(body, "description", s.Description)
 	if s.Kind == AudienceKindLookalike {
-		spec := map[string]any{
-			"ratio":         float64(s.RatioPercent) / 100,
-			"location_spec": map[string]any{"geo_locations": map[string]any{"countries": s.Countries}},
-		}
+		spec := map[string]any{"ratio": float64(s.RatioPercent) / 100}
 		if s.StartingRatioPercent > 0 {
 			spec["starting_ratio"] = float64(s.StartingRatioPercent) / 100
 		}

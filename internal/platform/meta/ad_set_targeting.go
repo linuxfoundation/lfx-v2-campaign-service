@@ -166,8 +166,8 @@ func (c *Client) checkSharedReads(ctx context.Context, accountID string, r targe
 	return c.checkPublisherBlockLists(ctx, accountID, blockListIDs)
 }
 
-// adSetTargeting builds the ad set's `targeting` from normalized parts.
-func adSetTargeting(geoCountries []string, audience *AudienceTargeting, placements, brandSafety map[string]any) map[string]any {
+// adSetTargeting builds the ad set's `targeting` from normalized parts. holdOS is holdsUserOS's answer.
+func adSetTargeting(geoCountries []string, audience *AudienceTargeting, placements, brandSafety map[string]any, holdOS bool) map[string]any {
 	targeting := map[string]any{"geo_locations": adSetGeoLocations(geoCountries, audience)}
 	if excluded := adSetExcludedGeoLocations(audience); excluded != nil {
 		targeting["excluded_geo_locations"] = excluded
@@ -176,8 +176,24 @@ func adSetTargeting(geoCountries []string, audience *AudienceTargeting, placemen
 		targeting[k] = v
 	}
 	audience.apply(targeting)
+	if _, named := targeting["user_os"]; named && holdOS {
+		automation, _ := targeting["targeting_automation"].(map[string]any)
+		if automation == nil {
+			automation = map[string]any{}
+			targeting["targeting_automation"] = automation
+		}
+		automation["individual_setting"] = map[string]any{"device": 0}
+	}
 	for k, v := range brandSafety {
 		targeting[k] = v
 	}
 	return targeting
+}
+
+// holdsUserOS reports whether an ad set that names operating systems must also say it keeps to them. From
+// Graph v27.0, and later on every version, Meta delivers a Sales ad set to other mobile devices too unless
+// targeting_automation.individual_setting.device is 0 (#1223). Meta does not offer the setting in a special
+// ad category, so none is sent there.
+func holdsUserOS(objective string, adCategories []string) bool {
+	return defaultObjective(strings.ToLower(strings.TrimSpace(objective))) == "conversions" && len(adCategories) == 0
 }

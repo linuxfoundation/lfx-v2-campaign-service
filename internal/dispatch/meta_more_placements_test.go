@@ -49,7 +49,8 @@ func TestMeta_PreflightCreate_MorePlacements(t *testing.T) {
 		{name: "in-stream, conversions", config: cfg(`"FacebookInstreamVideo":true`, `,"objective":"conversions","pixelId":"1"`), want: "metaConfig.placements.FacebookInstreamVideo: "},
 		{name: "right column alone, video", config: cfg(feedsOff+`"FacebookRightColumn":true`, `,"variants":[{"videoAssetId":"`+metaVideoAssetID+`"}]`), want: "only placement of a video ad"},
 		{name: "right column alone, carousel with a video card", config: cfg(feedsOff+`"FacebookRightColumn":true`, `,"format":" Carousel ","variants":[{"primaryText":"P","headline":"A","imageUrl":"https://cdn.example.org/k.png"},{"headline":"B","videoAssetId":"`+metaVideoAssetID+`"}]`)},
-		{name: "desktop, Instagram explore only", config: cfg(feedsOff+`"InstagramExplore":true`, `,"targeting":{"devicePlatforms":["desktop"]}`), want: "devicePlatforms [desktop] reaches no one"},
+		{name: "the removed Explore feed", config: cfg(`"InstagramExplore":true`, ``), want: "metaConfig.placements.InstagramExplore: "},
+		{name: "desktop, Instagram explore home only", config: cfg(feedsOff+`"InstagramExploreHome":true`, `,"targeting":{"devicePlatforms":["desktop"]}`), want: "devicePlatforms [desktop] reaches no one"},
 		{name: "beside Advantage+", config: cfg(`"ThreadsFeed":false`, `,"advantagePlacements":true`), want: "metaConfig.advantagePlacements"},
 	})
 }

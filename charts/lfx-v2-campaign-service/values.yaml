@@ -1310,6 +1310,15 @@ app:
     META_ADVANTAGE_PLACEMENTS_ENABLED:
       value: "false"
 
+    # Moves every Meta call from Graph API v25.0 to v27.0 (#1223). Meta ends
+    # Marketing API v25.0 on 23 February 2027: this must be "true" in every
+    # environment, or v27.0 the service's default, before then. Off by default
+    # until paused creates and updates have been tried on v27.0; set exactly
+    # "true" in lfx-v2-argocd. It names no account resource. Any value other than
+    # "true" is treated as off.
+    META_GRAPH_V27_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the remaining manual placements of
     # metaConfig.placements (#1145): the other Facebook and Instagram positions
     # and Threads. Off by default until it is verified against a live ad account;

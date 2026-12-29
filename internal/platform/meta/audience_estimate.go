@@ -61,6 +61,7 @@ type AudienceEstimateQuery struct {
 	placements     map[string]any
 	goal           string
 	promotedObject map[string]any
+	holdOS         bool
 }
 
 // PrepareAudienceEstimate checks the parts of in that decide the ad set's audience, optimization goal
@@ -128,6 +129,7 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 			return nil, err
 		}
 	}
+	q.holdOS = holdsUserOS(objective, r.adCategories)
 	if r.brandSafety, err = NormalizeBrandSafety(in.BrandSafety); err != nil {
 		return nil, err
 	}
@@ -158,7 +160,7 @@ func (c *Client) EstimateAudience(ctx context.Context, q *AudienceEstimateQuery)
 		return nil, err
 	}
 	params := url.Values{"fields": {audienceEstimateFields}, "optimization_goal": {q.goal}}
-	spec, err := json.Marshal(adSetTargeting(q.reads.geoCountries, q.reads.audience, q.placements, q.reads.brandSafety))
+	spec, err := json.Marshal(adSetTargeting(q.reads.geoCountries, q.reads.audience, q.placements, q.reads.brandSafety, q.holdOS))
 	if err != nil {
 		return nil, fmt.Errorf("meta audience estimate: encode the targeting: %w", err)
 	}

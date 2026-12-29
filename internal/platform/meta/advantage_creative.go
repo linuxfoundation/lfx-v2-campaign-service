@@ -65,3 +65,24 @@ func applyCreativeEnrollment(body map[string]any, status string, image, video bo
 	body["degrees_of_freedom_spec"] = map[string]any{"creative_features_spec": spec}
 	body["contextual_multi_ads"] = map[string]any{"enroll_status": EnrollOptOut}
 }
+
+// optOutCatalogProducts keeps a new creative free of catalog products (#1223). From Graph v27.0 Meta may
+// turn product_extensions on for a creative that does not set it, when a product set of the account's
+// catalog matches the ad, so there every creative sets it OPT_OUT, whatever its enrollment, in the form
+// Meta's v27.0 changelog gives. On v25.0 the body is left as it was.
+func (c *Client) optOutCatalogProducts(body map[string]any) {
+	if !c.graphV27 {
+		return
+	}
+	freedom, _ := body["degrees_of_freedom_spec"].(map[string]any)
+	if freedom == nil {
+		freedom = map[string]any{}
+		body["degrees_of_freedom_spec"] = freedom
+	}
+	features, _ := freedom["creative_features_spec"].(map[string]any)
+	if features == nil {
+		features = map[string]any{}
+		freedom["creative_features_spec"] = features
+	}
+	features["product_extensions"] = map[string]any{"enroll_status": EnrollOptOut, "action_metadata": map[string]any{"type": "MANUAL"}}
+}

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -466,8 +467,14 @@ func (t *AdSetTargeting) Differs(other *AdSetTargeting) (bool, error) {
 // the country rules and for overlaps, and the EU countries for the ad set's DSA disclosures, which
 // this update cannot add. A broken rule is a domain.PreflightRefusal; any other error is a failed
 // read. categories and categoryCountries are the campaign's special ad category (#1029, none when
-// empty): a named audience must then be one Meta allows for it. Nothing is written.
+// empty): a named audience must then be one Meta allows for it. On Graph v27.0 it also takes the Instagram
+// Explore feed out of planned (dropExplore). Nothing is written.
 func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cur *AdSetTargeting, planned *PlannedTargeting, u TargetingUpdate, categories, categoryCountries []string) error {
+	if c.graphV27 {
+		if err := planned.dropExplore(); err != nil {
+			return err
+		}
+	}
 	t := u.audience()
 	if err := c.checkCustomAudiences(ctx, accountID, t, len(categories) > 0); err != nil {
 		return err
@@ -501,6 +508,29 @@ func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cu
 	}
 	_, err = c.checkGeoLocations(ctx, &AudienceTargeting{Regions: regions, Cities: cities}, countries, cur.dsaDisclosed)
 	return err
+}
+
+// dropExplore takes the Instagram Explore feed out of the targeting to send. Meta removed the placement in
+// Graph v26.0 and refuses a request naming it, but ad sets made before still report it (#1223). An ad set
+// with no other Instagram position is refused: without a position, Meta would use all of them.
+func (p *PlannedTargeting) dropExplore() error {
+	raw, ok := p.members["instagram_positions"]
+	if !ok {
+		return nil
+	}
+	var held []string
+	if json.Unmarshal(raw, &held) != nil {
+		return ErrTargetingUnreadable
+	}
+	kept := slices.DeleteFunc(slices.Clone(held), func(s string) bool { return s == positionExplore })
+	switch {
+	case len(kept) == len(held):
+		return nil
+	case len(kept) == 0:
+		return targetingInvalid("the ad set's only Instagram placement is the Explore feed, which Meta removed; choose another placement in Meta Ads Manager first")
+	}
+	p.members["instagram_positions"] = mustJSON(kept)
+	return nil
 }
 
 // UpdateAdSetTargeting replaces an ad set's targeting with planned via POST /{ad_set_id}

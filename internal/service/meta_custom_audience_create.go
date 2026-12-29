@@ -152,8 +152,8 @@ func metaCustomAudienceSpec(p *conn.CreateMetaAdsCustomAudiencePayload) (meta.Cu
 		RetentionDays: number("retention_days", p.RetentionDays),
 		PixelID:       text("pixel_id", p.PixelID), URLContains: p.URLContains,
 		Event: text("event", p.Event), InstagramUserID: text("instagram_user_id", p.InstagramUserID), LeadFormID: text("lead_form_id", p.LeadFormID),
-		OriginAudienceID: text("origin_audience_id", p.OriginAudienceID), Countries: p.Countries,
-		RatioPercent: number("ratio_percent", p.RatioPercent), StartingRatioPercent: number("starting_ratio_percent", p.StartingRatioPercent),
+		OriginAudienceID: text("origin_audience_id", p.OriginAudienceID),
+		RatioPercent:     number("ratio_percent", p.RatioPercent), StartingRatioPercent: number("starting_ratio_percent", p.StartingRatioPercent),
 	}
 	return spec, bad
 }

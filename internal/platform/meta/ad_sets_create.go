@@ -283,7 +283,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 		name := redact.SnapshotText(p.name)
 		body := maps.Clone(shared)
 		body["name"] = p.name
-		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety)
+		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety, holdsUserOS(in.Objective, in.SpecialAdCategories))
 		body[budgetField] = p.budgetMinor
 		existing := fmt.Sprintf("campaign %s created, PAUSED", r.CampaignID)
 		if i > 0 {

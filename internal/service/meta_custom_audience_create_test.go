@@ -56,10 +56,10 @@ func TestCreateMetaAdsCustomAudience_MapsEveryField(t *testing.T) {
 	// All at once, which no create accepts, so that a dropped line shows.
 	spec, err := metaCustomAudienceSpec(&conn.CreateMetaAdsCustomAudiencePayload{Name: "n", Description: strPtr("d"), Kind: "k",
 		RetentionDays: intPtrTo(1), PixelID: strPtr("2"), URLContains: []string{"3"}, Event: strPtr("4"), InstagramUserID: strPtr("5"),
-		LeadFormID: strPtr("6"), OriginAudienceID: strPtr("7"), Countries: []string{"8"}, RatioPercent: intPtrTo(9), StartingRatioPercent: intPtrTo(10)})
+		LeadFormID: strPtr("6"), OriginAudienceID: strPtr("7"), RatioPercent: intPtrTo(9), StartingRatioPercent: intPtrTo(10)})
 	got, _ := json.Marshal(spec)
 	const want = `{"Name":"n","Description":"d","Kind":"k","RetentionDays":1,"PixelID":"2","URLContains":["3"],"Event":"4","InstagramUserID":"5",` +
-		`"LeadFormID":"6","OriginAudienceID":"7","Countries":["8"],"RatioPercent":9,"StartingRatioPercent":10}`
+		`"LeadFormID":"6","OriginAudienceID":"7","RatioPercent":9,"StartingRatioPercent":10}`
 	if err != nil || string(got) != want {
 		t.Errorf("spec = %s, %v", got, err)
 	}

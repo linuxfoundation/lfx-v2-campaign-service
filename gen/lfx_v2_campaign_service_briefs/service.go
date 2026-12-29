@@ -336,43 +336,44 @@ type Service interface {
 	// FacebookNotification, InstagramExplore, InstagramExploreHome,
 	// InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed
 	// (#1145) are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not
-	// "true"; so is one true without the feed Meta needs beside it (ThreadsFeed
-	// needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and
-	// Notification need FacebookFeed; both feeds are on by default),
-	// FacebookRightColumn on awareness, engagement or a lead form, or as the only
-	// placement of a video ad, and FacebookInstreamVideo on conversions. So is a
-	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
-	// than leads, that is not a numeric id, with manual bidding, with a
-	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
-	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
-	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). A video variant or a carousel beside it (#1166) is a
-	// 400 while META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it
-	// takes only image cards, without a linkUrl. So is a metaConfig.format boost
-	// (#1136: one ad promoting boostPost, an existing post of the connection's
-	// Page as <page id>_<post id>) without a valid boostPost or
-	// boostInstagramMedia, with variants, leadFormId, callToAction,
-	// conversionEvent, customConversionId, pixelId, manual bidding or
-	// advantageCreative true, or on an objective other than awareness, engagement
-	// and traffic; either with another format; or a boostPost, or that format
-	// without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not "true".
-	// The post is read before anything is created: one the connected Page did not
-	// publish, that is not public or not promotable, or that cannot be read fails
-	// the job with nothing created. Instead of boostPost it takes
-	// boostInstagramMedia (#1202), the numeric id of an existing Instagram post,
-	// which needs global_marketing_ops (403 without it): a 400 beside boostPost,
-	// without instagramUserId (the account that published it), without a placement
-	// on Instagram, or while META_BOOST_INSTAGRAM_ENABLED, its own flag, is not
-	// "true". A post of another account, a story, or one Meta does not report as
-	// eligible to be boosted fails the job the same way. So is a
-	// metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the
-	// combination, in place of variants: images, 1 to 10 of {imageAssetId} or
-	// {imageUrl}; primaryTexts, 1 to 5 of at most 1024 characters; headlines, 1 to
-	// 5, and descriptions, up to 5, of at most 255) that breaks those limits, has
-	// a blank or repeated value or a value of the wrong type, is sent with
-	// variants, a format other than single, boostPost, boostInstagramMedia,
-	// leadFormId, advantageCreative true or an optimizationGoal, on anything but
-	// conversions or leads with a conversionEvent or customConversionId, or while
+	// "true"; so are InstagramExplore true, which Meta removed (#1223), and one
+	// true without the feed Meta needs beside it (ThreadsFeed needs InstagramFeed;
+	// Marketplace, Search, InstreamVideo, ProfileFeed and Notification need
+	// FacebookFeed; both feeds are on by default), FacebookRightColumn on
+	// awareness, engagement or a lead form, or as the only placement of a video
+	// ad, and FacebookInstreamVideo on conversions. So is a metaConfig.leadFormId
+	// (an existing Instant Form, #550) on an objective other than leads, that is
+	// not a numeric id, with manual bidding, with a callToAction a form cannot
+	// carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes
+	// an OUTCOME_LEADS lead ad, and the form is read before anything is created
+	// (another Page's or an inactive form fails the job with nothing created). A
+	// video variant or a carousel beside it (#1166) is a 400 while
+	// META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it takes only
+	// image cards, without a linkUrl. So is a metaConfig.format boost (#1136: one
+	// ad promoting boostPost, an existing post of the connection's Page as <page
+	// id>_<post id>) without a valid boostPost or boostInstagramMedia, with
+	// variants, leadFormId, callToAction, conversionEvent, customConversionId,
+	// pixelId, manual bidding or advantageCreative true, or on an objective other
+	// than awareness, engagement and traffic; either with another format; or a
+	// boostPost, or that format without a boostInstagramMedia, while
+	// META_BOOST_POST_ENABLED is not "true". The post is read before anything is
+	// created: one the connected Page did not publish, that is not public or not
+	// promotable, or that cannot be read fails the job with nothing created.
+	// Instead of boostPost it takes boostInstagramMedia (#1202), the numeric id of
+	// an existing Instagram post, which needs global_marketing_ops (403 without
+	// it): a 400 beside boostPost, without instagramUserId (the account that
+	// published it), without a placement on Instagram, or while
+	// META_BOOST_INSTAGRAM_ENABLED, its own flag, is not "true". A post of another
+	// account, a story, or one Meta does not report as eligible to be boosted
+	// fails the job the same way. So is a metaConfig.dynamicCreative (#1154: ONE
+	// ad from which Meta picks the combination, in place of variants: images, 1 to
+	// 10 of {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024
+	// characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255)
+	// that breaks those limits, has a blank or repeated value or a value of the
+	// wrong type, is sent with variants, a format other than single, boostPost,
+	// boostInstagramMedia, leadFormId, advantageCreative true or an
+	// optimizationGoal, on anything but conversions or leads with a
+	// conversionEvent or customConversionId, or while
 	// META_DYNAMIC_CREATIVE_ENABLED is not "true". So is a
 	// metaConfig.variants[].storyImageAssetId or storyImageUrl (#1167: a second
 	// image, shown in Stories; the variant's own is used in its other placements)
@@ -990,31 +991,34 @@ type Service interface {
 	// Meta replaces an ad set's whole targeting on every update, so the ad set is
 	// read first and every other member (placements, devices, operating systems,
 	// brand safety, anything set in Ads Manager) is sent back as read, in one POST
-	// /{ad_set_id} of targeting only, never retried in-call. Meta may restart the
-	// ad set's learning phase after an audience change. custom_audiences and
-	// excluded_custom_audiences require global_marketing_ops (403). Behind
-	// META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each
-	// non-empty member also needs the flag create gates it behind. When the result
-	// restricts who is reached and the ad set has no Advantage+ audience setting,
-	// it is set to off, as at create. 400: a gate off, a member the rules refuse,
-	// a country Meta does not allow, no location left, overlapping locations, an
-	// EU location on an ad set without both DSA disclosures, an audience of
-	// another ad account, an id Meta no longer offers, on a campaign in a special
-	// ad category (#1029) any location change or targeting the category does not
-	// allow, or Meta's definite refusal. 409: the row does not record its ad
-	// account or an ad set (adopted), records several ad sets (metaConfig.adSets)
-	// and `meta_targeting.ad_set_id` does not say which, or does not record the
-	// one it names, or records an ad set id that cannot address a Meta request;
-	// another ad account; the connection has no ad account selected or is not
-	// usable; the ad set gone or under another campaign; the campaign or ad set
-	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
-	// work_positions are named, detailed targeting that is narrowed (at create or
-	// in Ads Manager); when countries, regions or cities are named, locations of a
-	// kind this service does not send; a targeting that cannot be read, or changed
-	// on Meta during the checks. 503: a read failed (nothing changed) or the write
-	// is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the
-	// ad set already has is recorded without a write. On success the row's config
-	// snapshot records the members in metaConfig's keys (targeting and geoTargets).
+	// /{ad_set_id} of targeting only, never retried in-call. With
+	// META_GRAPH_V27_ENABLED the Instagram Explore feed, which Meta no longer
+	// takes, is left out, and an ad set whose only Instagram placement it is gets
+	// a 400. Meta may restart the ad set's learning phase after an audience
+	// change. custom_audiences and excluded_custom_audiences require
+	// global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, off by
+	// default (400 while off); each non-empty member also needs the flag create
+	// gates it behind. When the result restricts who is reached and the ad set has
+	// no Advantage+ audience setting, it is set to off, as at create. 400: a gate
+	// off, a member the rules refuse, a country Meta does not allow, no location
+	// left, overlapping locations, an EU location on an ad set without both DSA
+	// disclosures, an audience of another ad account, an id Meta no longer offers,
+	// on a campaign in a special ad category (#1029) any location change or
+	// targeting the category does not allow, or Meta's definite refusal. 409: the
+	// row does not record its ad account or an ad set (adopted), records several
+	// ad sets (metaConfig.adSets) and `meta_targeting.ad_set_id` does not say
+	// which, or does not record the one it names, or records an ad set id that
+	// cannot address a Meta request; another ad account; the connection has no ad
+	// account selected or is not usable; the ad set gone or under another
+	// campaign; the campaign or ad set DELETED or ARCHIVED, or a status not
+	// reported; when interests, behaviors or work_positions are named, detailed
+	// targeting that is narrowed (at create or in Ads Manager); when countries,
+	// regions or cities are named, locations of a kind this service does not send;
+	// a targeting that cannot be read, or changed on Meta during the checks. 503:
+	// a read failed (nothing changed) or the write is unconfirmed (verify in Meta
+	// Ads Manager before retrying). A targeting the ad set already has is recorded
+	// without a write. On success the row's config snapshot records the members in
+	// metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what

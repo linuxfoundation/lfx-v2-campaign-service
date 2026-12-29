@@ -36,6 +36,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/lfevents"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/llm"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/snowflake"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
@@ -563,6 +564,15 @@ func NewContainer(cfg *config.Config) (container *Container, err error) {
 // restart and starts the periodic recovery sweeper. Shared by the fast path (and,
 // once brief/orchestrator late-binding exists, reusable from the retry path).
 
+// metaOptions are the options of every Meta client the service builds: Graph API v27.0 where the
+// deployment opts in (#1223), the client's default version otherwise.
+func metaOptions() []meta.Option {
+	if os.Getenv(constants.EnvMetaGraphV27Enabled) != "true" {
+		return nil
+	}
+	return []meta.Option{meta.WithGraphV27()}
+}
+
 // registerDispatchers builds the per-provider PlatformDispatcher map from the
 // connection repo + encryptor. Adapters resolve+decrypt each project's connection
 // themselves. Called from BOTH the fast path and the cold-start retry path so the
@@ -582,7 +592,7 @@ func registerDispatchers(repo *postgres.ConnectionRepo, enc domain.Encryptor, au
 	// dispatch tests that create no asset-backed variants stay unchanged, and so BOTH call
 	// sites of registerDispatchers (fast path and cold-start retry) get the binding from one
 	// statement — the same reasoning that put the brief repos behind bindBriefLiveBackends.
-	metaDispatcher := dispatch.NewMetaDispatcher(repo, enc)
+	metaDispatcher := dispatch.NewMetaDispatcher(repo, enc, metaOptions()...)
 	// Guard on the CONCRETE pointer, not inside SetCreativeAssetRepo: passing a nil
 	// *postgres.CreativeAssetRepo into an interface parameter yields a NON-nil interface
 	// holding a nil pointer, so the callee's `r == nil` check cannot see it. Left unguarded,
