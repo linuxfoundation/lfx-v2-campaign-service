@@ -1527,11 +1527,10 @@ const redditErrorOmitted = "..."
 
 // enumFieldMessage returns what may be kept of Reddit's message about a refused enum field (#794).
 // A message in redditErrorMessageRe's shape is kept as it is. Any other is reduced to its plain
-// words, without the quotes, brackets and punctuation around them; one quote used to drop the whole
-// message, and with it the only reason Reddit gives. A piece that is not a plain word, such as a
-// URL or an id, is dropped whole and marked with redditErrorOmitted. A message holding '=' or '{' is
-// dropped whole, since a value can stand apart from its key ("token = abc"). It answers "" when no
-// word is left.
+// words (plainWords), cut at a whole word within redditErrorMessageMaxLen; one quote used to drop the
+// whole message, and with it the only reason Reddit gives. redditErrorOmitted marks what was dropped
+// or cut. A message holding '=' or '{' is dropped whole, since a value can stand apart from its key
+// ("token = abc"). It answers "" when no word is left.
 func enumFieldMessage(message string) string {
 	message = strings.TrimSpace(message)
 	if redditErrorMessageRe.MatchString(message) {
@@ -1540,36 +1539,56 @@ func enumFieldMessage(message string) string {
 	if strings.ContainsAny(message, "={") {
 		return ""
 	}
-	var b strings.Builder
-	kept, omitted := false, false
+	var words []string
+	kept := false
 	for _, piece := range strings.Fields(message) {
-		word := strings.Trim(piece, "\"'`‘’“”()[]{}<>.,;:!")
-		if !redditErrorWordRe.MatchString(word) {
-			omitted = true
-			continue
+		for _, word := range plainWords(piece) {
+			if word == redditErrorOmitted && len(words) > 0 && words[len(words)-1] == redditErrorOmitted {
+				continue
+			}
+			kept = kept || word != redditErrorOmitted
+			words = append(words, word)
 		}
-		word = strings.NewReplacer("'", "", "’", "").Replace(word)
-		if omitted {
-			word = redditErrorOmitted + " " + word
-		}
-		// Room is left for a closing marker, so a cut message always shows that it was cut.
-		if b.Len()+1+len(word)+1+len(redditErrorOmitted) > redditErrorMessageMaxLen {
-			omitted = true
-			break
-		}
-		if b.Len() > 0 {
-			b.WriteByte(' ')
-		}
-		b.WriteString(word)
-		kept, omitted = true, false
 	}
 	if !kept {
 		return ""
 	}
-	if omitted {
-		b.WriteString(" " + redditErrorOmitted)
+	if whole := strings.Join(words, " "); len(whole) <= redditErrorMessageMaxLen {
+		return whole
 	}
-	return b.String()
+	cut := ""
+	for _, word := range words {
+		next := strings.TrimSpace(cut + " " + word)
+		if len(next)+1+len(redditErrorOmitted) > redditErrorMessageMaxLen {
+			break
+		}
+		cut = next
+	}
+	if cut == "" || cut == redditErrorOmitted {
+		return ""
+	}
+	return strings.TrimSuffix(cut, " "+redditErrorOmitted) + " " + redditErrorOmitted
+}
+
+// plainWords returns the plain words (redditErrorWordRe) of one whitespace-free piece of a message,
+// without the punctuation around them, and redditErrorOmitted for each part that is not one. A list
+// without spaces, "['PURCHASE','LEAD']", gives each of its values. A piece holding a character a URL
+// or an address can have is never split, so no part of one is kept.
+func plainWords(piece string) []string {
+	piece = strings.Trim(piece, "\"'`‘’“”()[]<>.,;:!?")
+	parts := []string{piece}
+	if !redditErrorWordRe.MatchString(piece) && !strings.ContainsAny(piece, `/\@?&%#:`) {
+		parts = strings.FieldsFunc(piece, func(r rune) bool { return strings.ContainsRune("\"'`‘’“”()[],;|", r) })
+	}
+	words := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if !redditErrorWordRe.MatchString(part) {
+			words = append(words, redditErrorOmitted)
+			continue
+		}
+		words = append(words, strings.NewReplacer("'", "", "’", "").Replace(part))
+	}
+	return words
 }
 
 // redditMentionableFields are the create fields mentionedErrorFields looks for. Fixed names of this

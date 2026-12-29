@@ -72,6 +72,11 @@ func TestSafeErrorReason(t *testing.T) {
 		{"json object", `Goal refused: {"token": "hunter"}`, ""},
 		{"nothing readable", `'t2_gv9wtbfa' (400)`, ""},
 		{"empty", "  ", ""},
+		{"list without spaces", `Use one of ['PURCHASE','LEAD',"ADD_TO_CART"]`, "Use one of PURCHASE LEAD ADD_TO_CART"},
+		{"id in a list without spaces", `Use ['PURCHASE','t2_gv9wtbfa','LEAD']`, "Use PURCHASE ... LEAD"},
+		{"url and address holding list separators", `Use 'LEAD' see https://e.example/a,hunter or b,hunter@e.example`, "Use LEAD see ... or ..."},
+		{"question mark", `Is 'SIGN_UP' allowed?`, "Is SIGN_UP allowed"},
+		{"longest message that fits", `'` + strings.Repeat("a", redditErrorMessageMaxLen) + `'`, strings.Repeat("a", redditErrorMessageMaxLen)},
 	} {
 		if got := enumFieldMessage(tc.message); got != tc.want {
 			t.Errorf("%s: enumFieldMessage(%q) = %q, want %q", tc.name, tc.message, got, tc.want)
