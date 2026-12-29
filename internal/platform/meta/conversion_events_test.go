@@ -6,6 +6,7 @@ package meta
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -167,6 +168,10 @@ func TestSendConversionEvents_Body(t *testing.T) {
 
 // A pixel the ad account does not list, or a list that cannot be read, stops before any event is sent.
 func TestSendConversionEvents_ChecksThePixel(t *testing.T) {
+	tooMany := make([]string, pixelListPageSize*pixelListMaxPages+1)
+	for i := range tooMany {
+		tooMany[i] = fmt.Sprintf(`{"id":"%d","name":"p"}`, 1000+i)
+	}
 	for name, tc := range map[string]struct {
 		pixels            string
 		refused, definite bool
@@ -176,6 +181,7 @@ func TestSendConversionEvents_ChecksThePixel(t *testing.T) {
 		"list refused":  {`{"error":{"message":"CANARY","code":200}}`, false, true},
 		"list limited":  {`{"error":{"message":"CANARY","code":80004}}`, false, false},
 		"unusable list": {`{"data":[{"id":"CANARY"}]}`, false, false},
+		"list too long": {`{"data":[` + strings.Join(tooMany, ",") + `]}`, false, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, posts := conversionServer(t, tc.pixels, 200, `{"events_received":1}`)
@@ -184,6 +190,9 @@ func TestSendConversionEvents_ChecksThePixel(t *testing.T) {
 			var ns *ConversionEventsNotSentError
 			if refused != tc.refused || errors.As(err, &ns) == tc.refused || ns != nil && ns.Definite != tc.definite || strings.Contains(err.Error(), "CANARY") {
 				t.Errorf("err = %v", err)
+			}
+			if advice := strings.Contains(err.Error(), "check the connection's access"); advice != (name == "list refused") {
+				t.Errorf("err = %v; the access advice is for a refused read only", err)
 			}
 			if len(posts()) != 0 || IsOutcomeUnconfirmed(err) {
 				t.Errorf("sent %v, err %v", posts(), err)

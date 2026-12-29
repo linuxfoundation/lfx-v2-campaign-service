@@ -128,7 +128,7 @@ func TestSendMetaAdsConversionEvents_ErrorMapping(t *testing.T) {
 		"unconfirmed":     {audienceUnconfirmedErr{}, "503", "send the same events again with the same event_id"},
 		"refused":         {&meta.APIError{StatusCode: 400, Code: 100, Message: "secret text"}, "400", "meta refused the conversion events (HTTP 400, code 100). Meta may have taken some"},
 		"another pixel":   {domain.PreflightRefusalf("not that pixel"), "400", "not that pixel"},
-		"check refused":   {&meta.ConversionEventsNotSentError{Definite: true}, "400", "check the connection's access"},
+		"check refused":   {&meta.ConversionEventsNotSentError{Definite: true}, "400", ""},
 		"check failed":    {&meta.ConversionEventsNotSentError{}, "503", "retry"},
 		"too old by then": {meta.ErrConversionEventsInvalid, "400", "the conversion events are not valid"},
 		"no connection":   {domain.ErrNotFound, "404", "no meta ads connection"},

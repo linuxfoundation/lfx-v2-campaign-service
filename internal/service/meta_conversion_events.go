@@ -198,7 +198,7 @@ func (s *ConnectionService) classifyMetaConversionEventsError(ctx context.Contex
 	if errors.As(err, &notSent) {
 		slog.WarnContext(ctx, "meta conversion events were not sent", "project_id", projectID, "error", notSent)
 		if notSent.Definite {
-			return &conn.BadRequestError{Code: "400", Message: notSent.Error() + "; check the connection's access to the ad account"}
+			return &conn.BadRequestError{Code: "400", Message: notSent.Error()}
 		}
 		return &conn.ConnServiceUnavailableError{Code: "503", Message: notSent.Error() + "; retry"}
 	}

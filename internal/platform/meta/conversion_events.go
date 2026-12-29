@@ -302,7 +302,10 @@ func (c *Client) checkConversionPixel(ctx context.Context, accountID, pixelID st
 			notSent.msg, notSent.Definite = "the ad account has too many pixels to check pixel_id, so no event was sent", true
 		case errors.As(err, &ae):
 			notSent.msg += " (" + ae.RefusalCodes() + ")"
-			notSent.Definite = classifyLeadFormCall(err) == AdSetWriteRejected
+			if classifyLeadFormCall(err) == AdSetWriteRejected {
+				notSent.Definite = true
+				notSent.msg += "; check the connection's access to the ad account"
+			}
 		}
 		return notSent
 	}
