@@ -744,6 +744,12 @@ that was about 15 reports (up to 4 attempts each) for tlf's 7 rows, and every on
 A nil set reads every campaign; an empty one sends no report. The campaign list itself is still read
 whole (one paginated call).
 
+`ListActiveAccountCampaignsInWindow` (#1178) is the account-wide monitor's read: a report for every
+ACTIVE campaign and none for a PAUSED one, whose row that read drops. Before it, the paused
+campaigns' reports used up the ledger's 45 slots, so the active campaigns and the account totals
+report were refused (`budget_refused`) and prod showed $0. An account with more ACTIVE campaigns
+than free slots can still run out.
+
 Every throttled report in one read is tallied by cause (`monitorThrottleTally`): a 429 from Reddit
 after the bounded retry, or this service's ledger refusing the attempt (`ErrReportBudgetExhausted`).
 A call that Reddit answered 429 and whose retry the ledger then refused counts as Reddit's 429

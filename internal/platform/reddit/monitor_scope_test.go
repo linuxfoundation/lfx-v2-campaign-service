@@ -63,6 +63,39 @@ func TestListAccountCampaignsIn_ReportsOnlyTheScopedCampaigns(t *testing.T) {
 	})
 }
 
+// TestListActiveAccountCampaignsInWindow_PausedCampaignsCostNoReport pins #1178: on an account with
+// more paused campaigns than reporting slots, the active campaign and the account totals are still
+// measured, because no report is sent for a row the account-wide monitor drops.
+func TestListActiveAccountCampaignsInWindow_PausedCampaignsCostNoReport(t *testing.T) {
+	list := make([]string, 0, 6)
+	for i := range 5 {
+		list = append(list, fmt.Sprintf(`{"id":"paused%d","name":"p","configured_status":"PAUSED"}`, i))
+	}
+	list = append(list, `{"id":"live","name":"l","configured_status":"ACTIVE"}`)
+	stub := &monitorStub{t: t, listBody: `{"data":[` + strings.Join(list, ",") + `]}`, report: func(id string) (int, string) {
+		if id == "" {
+			id = "live"
+		}
+		return healthyReport(id)
+	}}
+	c := newMonitorClient(t, stub, fixedRedditClock())
+	c.reportBudgets = NewReportBudgets(reportBudgetWindow, 2, 1)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	window := c.MonitorWindow(7)
+	rows, _, err := c.ListActiveAccountCampaignsInWindow(ctx, testAccount.AccountID, window, false)
+	if err != nil || len(rows) != 1 || rows[0].CampaignID != "live" || rows[0].FetchFailed {
+		t.Fatalf("rows = %+v, err = %v; want the ACTIVE campaign alone, measured", rows, err)
+	}
+	if _, err := c.ReadAccountDeliveryTotals(ctx, testAccount.AccountID, window); err != nil {
+		t.Fatalf("account totals after the rows: %v", err)
+	}
+	if n := len(stub.reportRequests()); n != 2 {
+		t.Errorf("%d reports sent, want 2: the ACTIVE campaign's and the account's", n)
+	}
+}
+
 // TestReport429_CarriesOnlyNumericRateLimitHeaders: the 429 that ends the bounded retry keeps
 // Reddit's rate-limit headers for the monitor's log line, numeric values only, and never the body.
 func TestReport429_CarriesOnlyNumericRateLimitHeaders(t *testing.T) {

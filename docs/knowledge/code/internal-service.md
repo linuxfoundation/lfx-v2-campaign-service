@@ -2367,7 +2367,10 @@ type, preferring `AccountMonitorReader` and falling back to `AccountMetricsReade
 currency, and normalizes the code (`model.NormalizeCurrencyCode`). When the read is scoped and the
 dispatcher also implements `ScopedAccountMonitorReader` (Reddit, #659; Google Ads, #744), it calls
 `ReadAccountMonitorIn` with the project's campaign ids instead, so the platform is asked only about
-those campaigns; the rows are still filtered by the revalidated scope afterwards. `AccountCurrencyReader`
+those campaigns; the rows are still filtered by the revalidated scope afterwards. On the account-wide
+read it calls `ReadEnabledAccountMonitor` when the dispatcher implements
+`EnabledAccountMonitorReader` (Reddit, #1178), so campaigns that read drops cost no upstream call.
+`AccountCurrencyReader`
 (`account_report.go`) is the report-backed counterpart: `ReadReportedAccountCampaigns` calls it
 LAST, on what remains of the shared budget and capped at `accountCurrencyReadTimeout` (3s), through
 `readAccountCurrency`, which records the
