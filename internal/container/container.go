@@ -62,6 +62,9 @@ type readinessSetter interface {
 }
 type backendSetter interface {
 	SetBackend(domain.ConnectionRepository, domain.Encryptor)
+	// SetPlatformActionRepo binds the record of who asked for a sensitive platform action (#1211); unbound,
+	// those actions answer 503. Both startup paths bind it through bindConnectionLiveBackends.
+	SetPlatformActionRepo(domain.PlatformActionRepository)
 	// SetOrchestrator injects the orchestrator for account-listing operations.
 	// Called by the container after the orchestrator is constructed.
 	SetOrchestrator(*service.Orchestrator)
@@ -1147,9 +1150,17 @@ func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool
 	bb.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
 }
 
+// bindConnectionLiveBackends binds the connection service's pool-backed repositories, on both startup paths.
+func bindConnectionLiveBackends(b backendSetter, pool *postgres.Pool, repo domain.ConnectionRepository, enc domain.Encryptor) {
+	b.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
+	b.SetBackend(repo, enc)
+}
+
 func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, cfg *config.Config) {
 	repo := postgres.NewConnectionRepo(pool)
-	c.Connections = c.newConnectionService(repo, enc)
+	connections := c.newConnectionService(nil, enc)
+	bindConnectionLiveBackends(connections, pool, repo, enc)
+	c.Connections = connections
 	briefRepo := postgres.NewBriefRepo(pool)
 	campaignRepo := postgres.NewCampaignRepo(pool)
 	jobRepo := postgres.NewJobRepo(pool)
@@ -1240,7 +1251,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			c.setPool(pool)
 			// Late-bind the connection service.
 			connRepo := postgres.NewConnectionRepo(pool)
-			b.SetBackend(connRepo, enc)
+			bindConnectionLiveBackends(b, pool, connRepo, enc)
 			// Late-bind the brief service (repos + orchestrator) so brief/job routes go
 			// live, and run the stuck-job recovery + start the periodic sweeper — the
 			// same work wireLiveBackends does on the fast path.

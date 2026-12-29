@@ -87,7 +87,7 @@ func MetaConversionEventsDisabledError() error {
 //
 // Every step comes before anything is resolved or sent, in this order: the reserved LF scope, the deployment gate
 // (400), the global_marketing_ops check (403, or 503 when it cannot be made), the caller's word that the people
-// agreed (400), then the events themselves (400). No log line or error holds a value from an event.
+// agreed (400), the events themselves (400), then the record of who asked (503 when it cannot be written). No log line or error holds a value from an event.
 func (s *ConnectionService) SendMetaAdsConversionEvents(ctx context.Context, p *conn.SendMetaAdsConversionEventsPayload) (*conn.MetaAdsConversionEventsSent, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err
@@ -115,7 +115,13 @@ func (s *ConnectionService) SendMetaAdsConversionEvents(ctx context.Context, p *
 	if err != nil {
 		return nil, err
 	}
+	finish, err := s.beginPlatformAction(ctx, model.PlatformAction{ProjectID: p.ProjectID, Platform: model.ProviderMetaAds,
+		Action: opSendMetaConversionEvents, TargetID: spec.PixelID}, "no event was sent")
+	if err != nil {
+		return nil, err
+	}
 	res, rerr := orch.SendMetaConversionEvents(ctx, p.ProjectID, model.ProviderMetaAds, spec)
+	finish(metaConversionEventsOutcome(rerr), "")
 	if rerr != nil {
 		return nil, s.classifyMetaConversionEventsError(ctx, p.ProjectID, rerr)
 	}
@@ -126,6 +132,22 @@ func (s *ConnectionService) SendMetaAdsConversionEvents(ctx context.Context, p *
 	slog.Log(ctx, level, "sent meta conversion events", "project_id", p.ProjectID, "account_id", res.AccountID, "pixel_id", res.PixelID,
 		"events_sent", res.Sent, "events_received", res.Received, "test", spec.TestEventCode != "")
 	return &conn.MetaAdsConversionEventsSent{AccountID: res.AccountID, PixelID: res.PixelID, EventsSent: res.Sent, EventsReceived: res.Received}, nil
+}
+
+// metaConversionEventsOutcome is the outcome recorded for a send that ended with err. A refusal by Meta is
+// unconfirmed: Meta still takes the valid events of a refused request.
+func metaConversionEventsOutcome(err error) model.PlatformActionOutcome {
+	var notSent *meta.ConversionEventsNotSentError
+	var refused *meta.APIError
+	switch {
+	case err == nil:
+		return model.PlatformActionDone
+	case errors.As(err, &notSent):
+		return model.PlatformActionFailed
+	case meta.IsOutcomeUnconfirmed(err), errors.As(err, &refused):
+		return model.PlatformActionUnconfirmed
+	}
+	return model.PlatformActionFailed
 }
 
 // metaConversionEventsSpec copies the payload. The design has already refused an optional text sent blank.

@@ -110,7 +110,7 @@ func metaAdsConversionEventsMethod() {
 			"as SHA-256 hashes the caller made; a plain value in one of those fields is a 400, and so is an @ in an event name, an event id or a page address. The browser user agent, IP address and Meta's two " +
 			"cookie values are sent as they are, as Meta requires. Each event needs client_ip_address, fbc, fbp or a hashed " +
 			"email, phone or external id. Nothing from an event is stored or logged; only the project, the pixel and the " +
-			"counts are logged. `consent_confirmed` must be true: the caller states that every person agreed to this use, or " +
+			"counts are logged. Who asked is recorded before Meta is called, a 503 when it cannot be. `consent_confirmed` must be true: the caller states that every person agreed to this use, or " +
 			"that the law does not require it. global_marketing_ops only: the shared LF ad account holds every foundation's " +
 			"pixels. Behind META_CONVERSION_EVENTS_ENABLED, a 400 unless exactly \"true\". Sent once, never retried here. " +
 			"After a 503 or a refusal by Meta (a 400 naming only Meta's status and codes) some events may have been taken: " +

@@ -269,8 +269,8 @@ only exactly `"true"` enables it, `global_marketing_ops` at the gateway and in t
 
 `META_CONVERSION_EVENTS_ENABLED` defaults to `"false"` (#1211) and gates sending website conversions to Meta
 (`POST .../meta-ads/conversion-events`) on the same terms. It sends data about people to Meta. Before it is turned on:
-a privacy review; one event sent and seen in Meta Events Manager; and a decision on where to
-record who sent events, since the log deliberately names no user. A
+a privacy review, and one event sent and seen in Meta Events Manager. Who sent events, and to which pixel, is in the
+`platform_action_log` table, not in the logs. A
 `test_event_code` is not a dry run: Meta still uses the event for targeting and measurement. So make that event a custom
 name with no value, to a pixel no campaign optimizes for. Never run live.
 

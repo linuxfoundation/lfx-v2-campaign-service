@@ -833,7 +833,8 @@ type Service interface {
 	// address. The browser user agent, IP address and Meta's two cookie values are
 	// sent as they are, as Meta requires. Each event needs client_ip_address, fbc,
 	// fbp or a hashed email, phone or external id. Nothing from an event is stored
-	// or logged; only the project, the pixel and the counts are logged.
+	// or logged; only the project, the pixel and the counts are logged. Who asked
+	// is recorded before Meta is called, a 503 when it cannot be.
 	// `consent_confirmed` must be true: the caller states that every person agreed
 	// to this use, or that the law does not require it. global_marketing_ops only:
 	// the shared LF ad account holds every foundation's pixels. Behind

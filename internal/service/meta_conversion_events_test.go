@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -139,6 +140,43 @@ func TestSendMetaAdsConversionEvents_ErrorMapping(t *testing.T) {
 				t.Fatalf("err = %T %q, want %s containing %q", err, msg, tc.code, tc.contains)
 			}
 		})
+	}
+}
+
+// Every send records who asked before Meta is called, then how it ended. A send that cannot be recorded is not made.
+func TestSendMetaAdsConversionEvents_RecordsWhoSent(t *testing.T) {
+	t.Setenv(constants.EnvMetaConversionEventsEnabled, "true")
+	want := []model.PlatformAction{{ProjectID: "cncf", Platform: model.ProviderMetaAds, Action: opSendMetaConversionEvents, TargetID: "55", ActorUsername: "ops"}}
+	for name, tc := range map[string]struct {
+		err     error
+		outcome model.PlatformActionOutcome
+	}{
+		"sent":        {nil, model.PlatformActionDone},
+		"unconfirmed": {audienceUnconfirmedErr{}, model.PlatformActionUnconfirmed},
+		"refused":     {&meta.APIError{StatusCode: 400, Code: 100}, model.PlatformActionUnconfirmed},
+		"not sent":    {&meta.ConversionEventsNotSentError{}, model.PlatformActionFailed},
+		"wrong pixel": {domain.PreflightRefusalf("no"), model.PlatformActionFailed},
+	} {
+		d := &mockMetaConversionSender{res: &model.MetaConversionEventsSent{}, err: tc.err}
+		svc := metaLeadFormService(d, &fakeMarketingOps{allow: true})
+		f := &fakePlatformActions{onBegin: func() {
+			if d.calls != 0 {
+				t.Errorf("%s: Meta was called before the send was recorded", name)
+			}
+		}}
+		svc.SetPlatformActionRepo(f)
+		_, err := svc.SendMetaAdsConversionEvents(opsActor, metaConversionPayload())
+		if (err == nil) != (tc.err == nil) || !reflect.DeepEqual(f.begun, want) || !reflect.DeepEqual(f.finished, []string{"row-1 " + string(tc.outcome) + ` "" <nil>`}) {
+			t.Errorf("%s: %v, begun %+v, finished %v", name, err, f.begun, f.finished)
+		}
+	}
+	for name, repo := range map[string]domain.PlatformActionRepository{"store fails": &fakePlatformActions{beginErr: errors.New("x")}, "no store": nil} {
+		d := &mockMetaConversionSender{}
+		svc := metaLeadFormService(d, &fakeMarketingOps{allow: true})
+		svc.SetPlatformActionRepo(repo)
+		if _, err := svc.SendMetaAdsConversionEvents(opsActor, metaConversionPayload()); errCode(err) != "503" || !strings.Contains(connErrMessage(err), "no event was sent") || d.calls != 0 {
+			t.Errorf("%s: %v, %d calls", name, err, d.calls)
+		}
 	}
 }
 

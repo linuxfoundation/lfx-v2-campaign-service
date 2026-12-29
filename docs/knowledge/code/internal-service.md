@@ -3368,7 +3368,9 @@ definite refusal is a 400 with only Meta's status and codes. From Meta's docs, n
 `SendMetaAdsConversionEvents` serves `POST .../meta-ads/conversion-events` through the `MetaConversionEventSender`
 dispatcher capability (`Orchestrator.SendMetaConversionEvents`, 30 s, recorded as `send_meta_conversion_events`). The
 order is the custom audience create's above, with the `META_CONVERSION_EVENTS_ENABLED` gate, then `consent_confirmed`
-(400 unless true), then `meta.NormalizeConversionEvents`. An unconfirmed send (503) and a refusal by Meta (400) both say
+(400 unless true), then `meta.NormalizeConversionEvents`, then the record of who asked in `platform_action_log` (503 when
+it cannot be written, and Meta is not called). A refusal by Meta is recorded as `unconfirmed`, because Meta still takes
+the valid events of a refused request. An unconfirmed send (503) and a refusal by Meta (400) both say
 to send the same events again with the same `event_id` values. The log line holds the project, account, pixel and
 counts, never anything from an event; it is a warning when Meta received fewer than were sent.
 
