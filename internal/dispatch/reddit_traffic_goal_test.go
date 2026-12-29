@@ -22,10 +22,12 @@ func TestRedditTrafficGoal_PreflightRefusesWhileTheDeploymentGateIsOff(t *testin
 	d := NewRedditDispatcher(fakeConnReader{}, identityEncryptor{})
 	for _, flag := range []string{"", "TRUE"} { // a typo fails closed
 		t.Setenv(constants.EnvRedditTrafficGoalEnabled, flag)
-		// Spelling the default is still setting the field: the gate never reads the value.
-		for _, goal := range []string{"CLICKS", "LANDING_PAGE_VISIT"} {
+		for goal, want := range map[string]string{
+			"CLICKS":             constants.EnvRedditTrafficGoalEnabled, // spelling the default is still setting the field
+			"LANDING_PAGE_VISIT": "is refused by Reddit",                // the flag would not help (#1175)
+		} {
 			err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, conversionEventCfg(trafficObjective+`,"trafficGoal":"`+goal+`"`))
-			requireConversionEventRefusal(t, err, constants.EnvRedditTrafficGoalEnabled)
+			requireConversionEventRefusal(t, err, want)
 		}
 	}
 	err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, conversionEventCfg(trafficObjective))
@@ -88,7 +90,7 @@ func TestRedditTrafficGoal_DispatchSendsTheGoal(t *testing.T) {
 
 func TestRedditTrafficGoal_DispatchRefusesBeforeAnyRequest(t *testing.T) {
 	for _, tc := range []struct{ name, flag, extra, want string }{
-		{"gate off", "", commentsImage + trafficObjective + `,"trafficGoal":"LANDING_PAGE_VISIT"`, constants.EnvRedditTrafficGoalEnabled},
+		{"gate off", "", commentsImage + trafficObjective + `,"trafficGoal":"CLICKS"`, constants.EnvRedditTrafficGoalEnabled},
 		{"landing-page visits", "true", commentsImage + trafficObjective + `,"trafficGoal":"LANDING_PAGE_VISIT"`, "LANDING_PAGE_VISIT is refused by Reddit"}, // #1175
 		{"mistyped", "true", commentsImage + trafficObjective + `,"trafficGoal":7`, "redditConfig.trafficGoal: must be a string"},
 		{"awareness objective", "true", commentsImage + `,"objective":"awareness","trafficGoal":"CLICKS"`, "takes its own goal"},

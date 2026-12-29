@@ -1457,7 +1457,8 @@ refuses it on any objective but traffic before the first upstream call.
 objective ("Create Ad Group") lists it under none. Three paused prod creates on 2026-12-29 were refused
 with "Optimization Goal is not valid for this campaign objective type": with bid type CPC, with CPM and
 automatic bidding, and with per-ad-group budgets, where the campaign was made and its ad group refused.
-So `ResolveTrafficGoal` refuses it by name, before the objective check (#1175).
+So `ResolveTrafficGoal` refuses it by name, before the objective check, and the dispatcher before its
+deployment gate, since the flag would not help (`CheckTrafficGoalRefused`, #1175).
 
 The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it behind
 `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (any value), a case

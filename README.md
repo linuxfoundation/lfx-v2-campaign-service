@@ -434,7 +434,7 @@ openssl rand -base64 32
 - `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
   its ad group's `optimization_goal`: `CLICKS`, the default when omitted.
-  `LANDING_PAGE_VISIT` is refused with the flag on too, because Reddit takes it
+  `LANDING_PAGE_VISIT` is refused with the flag on or off, because Reddit takes it
   on no traffic campaign (#1175). Only the exact value `true` enables the
   field; anything else fails closed, and a create naming it (any value) is
   refused with a 400 before any job exists. It is refused with any other objective too.

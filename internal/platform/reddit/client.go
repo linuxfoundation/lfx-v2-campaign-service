@@ -989,6 +989,16 @@ const trafficGoalLandingPage = "LANDING_PAGE_VISIT"
 // TrafficGoals returns the accepted CampaignInput.TrafficGoal values, in a fixed order.
 func TrafficGoals() []string { return slices.Clone(trafficGoals) }
 
+// CheckTrafficGoalRefused refuses LANDING_PAGE_VISIT, whatever the objective (#1175). The dispatcher
+// calls it before its deployment gate too, so nobody is told to turn on a flag that cannot help. Its
+// error is a service-authored sentence.
+func CheckTrafficGoalRefused(goal string) error {
+	if strings.ToUpper(strings.TrimSpace(goal)) == trafficGoalLandingPage {
+		return errors.New("trafficGoal LANDING_PAGE_VISIT is refused by Reddit on every traffic campaign; use CLICKS or omit the field")
+	}
+	return nil
+}
+
 // ResolveTrafficGoal validates a traffic goal against the objective it would be created with
 // (resolved like CreateCampaign: empty is the default, conversions) and returns the value to send.
 // An empty goal returns "" and no error: the objective's own goal stands. Its errors are
@@ -1003,8 +1013,8 @@ func ResolveTrafficGoal(objective, goal string) (string, error) {
 	}
 	canonical := strings.ToUpper(goal)
 	// Before the objective check, whose "use objective traffic" would not help here.
-	if canonical == trafficGoalLandingPage {
-		return "", errors.New("trafficGoal LANDING_PAGE_VISIT is refused by Reddit on every traffic campaign; use CLICKS or omit the field")
+	if err := CheckTrafficGoalRefused(goal); err != nil {
+		return "", err
 	}
 	if !slices.Contains(trafficGoals, canonical) {
 		return "", fmt.Errorf("trafficGoal %s is not one of %s", domain.CallerValue(goal), strings.Join(trafficGoals, ", "))
