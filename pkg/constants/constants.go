@@ -396,7 +396,8 @@ const (
 	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditAttributionWindowEnabled = "REDDIT_ATTRIBUTION_WINDOW_ENABLED"
 
-	// EnvRedditAdGroupBudgetsEnabled opts a deployment IN to redditConfig.adGroupBudgets (#902):
+	// EnvRedditAdGroupBudgetsEnabled opts a deployment IN to redditConfig.adGroupBudgets (#902), which
+	// every Reddit manual bid also needs (#881):
 	// campaign budget optimization OFF, the campaign created with no budget and each ad group with
 	// its own goal_type and goal_value. Only the exact value "true" enables it; unset or any other
 	// value fails closed, and a create that sets the field is refused with a 400 before any job

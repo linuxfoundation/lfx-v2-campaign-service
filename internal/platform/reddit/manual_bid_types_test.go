@@ -39,7 +39,7 @@ func TestManualBidSupported(t *testing.T) {
 		want            string
 		ok              bool
 	}{
-		{"traffic", "", false, BidTypeCPC, true},
+		{"traffic", "", false, "", false}, // #881
 		{"traffic", "", true, BidTypeCPC, true},
 		{"awareness", "", false, "", false}, // MANUAL_BIDDING is not a campaign strategy
 		{"awareness", "", true, BidTypeCPM, true},
@@ -131,7 +131,7 @@ func TestCreateCampaign_ManualCPMRefusedBeforeAnyRequest(t *testing.T) {
 		budgets         bool
 		want            string
 	}{
-		{"cbo on", "awareness", 5, false, "with per-ad-group budgets"},
+		{"cbo on", "awareness", 5, false, "needs adGroupBudgets"},
 		{"below range", "awareness", 2, true, "between 3.50 and 100"},
 		{"conversions", "conversions", 5, true, "cannot carry one"},
 	} {

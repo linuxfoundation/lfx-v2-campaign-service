@@ -88,6 +88,13 @@ func redditBiddingInput(objective string, bid float64) CampaignInput {
 	}
 }
 
+// manualBidInput is redditBiddingInput with the per-ad-group budgets a manual bid needs (#881).
+func manualBidInput(objective string, bid float64) CampaignInput {
+	in := redditBiddingInput(objective, bid)
+	in.AdGroupBudgets = &AdGroupBudgets{AdGroup: in.BudgetUSD}
+	return in
+}
+
 // TestCreateCampaign_AutomaticBiddingStaysBidless pins the automatic request (LFXV2-2665):
 // campaign and ad group BIDLESS, no bid_value.
 func TestCreateCampaign_AutomaticBiddingStaysBidless(t *testing.T) {
@@ -108,32 +115,34 @@ func TestCreateCampaign_AutomaticBiddingStaysBidless(t *testing.T) {
 	}
 }
 
-// TestCreateCampaign_ManualBiddingIsWhatTheBidLeverAccepts pins the manual request: campaign AND
-// ad group MANUAL_BIDDING (CBO requires them to match), bid_type CPC, the ad group's bid_value in
-// micro-units — the strategy, type and value the bid lever checks before it re-bids.
+// TestCreateCampaign_ManualBiddingIsWhatTheBidLeverAccepts pins the manual request (#881): the
+// ad group carries MANUAL_BIDDING, bid_type CPC and bid_value in micro-units — the strategy, type and
+// value the bid lever checks before it re-bids — and the campaign carries no bidding.
 func TestCreateCampaign_ManualBiddingIsWhatTheBidLeverAccepts(t *testing.T) {
 	s := &redditBiddingServer{}
-	if _, err := s.client(t).CreateCampaign(context.Background(), redditBiddingInput("traffic", 0.75)); err != nil {
+	if _, err := s.client(t).CreateCampaign(context.Background(), manualBidInput("traffic", 0.75)); err != nil {
 		t.Fatalf("CreateCampaign: %v", err)
 	}
 	campaign, adGroup, _ := s.snapshot()
-	for name, body := range map[string]map[string]any{"campaign": campaign, "ad group": adGroup} {
-		if body["bid_strategy"] != BidStrategyManual || body["bid_type"] != BidTypeCPC {
-			t.Errorf("%s: bid_strategy=%v bid_type=%v, want MANUAL_BIDDING/CPC", name, body["bid_strategy"], body["bid_type"])
-		}
+	if campaign["bid_strategy"] != nil || campaign["bid_type"] != nil {
+		t.Errorf("campaign: bid_strategy=%v bid_type=%v, want neither", campaign["bid_strategy"], campaign["bid_type"])
+	}
+	if adGroup["bid_strategy"] != BidStrategyManual || adGroup["bid_type"] != BidTypeCPC {
+		t.Errorf("ad group: bid_strategy=%v bid_type=%v, want MANUAL_BIDDING/CPC", adGroup["bid_strategy"], adGroup["bid_type"])
 	}
 	if adGroup["bid_value"] != float64(750000) {
 		t.Fatalf("ad group bid_value = %v, want 750000 micro-units", adGroup["bid_value"])
 	}
 }
 
-// TestCreateCampaign_ManualBidRefusalsSendNoMutation: a CPM objective (the default conversions
-// included) and an amount that is not whole micro-units are refused before anything is created.
+// TestCreateCampaign_ManualBidRefusalsSendNoMutation: no per-ad-group budgets (#881),
+// an objective that takes no manual bid (the default, conversions) and an amount that is not whole
+// micro-units are refused before anything is created.
 func TestCreateCampaign_ManualBidRefusalsSendNoMutation(t *testing.T) {
 	for name, in := range map[string]CampaignInput{
-		"default objective bids CPM": redditBiddingInput("", 1),
-		"awareness bids CPM":         redditBiddingInput("awareness", 1),
-		"sub-micro amount":           redditBiddingInput("traffic", 1.0000001),
+		"campaign budget optimization on": redditBiddingInput("traffic", 1),
+		"default objective":               manualBidInput("", 1),
+		"sub-micro amount":                manualBidInput("traffic", 1.0000001),
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := &redditBiddingServer{}

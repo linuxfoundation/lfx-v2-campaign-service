@@ -2141,8 +2141,8 @@ classified. Nothing is written until every guard has passed.
   `ErrCampaignAccountMismatch`. Then reads the ad group and requires: it belongs to this campaign
   (an UNREPORTED `campaign_id` is refused like a different one), `bid_strategy == MANUAL_BIDDING`,
   `bid_type == CPC`, a legible `bid_value` (an absent or null one is refused like an
-  unparseable one — a manual-CPC ad group always carries a bid); else `ErrBidUnwritable`. **Every Reddit campaign this service creates is `BIDLESS`** on both the
-  campaign and its ad group, so this leg refuses them until an operator switches BOTH the campaign's bid strategy (Campaign Budget Optimization is on for every campaign this service creates, so the ad group must match it) AND the ad group to `MANUAL_BIDDING` in Reddit Ads Manager — the adapter checks the campaign first, then the ad group. A 404 on the ad group is
+  unparseable one — a manual-CPC ad group always carries a bid); else `ErrBidUnwritable`. **Every Reddit campaign this service creates with automatic bidding is `BIDLESS`** on both the
+  campaign and its ad group, so this leg refuses them until an operator switches BOTH the campaign's bid strategy (Campaign Budget Optimization is on unless the create set `adGroupBudgets`, so the ad group must match it) AND the ad group to `MANUAL_BIDDING` in Reddit Ads Manager — the adapter checks the campaign first, then the ad group. A 404 on the ad group is
   `ErrBidUnwritable`, NOT `ErrPlatformCampaignAbsent` — the campaign may still exist. Amount via
   `reddit.BidMicros` (positive, ≤ 1,000,000, ≥ one micro). PATCH outcomes as the budget write's,
   plus a definite 400 carrying a STRUCTURED field error on `bid_value`
@@ -6181,7 +6181,7 @@ most 1,000,000 and a whole number of micro-units (`exactScaled`, a round-trip te
 rounds) — and each platform's `*BidPlan` adds its own: Microsoft `microsoft.ValidateMaxCPCBid`
 (0.01–1,000) plus the legacy `cpcBid` (alone = manual at that amount; with `bidding` it must agree,
 and `automatic` refuses it); Meta `meta.ManualBidSupported` (traffic/leads) and at most two
-decimals; Reddit `reddit.ManualCPCBidSupported` (traffic), and behind `REDDIT_MANUAL_CPM_CPV_ENABLED` with `adGroupBudgets` `reddit.ManualBidSupported` (awareness CPM within `reddit.CheckManualBidRange`, video_views `VIDEO_VIEW_15S` CPV15; recorded manual with no `max_cpc_bid` via `bidPlan.nonCPC`, #943); LinkedIn `linkedin.ValidateBidAmount` (whole
+decimals; Reddit only with `adGroupBudgets` (`reddit.CheckManualBidBudgets`, #881): `reddit.ManualCPCBidSupported` (traffic), and behind `REDDIT_MANUAL_CPM_CPV_ENABLED` `reddit.ManualBidSupported` (awareness CPM within `reddit.CheckManualBidRange`, video_views `VIDEO_VIEW_15S` CPV15; recorded manual with no `max_cpc_bid` via `bidPlan.nonCPC`, #943); LinkedIn `linkedin.ValidateBidAmount` (whole
 cents), the client choosing the objective from the strategy (automatic `WEBSITE_VISIT` +
 `MAX_CLICK`, manual `WEBSITE_CONVERSION`; decision 2026-10-13), and `linkedinObjective` resolving
 `linkedInConfig.objective` (#582: `traffic` automatic only, or with a manual bid too — `WEBSITE_VISIT`

@@ -573,23 +573,21 @@ type CampaignInput struct {
 	VideoGoal string
 	// ManualCPCBid is the manual starting bid (LFXV2-2665), in whole units of the ad account's
 	// currency like BudgetUSD. ZERO means AUTOMATIC bidding: campaign and ad group are created
-	// BIDLESS exactly as before. A positive value creates both with bid_strategy MANUAL_BIDDING
-	// (under campaign budget optimization the ad group's bid_strategy and bid_type must match the
-	// campaign's) and gives the ad group bid_value in micro-units — on traffic, the shape the bid
-	// lever accepts (MANUAL_BIDDING with bid_type CPC). Despite the name it is the manual bid in
-	// whatever type ManualBidSupported resolves (#943): CPC on traffic, and with AdGroupBudgets
-	// (campaign budget optimization off, the campaign carrying no bidding) CPM on awareness
-	// (3.50 to 100, CheckManualBidRange) or CPV15 on video_views with VIDEO_VIEW_15S; the bid lever
-	// re-bids CPC only. The amount must be a whole number of micro-units, refused rather than
+	// BIDLESS exactly as before. A positive value needs AdGroupBudgets (campaign budget optimization
+	// off, #881): the campaign carries no bidding and each ad group carries bid_strategy
+	// MANUAL_BIDDING and bid_value in micro-units — on traffic, the shape the bid lever accepts
+	// (MANUAL_BIDDING with bid_type CPC). Despite the name it is the manual bid in whatever type
+	// ManualBidSupported resolves (#943): CPC on traffic, CPM on awareness (3.50 to 100,
+	// CheckManualBidRange) or CPV15 on video_views with VIDEO_VIEW_15S; the bid lever re-bids CPC only. The amount must be a whole number of micro-units, refused rather than
 	// rounded. All of it is checked before the first mutating call.
 	ManualCPCBid float64
 	// VideoCPV15 sends bid_type CPV15 for a VIDEO_VIEW_15S goal, which Reddit's spec requires
 	// (#882); false keeps CPM, the payload every video create sent before. The dispatcher sets it
 	// from REDDIT_VIDEO_CPV15_ENABLED until a live create confirms it.
 	VideoCPV15 bool
-	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or MANUAL_BIDDING with
-	// ManualCPCBid), else one of CampaignBidStrategies — TARGET_CPX (a target cost) or
-	// MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
+	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or, with ManualCPCBid,
+	// MANUAL_BIDDING on the ad groups), else one of CampaignBidStrategies — TARGET_CPX (a target
+	// cost) or MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
 	// with the objective's bid_type; BidValue is sent as the CAMPAIGN's bid_value only (under
 	// campaign budget optimization Reddit takes it there and refuses it on the ad group). Validated
 	// with ResolveCampaignBidStrategy before the first mutating call; never with ManualCPCBid.
@@ -669,14 +667,15 @@ type CampaignInput struct {
 	// dispatcher admits it only behind REDDIT_ADGROUP_BUDGETS_ENABLED.
 	AdGroupBudgets *AdGroupBudgets
 	// SpendCap is the campaign's spend_cap (#902) in the ad account's currency (major units), sent
-	// in micro-units; zero sends none. Under CBO Reddit takes it only with goal_type DAILY_SPEND
-	// (see adgroup_budgets.go). The dispatcher admits it only behind REDDIT_SPEND_CAP_ENABLED.
+	// in micro-units; zero sends none. With CBO on it needs a daily BudgetType (CheckSpendCapBudget,
+	// #1176). The dispatcher admits it only behind REDDIT_SPEND_CAP_ENABLED.
 	SpendCap float64
 }
 
 // ManualCPCBidSupported reports whether a campaign with this objective can be created with a
 // manual cost-per-click bid: only an objective whose bid_type is CPC (traffic) — the CPM
 // objectives would make the bid a cost per thousand impressions, which the bid lever refuses.
+// The bid also needs per-ad-group budgets (CheckManualBidBudgets, #881).
 // objective is resolved the way CreateCampaign resolves it (empty = the default, conversions).
 func ManualCPCBidSupported(objective string) bool {
 	if objective == "" {
@@ -2363,16 +2362,19 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
 	if in.ManualCPCBid != 0 {
-		// Traffic bids CPC with campaign budget optimization on or off; awareness (CPM) and a
-		// 15-second video goal (CPV15) only with it off, since MANUAL_BIDDING is an ad-group
-		// strategy (#943, manual_bid_types.go). Raised before the account-verify GET, so
+		// Traffic bids CPC, awareness CPM and a 15-second video goal CPV15, all only with campaign
+		// budget optimization off, since MANUAL_BIDDING is an ad-group strategy (#881, #943,
+		// manual_bid_types.go). Raised before the account-verify GET, so
 		// operator-safe (issue #208).
+		if err := CheckManualBidTrafficGoal(in.TrafficGoal); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		if err := CheckManualBidBudgets(in.AdGroupBudgets != nil); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
 		manualType, ok := ManualBidSupported(objective, in.VideoGoal, in.AdGroupBudgets != nil)
 		if !ok {
 			return nil, domain.WrapPreflightRefusal(manualBidUnsupported(objective))
-		}
-		if err := CheckManualBidTrafficGoal(in.TrafficGoal); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
 		}
 		micros, err := manualBidMicros(in.ManualCPCBid)
 		if err != nil {
@@ -2418,6 +2420,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if in.SpendCap != 0 {
 		micros, err := SpendCapMicros(in.SpendCap)
 		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		if err := CheckSpendCapBudget(goalType, cboOff); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		spendCapMicros = micros

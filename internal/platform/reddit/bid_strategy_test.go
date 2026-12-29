@@ -14,8 +14,8 @@ import (
 )
 
 // TestCreateCampaign_DefaultBidPayloadUnchanged pins today's campaign and ad group bodies byte for
-// byte (#880): with no BidStrategy, automatic and manual CPC creates send exactly what they did
-// before campaign bid strategies existed.
+// byte (#880): with no BidStrategy, automatic creates send exactly what they did before campaign
+// bid strategies existed.
 func TestCreateCampaign_DefaultBidPayloadUnchanged(t *testing.T) {
 	const adGroupTail = `"configured_status":"PAUSED","conversion_pixel_id":"t2_pixel_from_conn","end_time":"2026-08-31T00:00:00+00:00","name":"Events | Open Source Summit | US | Intent | Communities + Keywords",`
 	const targeting = `"start_time":"2026-08-01T00:00:00+00:00","targeting":{"expand_targeting":true,"geolocations":["US"],"locations":["FEED","COMMENTS_PAGE"],"platforms":["ALL"]}}`
@@ -24,12 +24,6 @@ func TestCreateCampaign_DefaultBidPayloadUnchanged(t *testing.T) {
 		in                CampaignInput
 		campaign, adGroup string
 	}{
-		{
-			name:     "manual CPC on traffic",
-			in:       redditBiddingInput("traffic", 0.75),
-			campaign: `{"bid_strategy":"MANUAL_BIDDING","bid_type":"CPC","configured_status":"PAUSED","conversion_pixel_id":"t2_pixel_from_conn","end_time":"2026-08-31T00:00:00+00:00","goal_type":"LIFETIME_SPEND","goal_value":500000000,"is_campaign_budget_optimization":true,"name":"Events | Open Source Summit | NA | Traffic | Intent | Social | tlf | ToFU","objective":"CLICKS","optimization_goal":"CLICKS","start_time":"2026-08-01T00:00:00+00:00"}`,
-			adGroup:  `{"bid_strategy":"MANUAL_BIDDING","bid_type":"CPC","bid_value":750000,"campaign_id":"camp_123",` + adGroupTail + `"optimization_goal":"CLICKS",` + targeting,
-		},
 		{
 			name:     "automatic conversions",
 			in:       redditBiddingInput("conversions", 0),
@@ -114,6 +108,9 @@ func TestCreateCampaign_CampaignBidStrategyRefusalsSendNoMutation(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			s := &redditBiddingServer{}
 			in := redditBiddingInput(tc.objective, tc.manual)
+			if tc.manual != 0 {
+				in.AdGroupBudgets = &AdGroupBudgets{AdGroup: in.BudgetUSD}
+			}
 			in.BidStrategy, in.BidValue = tc.strategy, tc.amount
 			in.VideoGoal = "VIDEO_VIEW_6S" // read only by video_views
 			res, err := s.client(t).CreateCampaign(context.Background(), in)
