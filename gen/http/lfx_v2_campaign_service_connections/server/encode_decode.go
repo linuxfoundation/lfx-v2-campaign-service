@@ -12711,7 +12711,7 @@ func EncodeCreateRedditAdsCustomerListResponse(encoder func(context.Context, htt
 		res, _ := v.(*lfxv2campaignserviceconnections.RedditAdsCustomerList)
 		enc := encoder(ctx, w)
 		body := NewCreateRedditAdsCustomerListResponseBody(res)
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusCreated)
 		return enc.Encode(body)
 	}
 }

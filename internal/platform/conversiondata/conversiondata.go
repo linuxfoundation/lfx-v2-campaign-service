@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // Package conversiondata holds the rules every Conversions API send shares (#1211, #1213): what a hash, a page
-// address and a visitor's IP address must look like before one leaves this service. No error holds a value.
+// address and a visitor's IP address must look like before one leaves this service. CheckHash also guards who is put on
+// or taken off a Reddit customer list (#1214). No error holds a value.
 package conversiondata
 
 import (

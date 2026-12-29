@@ -3392,8 +3392,8 @@ unless Reddit says it processed every event.
 recorded as `create_reddit_customer_list` and `change_reddit_customer_list`). Both check, in this order: the reserved
 scope, the `REDDIT_CUSTOMER_LISTS_ENABLED` gate, the `global_marketing_ops` role, then the input. `ADD` also needs
 `consent_confirmed`, checked before the hashes; `REMOVE` does not, so a person who withdraws can always be taken off. A
-refusal by Reddit is a 400 with its status and, when it gave one, the identifier-shaped reason; a 401 or 403 takes the
-connection-state arms. The log lines hold the project, account, list, action and count, never a hash or a list name.
+refusal by Reddit is a 400 with its status and, when it gave one, the identifier-shaped reason; a 401 or 403 names the
+`adsedit` permission instead. The log lines hold the project, account, list, action and count, never a hash or a list name.
 
 ## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
 

@@ -45,12 +45,12 @@ func redditCustomerListErrors() {
 	Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 }
 
-func redditCustomerListHTTP(path string) {
+func redditCustomerListHTTP(path string, success int) {
 	HTTP(func() {
 		POST(path)
 		Header("bearer_token:Authorization")
 		connectionAuthErrorResponses()
-		Response(StatusOK)
+		Response(success)
 		Response("Forbidden", StatusForbidden)
 		Response("NotFound", StatusNotFound)
 		Response("InternalServerError", StatusInternalServerError)
@@ -71,15 +71,16 @@ func redditAdsCustomerListMethods() {
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
-			Attribute("name", String, "The list's name, 3-100 characters after trimming (Reddit's minimum, this service's maximum). An @ is a 400: a name must not hold an email address.", func() {
+			Attribute("name", String, "The list's name, 3-100 characters after trimming (Reddit's minimum, this service's maximum). No control characters, and no @: a name must not hold an email address.", func() {
 				MinLength(3)
+				Pattern(`^[^@]*$`)
 				Example("KubeCon NA registrants")
 			})
 			Required("project_id", "name")
 		})
 		Result(RedditAdsCustomerList)
 		redditCustomerListErrors()
-		redditCustomerListHTTP("/projects/{project_id}/reddit-ads/customer-lists")
+		redditCustomerListHTTP("/projects/{project_id}/reddit-ads/customer-lists", StatusCreated)
 	})
 
 	Method("change-reddit-ads-customer-list", func() {
@@ -119,6 +120,6 @@ func redditAdsCustomerListMethods() {
 		})
 		Result(RedditAdsCustomerListChanged)
 		redditCustomerListErrors()
-		redditCustomerListHTTP("/projects/{project_id}/reddit-ads/customer-list-changes")
+		redditCustomerListHTTP("/projects/{project_id}/reddit-ads/customer-list-changes", StatusOK)
 	})
 }

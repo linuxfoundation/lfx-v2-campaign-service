@@ -20990,8 +20990,8 @@ paths:
                     required:
                         - name
             responses:
-                "200":
-                    description: OK response.
+                "201":
+                    description: Created response.
                     schema:
                         $ref: '#/definitions/RedditAdsCustomerList'
                         required:
@@ -36870,8 +36870,9 @@ definitions:
         properties:
             name:
                 type: string
-                description: 'The list''s name, 3-100 characters after trimming (Reddit''s minimum, this service''s maximum). An @ is a 400: a name must not hold an email address.'
+                description: 'The list''s name, 3-100 characters after trimming (Reddit''s minimum, this service''s maximum). No control characters, and no @: a name must not hold an email address.'
                 example: KubeCon NA registrants
+                pattern: ^[^@]*$
                 minLength: 3
         example:
             name: KubeCon NA registrants

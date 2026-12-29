@@ -285,8 +285,9 @@ custom name with no value, to a pixel no campaign optimizes for. Never run live.
 `REDDIT_CUSTOMER_LISTS_ENABLED` defaults to `"false"` (#1214) and gates making a Reddit customer list and changing who is
 on one (`POST .../reddit-ads/customer-lists` and `.../customer-list-changes`) on the same terms. A change sends hashed
 emails to Reddit. Before it is turned on: a privacy review; a check of how Reddit wants an email written before hashing;
-one empty list made and seen in the picker read; and a decision on where to record who changed a list, since the service
-logs no usernames. Never run live.
+one empty list made and seen in the picker read; and a decision on where to record who changed a list and who
+confirmed consent, since the service logs no usernames. The flag gates removals too: once a list holds people, turning it
+off means taking people off in Reddit Ads Manager. Never run live.
 
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a

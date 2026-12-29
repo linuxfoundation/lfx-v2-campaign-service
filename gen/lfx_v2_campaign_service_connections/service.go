@@ -2142,7 +2142,8 @@ type CreateRedditAdsCustomerListPayload struct {
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// The list's name, 3-100 characters after trimming (Reddit's minimum, this
-	// service's maximum). An @ is a 400: a name must not hold an email address.
+	// service's maximum). No control characters, and no @: a name must not hold an
+	// email address.
 	Name string
 }
 

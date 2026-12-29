@@ -333,7 +333,8 @@ type SendRedditAdsConversionEventsRequestBody struct {
 // "create-reddit-ads-customer-list" endpoint HTTP request body.
 type CreateRedditAdsCustomerListRequestBody struct {
 	// The list's name, 3-100 characters after trimming (Reddit's minimum, this
-	// service's maximum). An @ is a 400: a name must not hold an email address.
+	// service's maximum). No control characters, and no @: a name must not hold an
+	// email address.
 	Name string `form:"name" json:"name" xml:"name"`
 }
 
@@ -19781,10 +19782,11 @@ func NewSendRedditAdsConversionEventsUnauthorized(body *SendRedditAdsConversionE
 	return v
 }
 
-// NewCreateRedditAdsCustomerListRedditAdsCustomerListOK builds a
+// NewCreateRedditAdsCustomerListRedditAdsCustomerListCreated builds a
 // "lfx-v2-campaign-service-connections" service
-// "create-reddit-ads-customer-list" endpoint result from a HTTP "OK" response.
-func NewCreateRedditAdsCustomerListRedditAdsCustomerListOK(body *CreateRedditAdsCustomerListResponseBody) *lfxv2campaignserviceconnections.RedditAdsCustomerList {
+// "create-reddit-ads-customer-list" endpoint result from a HTTP "Created"
+// response.
+func NewCreateRedditAdsCustomerListRedditAdsCustomerListCreated(body *CreateRedditAdsCustomerListResponseBody) *lfxv2campaignserviceconnections.RedditAdsCustomerList {
 	v := &lfxv2campaignserviceconnections.RedditAdsCustomerList{
 		AccountID: *body.AccountID,
 		ID:        *body.ID,

@@ -3489,6 +3489,7 @@ func BuildCreateRedditAdsCustomerListPayload(lfxV2CampaignServiceConnectionsCrea
 		if err != nil {
 			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"name\": \"KubeCon NA registrants\"\n   }'")
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.name", body.Name, "^[^@]*$"))
 		if utf8.RuneCountInString(body.Name) < 3 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 3, true))
 		}

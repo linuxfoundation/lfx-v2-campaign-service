@@ -31838,8 +31838,8 @@ paths:
                         example:
                             name: KubeCon NA registrants
             responses:
-                "200":
-                    description: OK response.
+                "201":
+                    description: Created response.
                     content:
                         application/json:
                             schema:
@@ -39656,8 +39656,9 @@ components:
             properties:
                 name:
                     type: string
-                    description: 'The list''s name, 3-100 characters after trimming (Reddit''s minimum, this service''s maximum). An @ is a 400: a name must not hold an email address.'
+                    description: 'The list''s name, 3-100 characters after trimming (Reddit''s minimum, this service''s maximum). No control characters, and no @: a name must not hold an email address.'
                     example: KubeCon NA registrants
+                    pattern: ^[^@]*$
                     minLength: 3
             description: Request body for create-reddit-ads-customer-list.
             example:

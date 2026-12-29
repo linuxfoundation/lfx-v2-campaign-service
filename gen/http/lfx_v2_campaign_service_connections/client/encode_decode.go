@@ -17114,7 +17114,7 @@ func DecodeCreateRedditAdsCustomerListResponse(decoder func(*http.Response) goah
 			}()
 		}
 		switch resp.StatusCode {
-		case http.StatusOK:
+		case http.StatusCreated:
 			var (
 				body CreateRedditAdsCustomerListResponseBody
 				err  error
@@ -17127,7 +17127,7 @@ func DecodeCreateRedditAdsCustomerListResponse(decoder func(*http.Response) goah
 			if err != nil {
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-customer-list", err)
 			}
-			res := NewCreateRedditAdsCustomerListRedditAdsCustomerListOK(&body)
+			res := NewCreateRedditAdsCustomerListRedditAdsCustomerListCreated(&body)
 			return res, nil
 		case http.StatusBadRequest:
 			var (

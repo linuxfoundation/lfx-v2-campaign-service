@@ -213,6 +213,10 @@ is null, must not publish a form without its consent text. `meta-ads/custom-audi
 decoded the same way, so a misspelled or null field never makes another audience than the one asked for.
 `meta-ads/conversion-events` (#1211), `reddit-ads/conversion-events` (#1213) and both Reddit customer list routes (#1214) are too, so a plain `email` is refused rather than dropped.
 
+Three of them also set `maxItems`: a body whose lists hold more items in total than the design allows is refused before
+Goa validates it. Goa checks every item of a list it already found too long, and copies all earlier errors for each bad
+one, so a few MiB of bad items would otherwise hold a CPU for hours before the caller is authenticated.
+
 ## Repeated JSON keys (`duplicate_keys.go`, cs#850)
 
 `DuplicateKeyRequestDecoder` is the request decoder of the briefs, audiences and audience-builder

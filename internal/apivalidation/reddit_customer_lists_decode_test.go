@@ -41,6 +41,7 @@ func TestRedditCustomerListDecoders(t *testing.T) {
 		ok         bool
 	}{
 		"a name":               {create, `{"name":"KubeCon"}`, true},
+		"an email in the name": {create, `{"name":"a@example.org"}`, false},
 		"no name":              {create, `{}`, false},
 		"a short name":         {create, `{"name":"ab"}`, false},
 		"people with a create": {create, `{"name":"KubeCon","hashed_emails":[` + hash + `]}`, false},
@@ -58,6 +59,23 @@ func TestRedditCustomerListDecoders(t *testing.T) {
 	} {
 		if err := decodeRedditCustomerList(t, tc.path, tc.body); (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v, want accepted %v", name, err, tc.ok)
+		}
+	}
+}
+
+// A body with far more list items than the design allows is refused before Goa validates each one, which would take
+// hours of CPU for a body this size. The nested case is what a limit on each list alone would let through.
+func TestStrictRoutesRefuseTooManyItemsBeforeValidation(t *testing.T) {
+	bad := func(n int) string { return "[" + strings.Repeat(`"",`, n-1) + `""]` }
+	change := `{"audience_id":"5","action":"REMOVE","hashed_emails":` + bad(1_000_000) + `}`
+	nested := `{"pixel_id":"5","consent_confirmed":true,"events":[` + strings.Repeat(`{"hashed_emails":`+bad(200)+`},`, 199) + `{"hashed_emails":` + bad(200) + `}]}`
+	for name, err := range map[string]error{
+		"customer list":     decodeRedditCustomerList(t, "customer-list-changes", change),
+		"reddit conversion": decodeRedditConversions(t, `{"pixel_id":"5","consent_confirmed":true,"events":[`+strings.Repeat("{},", 1_000_000)+`{}]}`),
+		"meta conversion":   decodeMetaConversions(t, nested),
+	} {
+		if err == nil || !strings.Contains(err.Error(), "more items than this route takes") {
+			t.Errorf("%s: err = %.200v, want the item limit", name, err)
 		}
 	}
 }

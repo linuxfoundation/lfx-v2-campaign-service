@@ -1,7 +1,7 @@
 ---
 type: "Go Package"
 title: "internal/platform/conversiondata"
-description: "The checks both Conversions API sends (Meta #1211, Reddit #1213) share: a contact detail must be a SHA-256 hash, a page address must carry no query, fragment, login or @, and a visitor's IP address must be public. No error holds a value."
+description: "The checks both Conversions API sends (Meta #1211, Reddit #1213) share, and Reddit customer lists (#1214) use for their hashes: a contact detail must be a SHA-256 hash, a page address must carry no query, fragment, login or @, and a visitor's IP address must be public. No error holds a value."
 resource: "internal/platform/conversiondata"
 tags:
   - platform-client

@@ -192,7 +192,8 @@ const redditCustomerListResend = "Reddit may have changed some of the list; send
 // classifyRedditCustomerListError maps a failure of either write in this order: invalid input or a refusal after the
 // audience check (400), a change that stopped before the PATCH (400 when a retry cannot help, else 503), an
 // unconfirmed outcome (503 with unconfirmed), a refusal by Reddit (400 with its status and, when it gave one, the
-// identifier-shaped reason, then afterRefusal when set), then the connection-state arms, a 401 or 403 included.
+// identifier-shaped reason, then afterRefusal when set; a 401 or 403 names the adsedit permission instead), then the
+// connection-state arms.
 func (s *ConnectionService) classifyRedditCustomerListError(ctx context.Context, projectID string, err error, unconfirmed, afterRefusal string) error {
 	if errors.Is(err, reddit.ErrCustomerListInvalid) {
 		return &conn.BadRequestError{Code: "400", Message: redditCustomerListInvalidMessage(err)}
@@ -213,13 +214,16 @@ func (s *ConnectionService) classifyRedditCustomerListError(ctx context.Context,
 		slog.WarnContext(ctx, "a reddit customer list write could not be confirmed", "project_id", projectID, "error", err)
 		return &conn.ConnServiceUnavailableError{Code: "503", Message: unconfirmed}
 	}
-	if status, ok := domain.UpstreamStatus(err); ok && status != http.StatusUnauthorized && status != http.StatusForbidden {
+	if status, ok := domain.UpstreamStatus(err); ok {
 		msg := "reddit refused the customer list request (HTTP " + strconv.Itoa(status)
 		if reason, ok := domain.UpstreamReason(err); ok {
 			msg += ", " + reason
 		}
 		msg += ")"
 		slog.WarnContext(ctx, msg, "project_id", projectID)
+		if status == http.StatusUnauthorized || status == http.StatusForbidden {
+			return &conn.BadRequestError{Code: "400", Message: msg + ": the reddit ads connection needs Reddit's adsedit permission on this ad account; ask an operator to check it"}
+		}
 		if afterRefusal != "" {
 			msg += ". " + afterRefusal + ", after correcting what was wrong"
 		}

@@ -333,7 +333,8 @@ type SendRedditAdsConversionEventsRequestBody struct {
 // "create-reddit-ads-customer-list" endpoint HTTP request body.
 type CreateRedditAdsCustomerListRequestBody struct {
 	// The list's name, 3-100 characters after trimming (Reddit's minimum, this
-	// service's maximum). An @ is a 400: a name must not hold an email address.
+	// service's maximum). No control characters, and no @: a name must not hold an
+	// email address.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 }
 
@@ -23821,6 +23822,7 @@ func ValidateCreateRedditAdsCustomerListRequestBody(body *CreateRedditAdsCustome
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
 	if body.Name != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.name", *body.Name, "^[^@]*$"))
 		if utf8.RuneCountInString(*body.Name) < 3 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 3, true))
 		}

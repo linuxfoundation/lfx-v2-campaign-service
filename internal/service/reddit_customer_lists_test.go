@@ -143,6 +143,8 @@ func TestRedditAdsCustomerLists_ErrorMapping(t *testing.T) {
 	}{
 		"unconfirmed":        {audienceUnconfirmedErr{}, "503", retargetingAudienceMayExist, "send the same change again"},
 		"refused":            {upstreamRefusal{status: 400, reason: "400 data.name"}, "400", "(HTTP 400, 400 data.name)", "(HTTP 400, 400 data.name). Reddit may have changed some"},
+		"no permission":      {upstreamRefusal{status: 403}, "400", "(HTTP 403): the reddit ads connection needs Reddit's adsedit permission", "(HTTP 403): the reddit ads connection needs Reddit's adsedit permission"},
+		"not authorized":     {upstreamRefusal{status: 401}, "400", "adsedit permission", "adsedit permission"},
 		"unsafe reason":      {upstreamRefusal{status: 400, reason: "secret=1"}, "400", "(HTTP 400)", "(HTTP 400). Reddit may"},
 		"another account's":  {domain.PreflightRefusalf("not that account's"), "400", "", "not that account's"},
 		"not sent, definite": {&reddit.CustomerListNotChangedError{Definite: true}, "400", "", ""},
