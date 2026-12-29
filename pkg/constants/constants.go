@@ -1322,6 +1322,15 @@ const (
 	// run live. Using the form in a create needs EnvMetaLeadFormsEnabled too.
 	EnvMetaLeadFormCreateEnabled = "META_LEAD_FORM_CREATE_ENABLED"
 
+	// EnvMetaAudienceCreateEnabled opts a deployment IN to the Meta custom audience create (#1207),
+	// POST /projects/{project_id}/meta-ads/custom-audience-creations (Meta POST /act_{id}/customaudiences):
+	// website visitors, people who engaged with the Page, an Instagram account or an Instant Form, and
+	// lookalikes. Only the exact value "true" enables it; unset or any other value answers 400 before the
+	// body is read, without contacting Meta. The route is global_marketing_ops only, at the gateway and in
+	// the service. Built from Meta's docs and never run live. Using the audience in a create needs
+	// EnvMetaAudienceTargetingEnabled too.
+	EnvMetaAudienceCreateEnabled = "META_AUDIENCE_CREATE_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is

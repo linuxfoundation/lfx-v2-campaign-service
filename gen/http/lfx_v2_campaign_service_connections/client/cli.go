@@ -3212,6 +3212,109 @@ func BuildCreateMetaAdsLeadFormPayload(lfxV2CampaignServiceConnectionsCreateMeta
 	return v, nil
 }
 
+// BuildCreateMetaAdsCustomAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections create-meta-ads-custom-audience endpoint
+// from CLI flags.
+func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody *string, lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID *string, lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken *string) (*lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload, error) {
+	var err error
+	var body CreateMetaAdsCustomAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"kind\": \"website\",\n      \"name\": \"KubeCon site visitors, 90 days\",\n      \"pixel_id\": \"1234567890123456\",\n      \"project_id\": \"cncf\",\n      \"retention_days\": 90,\n      \"url_contains\": [\n         \"events.linuxfoundation.org/kubecon\"\n      ]\n   }'")
+		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
+		if !(body.Kind == "website" || body.Kind == "page" || body.Kind == "instagram" || body.Kind == "lead_form" || body.Kind == "lookalike") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", body.Kind, []any{"website", "page", "instagram", "lead_form", "lookalike"}))
+		}
+		if body.RetentionDays != nil {
+			if *body.RetentionDays < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 1, true))
+			}
+			if *body.RetentionDays > 730 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 730, false))
+			}
+		}
+		if len(body.URLContains) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_contains", body.URLContains, len(body.URLContains), 10, false))
+		}
+		if body.Event != nil {
+			if !(*body.Event == "page_engaged" || *body.Event == "page_visited" || *body.Event == "page_post_interaction" || *body.Event == "page_cta_clicked" || *body.Event == "page_messaged" || *body.Event == "page_or_post_save" || *body.Event == "ig_business_profile_all" || *body.Event == "ig_business_profile_visit" || *body.Event == "ig_business_profile_engaged" || *body.Event == "ig_user_messaged_business" || *body.Event == "ig_business_profile_ad_saved" || *body.Event == "lead_generation_opened" || *body.Event == "lead_generation_dropoff" || *body.Event == "lead_generation_submitted") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.event", *body.Event, []any{"page_engaged", "page_visited", "page_post_interaction", "page_cta_clicked", "page_messaged", "page_or_post_save", "ig_business_profile_all", "ig_business_profile_visit", "ig_business_profile_engaged", "ig_user_messaged_business", "ig_business_profile_ad_saved", "lead_generation_opened", "lead_generation_dropoff", "lead_generation_submitted"}))
+			}
+		}
+		if len(body.Countries) > 25 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 25, false))
+		}
+		if body.RatioPercent != nil {
+			if *body.RatioPercent < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 1, true))
+			}
+			if *body.RatioPercent > 20 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 20, false))
+			}
+		}
+		if body.StartingRatioPercent != nil {
+			if *body.StartingRatioPercent < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 1, true))
+			}
+			if *body.StartingRatioPercent > 19 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 19, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload{
+		Name:                 body.Name,
+		Description:          body.Description,
+		Kind:                 body.Kind,
+		RetentionDays:        body.RetentionDays,
+		PixelID:              body.PixelID,
+		Event:                body.Event,
+		InstagramUserID:      body.InstagramUserID,
+		LeadFormID:           body.LeadFormID,
+		OriginAudienceID:     body.OriginAudienceID,
+		RatioPercent:         body.RatioPercent,
+		StartingRatioPercent: body.StartingRatioPercent,
+	}
+	if body.URLContains != nil {
+		v.URLContains = make([]string, len(body.URLContains))
+		for i, val := range body.URLContains {
+			v.URLContains[i] = val
+		}
+	}
+	if body.Countries != nil {
+		v.Countries = make([]string, len(body.Countries))
+		for i, val := range body.Countries {
+			v.Countries[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

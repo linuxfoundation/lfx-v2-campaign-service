@@ -252,6 +252,47 @@ type CreateMetaAdsLeadFormRequestBody struct {
 	OptimizedForQuality *bool `form:"optimized_for_quality,omitempty" json:"optimized_for_quality,omitempty" xml:"optimized_for_quality,omitempty"`
 }
 
+// CreateMetaAdsCustomAudienceRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP request body.
+type CreateMetaAdsCustomAudienceRequestBody struct {
+	// The audience's name in Meta: 1-200 characters after trimming (this service's
+	// cap)
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// A note shown in Meta: up to 500 characters (this service's cap)
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Who the audience holds
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// How many days someone stays in the audience after they last matched.
+	// Required for every kind but lookalike.
+	RetentionDays *int `form:"retention_days,omitempty" json:"retention_days,omitempty" xml:"retention_days,omitempty"`
+	// website: the Meta pixel on the site (see list-meta-pixels)
+	PixelID *string `form:"pixel_id,omitempty" json:"pixel_id,omitempty" xml:"pixel_id,omitempty"`
+	// website: people who opened a page whose address contains any of these texts,
+	// ignoring case. 1-10 texts of 1-500 characters (this service's caps). For the
+	// whole site, give its domain.
+	URLContains []string `form:"url_contains,omitempty" json:"url_contains,omitempty" xml:"url_contains,omitempty"`
+	// page, instagram and lead_form: what the person did, as Meta names it.
+	// page_engaged and ig_business_profile_all are any interaction;
+	// lead_generation_dropoff opened the form without submitting it.
+	Event *string `form:"event,omitempty" json:"event,omitempty" xml:"event,omitempty"`
+	// instagram: the Instagram business account (see list-meta-instagram-accounts)
+	InstagramUserID *string `form:"instagram_user_id,omitempty" json:"instagram_user_id,omitempty" xml:"instagram_user_id,omitempty"`
+	// lead_form: the Instant Form (see list-meta-lead-forms)
+	LeadFormID *string `form:"lead_form_id,omitempty" json:"lead_form_id,omitempty" xml:"lead_form_id,omitempty"`
+	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
+	OriginAudienceID *string `form:"origin_audience_id,omitempty" json:"origin_audience_id,omitempty" xml:"origin_audience_id,omitempty"`
+	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
+	// number is this service's cap). GB, not UK; a country this service never
+	// targets with Meta ads, such as CU or RU, is a 400.
+	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
+	// lookalike: how much of those countries' population to take, closest first
+	RatioPercent *int `form:"ratio_percent,omitempty" json:"ratio_percent,omitempty" xml:"ratio_percent,omitempty"`
+	// lookalike: leave out the closest part up to this percentage, which must be
+	// below ratio_percent. Omit to start from the closest.
+	StartingRatioPercent *int `form:"starting_ratio_percent,omitempty" json:"starting_ratio_percent,omitempty" xml:"starting_ratio_percent,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1561,6 +1602,20 @@ type CreateMetaAdsLeadFormResponseBody struct {
 	// The new form's numeric id, in exactly the form metaConfig.leadFormId takes
 	ID string `form:"id" json:"id" xml:"id"`
 	// The form's name as sent
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// CreateMetaAdsCustomAudienceResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body.
+type CreateMetaAdsCustomAudienceResponseBody struct {
+	// The Meta ad account the audience is in: the account a Meta create for this
+	// project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The new audience's id, exactly what metaConfig.targeting.customAudiences and
+	// excludedCustomAudiences take
+	ID string `form:"id" json:"id" xml:"id"`
+	// The audience's name as sent, trimmed
 	Name string `form:"name" json:"name" xml:"name"`
 }
 
@@ -7090,6 +7145,83 @@ type CreateMetaAdsLeadFormUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// CreateMetaAdsCustomAudienceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateMetaAdsCustomAudienceBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudienceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateMetaAdsCustomAudienceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "Forbidden" error.
+type CreateMetaAdsCustomAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudienceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateMetaAdsCustomAudienceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudienceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateMetaAdsCustomAudienceNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudiencePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateMetaAdsCustomAudiencePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaAdsCustomAudienceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-meta-ads-custom-audience" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateMetaAdsCustomAudienceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -12339,6 +12471,18 @@ func NewCreateMetaAdsLeadFormResponseBody(res *lfxv2campaignserviceconnections.M
 		PageID: res.PageID,
 		ID:     res.ID,
 		Name:   res.Name,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceResponseBody builds the HTTP response body
+// from the result of the "create-meta-ads-custom-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceResponseBody(res *lfxv2campaignserviceconnections.MetaAdsCustomAudienceCreated) *CreateMetaAdsCustomAudienceResponseBody {
+	body := &CreateMetaAdsCustomAudienceResponseBody{
+		AccountID: res.AccountID,
+		ID:        res.ID,
+		Name:      res.Name,
 	}
 	return body
 }
@@ -18583,6 +18727,83 @@ func NewCreateMetaAdsLeadFormUnauthorizedResponseBody(res *lfxv2campaignservicec
 	return body
 }
 
+// NewCreateMetaAdsCustomAudienceBadRequestResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-custom-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *CreateMetaAdsCustomAudienceBadRequestResponseBody {
+	body := &CreateMetaAdsCustomAudienceBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-custom-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *CreateMetaAdsCustomAudienceServiceUnavailableResponseBody {
+	body := &CreateMetaAdsCustomAudienceServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceForbiddenResponseBody builds the HTTP response
+// body from the result of the "create-meta-ads-custom-audience" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *CreateMetaAdsCustomAudienceForbiddenResponseBody {
+	body := &CreateMetaAdsCustomAudienceForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "create-meta-ads-custom-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *CreateMetaAdsCustomAudienceInternalServerErrorResponseBody {
+	body := &CreateMetaAdsCustomAudienceInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceNotFoundResponseBody builds the HTTP response
+// body from the result of the "create-meta-ads-custom-audience" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *CreateMetaAdsCustomAudienceNotFoundResponseBody {
+	body := &CreateMetaAdsCustomAudienceNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudiencePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-custom-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudiencePayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *CreateMetaAdsCustomAudiencePayloadTooLargeResponseBody {
+	body := &CreateMetaAdsCustomAudiencePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaAdsCustomAudienceUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "create-meta-ads-custom-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateMetaAdsCustomAudienceUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *CreateMetaAdsCustomAudienceUnauthorizedResponseBody {
+	body := &CreateMetaAdsCustomAudienceUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewCreateLinkedinAdsLeadFormBadRequestResponseBody builds the HTTP response
 // body from the result of the "create-linkedin-ads-lead-form" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -21518,6 +21739,41 @@ func NewCreateMetaAdsLeadFormPayload(body *CreateMetaAdsLeadFormRequestBody, pro
 	return v
 }
 
+// NewCreateMetaAdsCustomAudiencePayload builds a
+// lfx-v2-campaign-service-connections service create-meta-ads-custom-audience
+// endpoint payload.
+func NewCreateMetaAdsCustomAudiencePayload(body *CreateMetaAdsCustomAudienceRequestBody, projectID string, bearerToken *string) *lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload {
+	v := &lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload{
+		Name:                 *body.Name,
+		Description:          body.Description,
+		Kind:                 *body.Kind,
+		RetentionDays:        body.RetentionDays,
+		PixelID:              body.PixelID,
+		Event:                body.Event,
+		InstagramUserID:      body.InstagramUserID,
+		LeadFormID:           body.LeadFormID,
+		OriginAudienceID:     body.OriginAudienceID,
+		RatioPercent:         body.RatioPercent,
+		StartingRatioPercent: body.StartingRatioPercent,
+	}
+	if body.URLContains != nil {
+		v.URLContains = make([]string, len(body.URLContains))
+		for i, val := range body.URLContains {
+			v.URLContains[i] = val
+		}
+	}
+	if body.Countries != nil {
+		v.Countries = make([]string, len(body.Countries))
+		for i, val := range body.Countries {
+			v.Countries[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormPayload builds a
 // lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form
 // endpoint payload.
@@ -22419,6 +22675,63 @@ func ValidateCreateMetaAdsLeadFormRequestBody(body *CreateMetaAdsLeadFormRequest
 	if body.ThankYou != nil {
 		if err2 := validateMetaAdsLeadFormThankYouRequestBody(body.ThankYou, "body.thank_you"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCreateMetaAdsCustomAudienceRequestBody runs the validations defined
+// on CreateMetaAdsCustomAudienceRequestBody
+func ValidateCreateMetaAdsCustomAudienceRequestBody(body *CreateMetaAdsCustomAudienceRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "website" || *body.Kind == "page" || *body.Kind == "instagram" || *body.Kind == "lead_form" || *body.Kind == "lookalike") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"website", "page", "instagram", "lead_form", "lookalike"}))
+		}
+	}
+	if body.RetentionDays != nil {
+		if *body.RetentionDays < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 1, true))
+		}
+		if *body.RetentionDays > 730 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 730, false))
+		}
+	}
+	if len(body.URLContains) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_contains", body.URLContains, len(body.URLContains), 10, false))
+	}
+	if body.Event != nil {
+		if !(*body.Event == "page_engaged" || *body.Event == "page_visited" || *body.Event == "page_post_interaction" || *body.Event == "page_cta_clicked" || *body.Event == "page_messaged" || *body.Event == "page_or_post_save" || *body.Event == "ig_business_profile_all" || *body.Event == "ig_business_profile_visit" || *body.Event == "ig_business_profile_engaged" || *body.Event == "ig_user_messaged_business" || *body.Event == "ig_business_profile_ad_saved" || *body.Event == "lead_generation_opened" || *body.Event == "lead_generation_dropoff" || *body.Event == "lead_generation_submitted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.event", *body.Event, []any{"page_engaged", "page_visited", "page_post_interaction", "page_cta_clicked", "page_messaged", "page_or_post_save", "ig_business_profile_all", "ig_business_profile_visit", "ig_business_profile_engaged", "ig_user_messaged_business", "ig_business_profile_ad_saved", "lead_generation_opened", "lead_generation_dropoff", "lead_generation_submitted"}))
+		}
+	}
+	if len(body.Countries) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 25, false))
+	}
+	if body.RatioPercent != nil {
+		if *body.RatioPercent < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 1, true))
+		}
+		if *body.RatioPercent > 20 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 20, false))
+		}
+	}
+	if body.StartingRatioPercent != nil {
+		if *body.StartingRatioPercent < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 1, true))
+		}
+		if *body.StartingRatioPercent > 19 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 19, false))
 		}
 	}
 	return

@@ -18669,6 +18669,93 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/custom-audience-creations:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-meta-ads-custom-audience lfx-v2-campaign-service-connections
+            description: 'Make a Meta custom audience in the ad account a Meta create for this project uses (#1207), with Meta POST /act_{id}/customaudiences, so its id can go into metaConfig.targeting.customAudiences without opening Meta. `kind` decides the other fields, and one that does not apply is a 400. website: `pixel_id`, `url_contains` and `retention_days` (1-180). page: `event` (page_*) and `retention_days` (1-730), for the connection''s Facebook Page. instagram: `instagram_user_id`, `event` (ig_*) and `retention_days` (1-730). lead_form: `lead_form_id` of a form on the connection''s Page, active or not, `event` (lead_generation_*) and `retention_days` (1-90). lookalike: `origin_audience_id` of an audience in the same ad account, `countries` and `ratio_percent`, with an optional `starting_ratio_percent`. People who already matched are included. Meta fills the audience after the create, a lookalike within hours, and needs at least 100 people in a lookalike''s origin. No personal data is sent. global_marketing_ops only: the shared LF ad account holds every foundation''s pixels and audiences. Behind META_AUDIENCE_CREATE_ENABLED, a 400 unless exactly "true". Not idempotent and never retried: an unclear result is a 503 saying the audience may have been created; check list-meta-custom-audiences before trying again. A definite refusal by Meta is a 400 naming only Meta''s status and codes; one cause is an ad account that has not accepted Meta''s Custom Audience terms. Built from Meta''s documentation and never run live. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-meta-ads-custom-audience
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: Create-Meta-Ads-Custom-AudienceRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceRequestBody'
+                    required:
+                        - name
+                        - kind
+            responses:
+                "201":
+                    description: Created response.
+                    schema:
+                        $ref: '#/definitions/MetaAdsCustomAudienceCreated'
+                        required:
+                            - account_id
+                            - id
+                            - name
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    schema:
+                        $ref: '#/definitions/ForbiddenError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/custom-audiences:
         get:
             tags:
@@ -35525,6 +35612,114 @@ definitions:
         required:
             - config
             - credentials
+    LfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceRequestBody:
+        title: LfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceRequestBody
+        type: object
+        properties:
+            countries:
+                type: array
+                items:
+                    type: string
+                    example: Cumque aut vitae molestias aspernatur corrupti.
+                description: 'lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the number is this service''s cap). GB, not UK; a country this service never targets with Meta ads, such as CU or RU, is a 400.'
+                example:
+                    - US
+                    - CA
+                maxItems: 25
+            description:
+                type: string
+                description: 'A note shown in Meta: up to 500 characters (this service''s cap)'
+                example: Made in LFX for KubeCon NA
+            event:
+                type: string
+                description: 'page, instagram and lead_form: what the person did, as Meta names it. page_engaged and ig_business_profile_all are any interaction; lead_generation_dropoff opened the form without submitting it.'
+                example: page_engaged
+                enum:
+                    - page_engaged
+                    - page_visited
+                    - page_post_interaction
+                    - page_cta_clicked
+                    - page_messaged
+                    - page_or_post_save
+                    - ig_business_profile_all
+                    - ig_business_profile_visit
+                    - ig_business_profile_engaged
+                    - ig_user_messaged_business
+                    - ig_business_profile_ad_saved
+                    - lead_generation_opened
+                    - lead_generation_dropoff
+                    - lead_generation_submitted
+            instagram_user_id:
+                type: string
+                description: 'instagram: the Instagram business account (see list-meta-instagram-accounts)'
+                example: "17841400000000000"
+            kind:
+                type: string
+                description: Who the audience holds
+                example: website
+                enum:
+                    - website
+                    - page
+                    - instagram
+                    - lead_form
+                    - lookalike
+            lead_form_id:
+                type: string
+                description: 'lead_form: the Instant Form (see list-meta-lead-forms)'
+                example: "1234567890123456"
+            name:
+                type: string
+                description: 'The audience''s name in Meta: 1-200 characters after trimming (this service''s cap)'
+                example: KubeCon site visitors, 90 days
+                minLength: 1
+            origin_audience_id:
+                type: string
+                description: 'lookalike: the custom audience to resemble (see list-meta-custom-audiences)'
+                example: "23851234567890123"
+            pixel_id:
+                type: string
+                description: 'website: the Meta pixel on the site (see list-meta-pixels)'
+                example: "1234567890123456"
+            ratio_percent:
+                type: integer
+                description: 'lookalike: how much of those countries'' population to take, closest first'
+                example: 1
+                format: int64
+                minimum: 1
+                maximum: 20
+            retention_days:
+                type: integer
+                description: How many days someone stays in the audience after they last matched. Required for every kind but lookalike.
+                example: 90
+                format: int64
+                minimum: 1
+                maximum: 730
+            starting_ratio_percent:
+                type: integer
+                description: 'lookalike: leave out the closest part up to this percentage, which must be below ratio_percent. Omit to start from the closest.'
+                example: 1
+                format: int64
+                minimum: 1
+                maximum: 19
+            url_contains:
+                type: array
+                items:
+                    type: string
+                    example: Autem cupiditate et est et assumenda.
+                description: 'website: people who opened a page whose address contains any of these texts, ignoring case. 1-10 texts of 1-500 characters (this service''s caps). For the whole site, give its domain.'
+                example:
+                    - events.linuxfoundation.org/kubecon
+                maxItems: 10
+        example:
+            kind: website
+            name: KubeCon site visitors, 90 days
+            pixel_id: "1234567890123456"
+            retention_days: 90
+            url_contains:
+                - events.linuxfoundation.org/kubecon
+        required:
+            - name
+            - kind
     LfxV2CampaignServiceConnectionsCreateMetaAdsLeadFormRequestBody:
         title: LfxV2CampaignServiceConnectionsCreateMetaAdsLeadFormRequestBody
         type: object
@@ -39883,6 +40078,30 @@ definitions:
         required:
             - access_token
             - app_secret
+    MetaAdsCustomAudienceCreated:
+        title: MetaAdsCustomAudienceCreated
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Meta ad account the audience is in: the account a Meta create for this project uses'
+                example: act_193556282970417
+            id:
+                type: string
+                description: The new audience's id, exactly what metaConfig.targeting.customAudiences and excludedCustomAudiences take
+                example: "23851234567890123"
+            name:
+                type: string
+                description: The audience's name as sent, trimmed
+                example: KubeCon site visitors, 90 days
+        example:
+            account_id: act_193556282970417
+            id: "23851234567890123"
+            name: KubeCon site visitors, 90 days
+        required:
+            - account_id
+            - id
+            - name
     MetaAdsLeadFormConsent:
         title: MetaAdsLeadFormConsent
         type: object

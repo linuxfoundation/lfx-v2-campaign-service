@@ -1378,6 +1378,20 @@ app:
     META_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Meta custom audience create (#1207),
+    # POST /projects/{project_id}/meta-ads/custom-audience-creations (Meta
+    # POST /act_{id}/customaudiences): website visitors, people who engaged with
+    # the Page, an Instagram account or an Instant Form, and lookalikes, in the
+    # ad account a Meta create uses. Its id then goes into
+    # metaConfig.targeting.customAudiences (which needs
+    # META_AUDIENCE_TARGETING_ENABLED too). Gated on global_marketing_ops at the
+    # gateway (marketing-ops-write-api) and in the service. The ad account must
+    # have accepted Meta's Custom Audience terms. Built from Meta's docs and
+    # never run live. While off, the create answers 400 before the body is read.
+    # Any value other than "true" is treated as off.
+    META_AUDIENCE_CREATE_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to Meta video ads (#550 gap 9):
     # metaConfig.variants[].videoAssetId, a stored MP4 uploaded to the ad account
     # (/advideos), awaited until Meta has encoded it (at most 60 s, inside the

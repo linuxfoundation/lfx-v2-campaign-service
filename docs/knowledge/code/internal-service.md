@@ -3329,6 +3329,14 @@ checked), then `meta.NormalizeLeadFormSpec` (400, a null list element included).
 created; an unconfirmed outcome is a 503 saying the form may exist and to check `list-meta-lead-forms`; a
 definite refusal is a 400 with only Meta's status and codes. From Meta's docs, never run live.
 
+## Meta custom audience create (`meta_custom_audience_create.go`, #1207)
+
+`CreateMetaAdsCustomAudience` serves `POST .../meta-ads/custom-audience-creations` through the
+`MetaCustomAudienceCreator` dispatcher capability (`Orchestrator.CreateMetaCustomAudience`, 30 s, recorded as
+`create_meta_custom_audience`). The order and the error mapping are the Instant Form create's above, with the
+`META_AUDIENCE_CREATE_ENABLED` gate, `meta.NormalizeCustomAudienceSpec` and
+`meta.CustomAudienceNotCreatedError`. A blank optional text or an explicit 0 is a 400, not an omitted field.
+
 ## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
 
 `CreateLinkedinAdsConversionRule` serves `POST .../linkedin-ads/conversion-rules` through the
