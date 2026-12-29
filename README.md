@@ -1990,6 +1990,16 @@ openssl rand -base64 32
   fails on it. Only the exact value `true` enables it; off, the monitor makes
   no ad list call. The chart sets it to `"false"`; enable it per environment
   in the ArgoCD overlay once one live monitor read passes.
+- `META_MONITOR_CONVERSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `conversions` on the Meta account monitor (#1183): one
+  read-only `GET /act_{id}/adsets` for the result each campaign is optimized
+  for (a pixel event, a custom conversion or an Instant Form lead) and one
+  campaign-level Insights `actions` read that counts it over the same days as
+  the spend. A campaign with no single countable result, or a read that fails,
+  leaves the field absent and the monitor never fails on it. Only the exact
+  value `true` enables it. The chart sets it to `"false"`; enable it per
+  environment in the ArgoCD overlay once one live monitor read matches Ads
+  Manager.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

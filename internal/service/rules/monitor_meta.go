@@ -235,7 +235,7 @@ func metaActionItems(m model.AccountCampaignMetrics, pacingPct float64, label mo
 	if m.Clicks > metaClicksNoConversions && m.Conversions != nil && *m.Conversions == 0 {
 		add(model.MonitorPriorityMed,
 			fmt.Sprintf("%d clicks (%s spent) but 0 conversions", m.Clicks, accountMoney(m.Spend)),
-			"Verify Meta Pixel / Conversions API is firing; check landing page and CTA alignment")
+			"Verify Meta Pixel / Conversions API is firing, or the Instant Form if the ads use one; check landing page and CTA alignment")
 	}
 	if label == model.MonitorPacingUnderspending && m.Status == "ACTIVE" {
 		// The denominator is the window's expected spend, the same figure pacingPct was computed

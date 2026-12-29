@@ -1075,6 +1075,17 @@ effective_status or one outside the filter fails it, so a campaign absent from t
 measured zero. Per campaign it counts DISAPPROVED, PENDING_REVIEW and WITH_ISSUES ads and keeps the
 distinct review reason keys and issue summaries (sorted, at most 10). Tests: `ad_review_test.go`.
 
+`ReadAccountConversions(ctx, accountID, since, until)` (`monitor_conversions.go`, #1183) is the
+monitor's other optional read (dispatch `readMetaMonitorConversions`, behind
+`META_MONITOR_CONVERSIONS_ENABLED`, 6 s, skipped with less than 8 s of the call left). It lists the
+account's ad sets with `optimization_goal` and `promoted_object`, maps each to the Insights
+`action_type` of its result (`adSetResultAction`: OFFSITE_CONVERSIONS and VALUE by custom conversion
+or event, LEAD_GENERATION and QUALITY_LEAD as on-Facebook leads), then counts that action in one
+campaign-level Insights read. Ad sets with another goal do not take part; ad sets that want different
+results, or one it cannot name, leave the campaign absent. A countable campaign with no Insights row
+is a measured zero, so a malformed row or a page past the cap fails the whole read. Not checked
+against a live account. Tests: `monitor_conversions_test.go`.
+
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
 `BidCap` zero is AUTOMATIC: `billing_event` `IMPRESSIONS` with `LOWEST_COST_WITHOUT_CAP` and no
