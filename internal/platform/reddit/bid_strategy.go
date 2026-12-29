@@ -52,14 +52,15 @@ var campaignBidStrategies = []string{BidStrategyTargetCost, BidStrategyCostCap}
 // CampaignBidStrategies returns the accepted CampaignInput.BidStrategy values, in a fixed order.
 func CampaignBidStrategies() []string { return slices.Clone(campaignBidStrategies) }
 
-// campaignBidStrategyObjectives are the objectives a target cost or cost cap may be created on.
+// campaignBidStrategyObjectives are the objectives each strategy may be created on. Reddit does not
+// support a target cost on traffic (#1192).
 // video_views is left out: a VIDEO_VIEW_15S campaign bids CPV15 (#882) and a VIDEO_VIEW_6S one CPM,
 // and no live create has sent a target cost on either, so what a video target is measured in is
 // not settled.
-var campaignBidStrategyObjectives = []string{"awareness", "traffic", "conversions"}
-
-// CampaignBidStrategyObjectives returns the objectives ResolveCampaignBidStrategy accepts.
-func CampaignBidStrategyObjectives() []string { return slices.Clone(campaignBidStrategyObjectives) }
+var campaignBidStrategyObjectives = map[string][]string{
+	BidStrategyTargetCost: {"awareness", "conversions"},
+	BidStrategyCostCap:    {"awareness", "traffic", "conversions"},
+}
 
 // ResolveCampaignBidStrategy validates a campaign bid strategy and its amount against the objective
 // the campaign would be created with (resolved like CreateCampaign: empty is the default,
@@ -77,11 +78,15 @@ func ResolveCampaignBidStrategy(objective, strategy string, amount float64) (str
 	if _, known := redditObjectiveParams[objective]; !known {
 		return "", 0, fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
 	}
-	if !slices.Contains(campaignBidStrategyObjectives, objective) {
-		return "", 0, fmt.Errorf("a target cost or cost cap is offered only with objective %s; objective %s is not one of them", strings.Join(campaignBidStrategyObjectives, ", "), domain.CallerValue(objective))
-	}
 	if strategy == BidStrategyTargetCost && objective == "traffic" { // #1192
 		return "", 0, fmt.Errorf("reddit does not support a target cost with objective traffic; use a cost cap or automatic bidding")
+	}
+	if allowed := campaignBidStrategyObjectives[strategy]; !slices.Contains(allowed, objective) {
+		what := "a target cost"
+		if strategy == BidStrategyCostCap {
+			what = "a cost cap"
+		}
+		return "", 0, fmt.Errorf("%s is offered only with objective %s; objective %s is not one of them", what, strings.Join(allowed, ", "), domain.CallerValue(objective))
 	}
 	micros, err := bidAmountMicros("the target cost or cost cap", amount)
 	if err != nil {

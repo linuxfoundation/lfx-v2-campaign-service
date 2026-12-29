@@ -44,7 +44,7 @@ func TestRedditBidStrategies_PreflightRules(t *testing.T) {
 		{"zero amount", `,"bidding":{"strategy":"targetCost","bidAmount":0}`, "bidAmount must be greater than zero"},
 		{"sub-micro amount", `,"bidding":{"strategy":"targetCost","bidAmount":1.0000001}`, "not a whole number of micro-units"},
 		{"over the ceiling", `,"bidding":{"strategy":"costCap","bidAmount":2000000}`, "exceeds the maximum"},
-		{"video objective", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"targetCost","bidAmount":1}`, "offered only with objective awareness, traffic, conversions"},
+		{"video objective", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"targetCost","bidAmount":1}`, "a target cost is offered only with objective awareness, conversions;"},
 		{"target cost on traffic", `,"objective":"traffic","bidding":{"strategy":"targetCost","bidAmount":1.25}`, "does not support a target cost with objective traffic"}, // #1192
 		{"case variant strategy", `,"bidding":{"strategy":"TargetCost","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
 		{"reddit enum spelling", `,"bidding":{"strategy":"TARGET_CPX","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},

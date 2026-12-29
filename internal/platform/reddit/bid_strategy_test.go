@@ -98,7 +98,8 @@ func TestCreateCampaign_CampaignBidStrategyRefusalsSendNoMutation(t *testing.T) 
 	}{
 		{"unknown strategy", "traffic", "MANUAL_BIDDING", "is not one of TARGET_CPX, MAXIMIZE_VOLUME", 1, 0},
 		{"amount without strategy", "traffic", "", "is not one of", 1, 0},
-		{"video objective", "video_views", BidStrategyTargetCost, "offered only with objective awareness, traffic, conversions", 1, 0},
+		{"target cost, video objective", "video_views", BidStrategyTargetCost, "a target cost is offered only with objective awareness, conversions;", 1, 0},
+		{"cost cap, video objective", "video_views", BidStrategyCostCap, "a cost cap is offered only with objective awareness, traffic, conversions;", 1, 0},
 		{"unknown objective", "reach", BidStrategyTargetCost, "unsupported Reddit objective", 1, 0},
 		{"target cost on traffic", "traffic", BidStrategyTargetCost, "does not support a target cost with objective traffic", 1, 0}, // #1192
 		{"zero amount", "traffic", BidStrategyCostCap, "greater than zero", 0, 0},
