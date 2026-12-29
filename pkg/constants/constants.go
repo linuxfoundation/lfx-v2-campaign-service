@@ -1227,6 +1227,13 @@ const (
 	// against a live ad account.
 	EnvMetaBoostInstagramEnabled = "META_BOOST_INSTAGRAM_ENABLED"
 
+	// EnvMetaPartnershipAdsEnabled opts a deployment IN to metaConfig.partnerPageId and
+	// partnerInstagramUserId (#1224): every creative names a partner beside the connection's Page. Only the
+	// exact value "true" enables it; unset or any other value fails closed, and a create carrying either is
+	// refused with a 400 before any job exists. The create also needs global_marketing_ops. Off until the
+	// creative is verified against a live ad account: Meta may ask the named partner for permission.
+	EnvMetaPartnershipAdsEnabled = "META_PARTNERSHIP_ADS_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a

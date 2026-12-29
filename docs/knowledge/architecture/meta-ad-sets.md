@@ -346,8 +346,8 @@ refused, and so is a brief that is not approved, because the brief supplies the 
   PAUSED is activated by the next campaign resume like the campaign's other ads.
 - `replaces_ad_id` pauses an ad of the same ad set after the new one is confirmed ACTIVE, through the
   per-ad lever above, which records the deliberate pause.
-- The button, lead form, Instagram identity and Advantage+ creative setting come from the row's config
-  snapshot. A HubSpot token sent on the create request alone is not in it: the new ad's `utm_campaign`
+- The button, lead form, Instagram identity, Advantage+ creative setting and partner (#1224) come from the row's
+  config snapshot. A partner campaign also needs `global_marketing_ops` for this call, as for its create. A HubSpot token sent on the create request alone is not in it: the new ad's `utm_campaign`
   uses the brief's token, else its event slug.
 - `utm_content` is `variant-<n>`, n the ads Meta lists in the ad set plus one. A number can repeat if Meta
   leaves deleted or archived ads out of that list (not verified live).

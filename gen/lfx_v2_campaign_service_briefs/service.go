@@ -1616,38 +1616,42 @@ type Service interface {
 	// limits, the brief's event name and registration URL with the create's UTM
 	// parameters (utm_content variant-<n>, n the ads Meta lists in the ad set +
 	// 1), and a stored image or MP4 of THIS brief uploaded the create's way. The
-	// button, lead form, Instagram identity and Advantage+ creative setting come
-	// from the campaign's recorded configuration, so they are not in the request.
-	// The new ad has one image for every placement: a separate Stories image
-	// (#1167) can only be set at create. Refused with 400 before anything else
-	// unless the deployment sets META_AD_ADD_ENABLED to exactly "true" (off by
-	// default: it has not run against a live ad account). A MUTATION on a live
-	// paid campaign, guarded like toggle-meta-ad-status: If-Match carries the
-	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
-	// write lock is held for the call. EVERYTHING THAT CAN BE REFUSED IS REFUSED
-	// BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset
-	// that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is
-	// off, or on a lead form campaign while META_LEAD_FORM_MEDIA_ENABLED is off, a
-	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a
-	// video on a campaign created to optimize for THRUPLAY, an image beside videos
-	// or a video beside images on one created to optimize for AD_RECALL_LIFT, a
-	// brief that is not approved, or has no event name or usable registration URL.
-	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
-	// carousel, boost or dynamic creative campaign, one made with several ad sets
-	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
-	// create for the campaign, one whose recorded configuration cannot be used (or
-	// needs a feature this deployment has off), a campaign or ad set Meta reports
-	// DELETED or ARCHIVED, under another ad account than the connection's, or with
-	// another objective than recorded, and an Instant Form that is not ACTIVE or
-	// not the connection's Page's. The new ad is created PAUSED. `activate` true
-	// then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE
-	// PAUSE: a later toggle-campaign-status ACTIVE activates it with the
-	// campaign's other ads, unless it is paused through toggle-meta-ad-status.
-	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
-	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
-	// otherwise) and is READ before anything is created (409 when Meta reports it
-	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
-	// the new ad is confirmed ACTIVE, the old one is paused exactly as
+	// button, lead form, Instagram identity, Advantage+ creative setting and
+	// partner come from the campaign's recorded configuration, so they are not in
+	// the request. When that configuration names a partner (#1224), the ad names
+	// it too, Meta may hold the ad pending until the partner agrees, and the call
+	// needs global_marketing_ops on the project (403 without it, 503 when the role
+	// cannot be checked). The new ad has one image for every placement: a separate
+	// Stories image (#1167) can only be set at create. Refused with 400 before
+	// anything else unless the deployment sets META_AD_ADD_ENABLED to exactly
+	// "true" (off by default: it has not run against a live ad account). A
+	// MUTATION on a live paid campaign, guarded like toggle-meta-ad-status:
+	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
+	// and the campaign's write lock is held for the call. EVERYTHING THAT CAN BE
+	// REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's
+	// limits, a stored asset that is missing or of the wrong kind, a video while
+	// META_VIDEO_ENABLED is off, or on a lead form campaign while
+	// META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while
+	// META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign
+	// created to optimize for THRUPLAY, an image beside videos or a video beside
+	// images on one created to optimize for AD_RECALL_LIFT, a brief that is not
+	// approved, or has no event name or usable registration URL. 409: a brief
+	// whose approval was withdrawn during the call, an ADOPTED, carousel, boost or
+	// dynamic creative campaign, one made with several ad sets (metaConfig.adSets)
+	// without `ad_set_id`, an `ad_set_id` this service did not create for the
+	// campaign, one whose recorded configuration cannot be used (or needs a
+	// feature this deployment has off), a campaign or ad set Meta reports DELETED
+	// or ARCHIVED, under another ad account than the connection's, or with another
+	// objective than recorded, and an Instant Form that is not ACTIVE or not the
+	// connection's Page's. The new ad is created PAUSED. `activate` true then
+	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
+	// later toggle-campaign-status ACTIVE activates it with the campaign's other
+	// ads, unless it is paused through toggle-meta-ad-status. REPLACE:
+	// `replaces_ad_id` names an ad of the same ad set to pause once the new one is
+	// ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise)
+	// and is READ before anything is created (409 when Meta reports it under
+	// another ad set, campaign or account, or DELETED or ARCHIVED). After the new
+	// ad is confirmed ACTIVE, the old one is paused exactly as
 	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
 	// row; a failure of that pause is answered with toggle-meta-ad-status's status
 	// code (409 for a stale row) and a message that says the new ad WAS added and
@@ -3707,20 +3711,30 @@ type CampaignCreateInput struct {
 	// non-numeric instagramUserId, and any of the three with a non-string JSON
 	// type (null counts as absent) are refused here with a 400, before any job
 	// exists. An absent instagramUserId is not refused, but Meta will not publish
-	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
-	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
-	// strings `name`, `callToAction` and `description`. `name` names the variant's
-	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
-	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
-	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
-	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
-	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
-	// registration URL; omitted sends none. `description` is the article
-	// description, normalized like introText and cut to 300 characters; omitted
-	// sends an empty one. Refused with a 400 before any job exists: a value that
-	// is not a JSON string (null included), an unknown callToAction, two variants
-	// whose names match once normalized, and any callToAction while the deployment
-	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// an Instagram placement without it. META PARTNER (#1224):
+	// metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an
+	// Instagram account id), either or both, name a partner on every ad beside the
+	// connection's Page. Both need global_marketing_ops on the project (403
+	// without it; 503 when the role cannot be checked). Without the partner's
+	// permission Meta holds the ads pending and asks it. Refused with a 400 before
+	// any job exists: a value that is not a string of at most 20 digits, a
+	// partnerInstagramUserId equal to instagramUserId, either with format boost,
+	// or while META_PARTNERSHIP_ADS_ENABLED is not "true". The connection's own
+	// Page as partnerPageId fails the job with nothing created. LINKEDIN VARIANT
+	// NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
+	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed

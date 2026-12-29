@@ -49,7 +49,8 @@ func metaAdsAudienceEstimateMethod() {
 			"optimizationGoal, pixelId, conversionEvent, customConversionId, leadFormId, specialAdCategories, specialAdCategoryCountries and " +
 			"brandSafety. The EU DSA disclosures are not required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is " +
 			"\"true\". Gated on campaign_manager of {project_id}, like the create; targeting.customAudiences, " +
-			"targeting.excludedCustomAudiences, leadFormId, customConversionId, brandSafety.excludedPublisherListIds and the pixelId of " +
+			"targeting.excludedCustomAudiences, leadFormId, customConversionId, boostInstagramMedia, partnerPageId, " +
+			"partnerInstagramUserId, brandSafety.excludedPublisherListIds and the pixelId of " +
 			"a leads objective with a conversionEvent (and of the conversions objective while " +
 			"META_CONVERSIONS_PIXEL_ROLE_ENABLED is \"true\", #1171) also need " +
 			"global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked). Credentials " +

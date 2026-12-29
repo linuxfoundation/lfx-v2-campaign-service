@@ -101,6 +101,10 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return none, err
 	}
+	// Not part of the audience, but the service's role check counts it, so it is judged too (#1224).
+	if err := checkMetaPartner(cfg); err != nil {
+		return none, err
+	}
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
 		return none, err
 	}

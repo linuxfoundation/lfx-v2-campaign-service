@@ -266,3 +266,39 @@ func TestAddMetaAd_BriefMustBeApproved(t *testing.T) {
 		})
 	}
 }
+
+// An ad on a campaign whose create named a partner needs the create's role, before anything is claimed.
+func TestAddMetaAd_PartnerCampaignNeedsTheRole(t *testing.T) {
+	t.Setenv(constants.EnvMetaAdAddEnabled, "true")
+	const page, instagram = `{"CampaignID":"555","AdSetID":"888","PartnerPageID":"4242"}`, `{"CampaignID":"555","AdSetID":"888","PartnerInstagramUserID":"1784"}`
+	for name, tc := range map[string]struct {
+		result  string
+		checker *fakeMarketingOps
+		code    int // 0 is success
+		asked   int
+	}{
+		"no partner":             {`{"CampaignID":"555","AdSetID":"888"}`, &fakeMarketingOps{}, 0, 0},
+		"Page, denied":           {page, &fakeMarketingOps{}, 403, 1},
+		"Instagram, denied":      {instagram, &fakeMarketingOps{}, 403, 1},
+		"Page, granted":          {page, &fakeMarketingOps{allow: true}, 0, 1},
+		"Page, the check failed": {page, &fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, 503, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &metaAddDispatcher{add: metaAdded("PAUSED")}
+			s, repo := metaAddService(d)
+			s.SetMarketingOpsChecker(tc.checker)
+			repo.got.Result = []byte(tc.result)
+			_, err := s.AddMetaAd(ctxWithActor(testActor), metaAddPayload())
+			var forbidden *briefs.ForbiddenError
+			if tc.code == 0 && err != nil || tc.code == 403 && !errors.As(err, &forbidden) || tc.code == 503 && !isStatus(err, 503) {
+				t.Fatalf("AddMetaAd: %T %q, want %d", err, errMessage(err), tc.code)
+			}
+			if len(tc.checker.calls) != tc.asked {
+				t.Errorf("role checks = %v, want %d", tc.checker.calls, tc.asked)
+			}
+			if tc.code != 0 && (d.added != 0 || repo.claims != 0) {
+				t.Errorf("%d adds and %d claims after a refusal", d.added, repo.claims)
+			}
+		})
+	}
+}

@@ -55,6 +55,11 @@ type metaConfig struct {
 	// absent value is not refused here; a non-numeric one is (checkMetaPublishIdentity). The
 	// client sends it only when an Instagram placement is enabled (meta.UsesInstagram).
 	InstagramUserID string `json:"instagramUserId"`
+	// PartnerPageID and PartnerInstagramUserID name a partner on every creative, beside the connection's
+	// Page (#1224). Refused while META_PARTNERSHIP_ADS_ENABLED is not "true" (checkMetaPartner), and gated on
+	// global_marketing_ops (service.MetaMarketingOpsInputs): Meta may ask the partner for permission.
+	PartnerPageID          string `json:"partnerPageId,omitempty"`
+	PartnerInstagramUserID string `json:"partnerInstagramUserId,omitempty"`
 	// DSABeneficiary and DSAPayor are the EU DSA advertiser/payer disclosures, set on the ad
 	// set. Both are REQUIRED, and refused with a 400 when missing, whenever geoTargets include
 	// an EU territory (meta.DSATargets); a one-sided pair is always refused.
@@ -1262,6 +1267,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaPublishIdentity(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The partner gate and its rules (#1224), before any request.
+	if err := checkMetaPartner(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// The call-to-action and conversion event gates and allow-lists (#550), before any request.
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1431,8 +1440,11 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		Placements:      metaPlacements(cfg),
 		PixelID:         cfg.PixelID,
 		InstagramUserID: cfg.InstagramUserID,
-		DSABeneficiary:  cfg.DSABeneficiary,
-		DSAPayor:        cfg.DSAPayor,
+		// The partner as the caller sent it; the client checks it again (#1224). Gated above.
+		PartnerPageID:          cfg.PartnerPageID,
+		PartnerInstagramUserID: cfg.PartnerInstagramUserID,
+		DSABeneficiary:         cfg.DSABeneficiary,
+		DSAPayor:               cfg.DSAPayor,
 		// The RESOLVED variants (image bytes filled in), not cfg.Variants — cfg.Variants
 		// stays pristine for campaignFromMeta's snapshot and degraded-count check.
 		Variants: variants,
@@ -2012,7 +2024,7 @@ func metaRunStatus(status string) (string, error) {
 // Kept verbatim: Objective (refused by the client unless it names a known objective),
 // CallToAction, ConversionEvent, OptimizationGoal and Format (#550: refused unless allow-listed, so
 // only their casing can differ from what was sent), BoostPost and BoostInstagramMedia (#1136, #1202: refused unless a numeric post id),
-// InstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID,
+// InstagramUserID, PartnerPageID, PartnerInstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID,
 // StoryImageAssetID and VideoAssetID (stored asset keys; the snapshot guard reads them),
 // numbers, flags and dates. ImageBytes, StoryImageBytes, VideoBytes and their MIME types are json:"-" and
 // never reach the snapshot.
@@ -2426,6 +2438,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaPublishIdentity(cfg); err != nil {
 		return err
 	}
+	// The partner (#1224).
+	if err := checkMetaPartner(cfg); err != nil {
+		return err
+	}
 	// The call-to-action and conversion event (#550). A wrong-typed one is refused on its type by
 	// checkMetaStringFieldShape above, so it is never read here as absent.
 	if err := checkMetaCreativeOptions(cfg); err != nil {
@@ -2574,7 +2590,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
 // and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost", "boostInstagramMedia"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost", "boostInstagramMedia", "partnerPageId", "partnerInstagramUserId"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an

@@ -2869,7 +2869,7 @@ Before any write, in this order:
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
   carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
   So is a dynamic creative (`metaIsDynamicCreative`, #1154): Meta allows one ad in its ad set.
-  A custom conversion must be the result's too (#1139). A website leads snapshot (#1134) needs a
+  A custom conversion must be the result's too (#1139), and so must a partner (#1224). A website leads snapshot (#1134) needs a
   conversion event or a custom conversion in the result, and a lead form one must have neither.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.

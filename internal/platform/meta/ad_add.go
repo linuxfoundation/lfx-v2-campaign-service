@@ -136,16 +136,19 @@ func NormalizeAdAddCampaign(in CampaignInput) (CampaignInput, error) {
 		return invalid(err)
 	}
 	// Only the Instagram identity: the DSA disclosures are on the ad set, not the creative.
+	var err error
 	pid := PublishIdentity{InstagramUserID: in.InstagramUserID}
 	if err := CheckPublishIdentity(&pid); err != nil {
 		return unfit(err)
 	}
 	in.InstagramUserID = pid.InstagramUserID
+	if in.PartnerPageID, in.PartnerInstagramUserID, err = NormalizePartner(in, ""); err != nil {
+		return unfit(err)
+	}
 	if !UsesInstagram(in.Placements) {
 		in.InstagramUserID = ""
 	}
 	in.Objective = strings.ToLower(strings.TrimSpace(in.Objective))
-	var err error
 	if in.LeadFormID, err = NormalizeLeadForm(in.Objective, in.LeadFormID); err != nil {
 		return unfit(err)
 	}

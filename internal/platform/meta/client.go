@@ -2916,6 +2916,10 @@ type CampaignInput struct {
 	// creatives are unchanged. An absent value is not refused (CheckPublishIdentity).
 	// (Legacy Graph field name: instagram_actor_id.)
 	InstagramUserID string
+	// PartnerPageID and PartnerInstagramUserID are the partner every creative names beside the Page
+	// (metaConfig.partnerPageId and partnerInstagramUserId, #1224; partnership.go). Either is enough.
+	PartnerPageID          string
+	PartnerInstagramUserID string
 	// DSABeneficiary and DSAPayor are the EU Digital Services Act "advertiser" and
 	// "payer" disclosures set on the ad set. Meta holds the ad set unpublishable
 	// ("Please add Advertiser" / "Please add Payer") for EU targets until both are
@@ -3135,6 +3139,10 @@ type CampaignResult struct {
 	// "boost" when it promotes an existing post (#1136); empty for one ad per variant. The full count
 	// of either is one ad.
 	Format string `json:",omitempty"`
+	// PartnerPageID and PartnerInstagramUserID are the partner the campaign's creatives were made to name
+	// (#1224). Set on a partial result too.
+	PartnerPageID          string `json:",omitempty"`
+	PartnerInstagramUserID string `json:",omitempty"`
 	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
 	BoostedPostID string `json:",omitempty"`
 	// BoostedInstagramMediaID is the existing Instagram post it was made to promote instead (#1202).
@@ -3223,6 +3231,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if err := CheckBoost(in); err != nil {
+		return nil, err
+	}
+	if in.PartnerPageID, in.PartnerInstagramUserID, err = NormalizePartner(in, c.account.PageID); err != nil {
 		return nil, err
 	}
 	// A dynamic creative (#1154) takes the place of the variants.
@@ -3946,6 +3957,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		steps = append(steps, fmt.Sprintf("Campaign created: %s (%s, PAUSED)", campaignID, objectiveLabel(objective)))
 	}
+	if in.PartnerPageID != "" || in.PartnerInstagramUserID != "" {
+		steps = append(steps, partnerStep)
+	}
 
 	// Step 3: Ad set (budget, placements, and promoted object were validated up
 	// front, before the campaign was created).
@@ -4000,6 +4014,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			// On a partial result too: Meta may hold the ad set.
 			DynamicCreative:  in.DynamicCreative != nil,
 			OptimizationGoal: createdGoal,
+
+			PartnerPageID:          in.PartnerPageID,
+			PartnerInstagramUserID: in.PartnerInstagramUserID,
 		}
 	}
 
@@ -4999,6 +5016,7 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")
 	c.optOutCatalogProducts(creativeBody)
+	applyPartner(creativeBody, in)
 
 	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
 	if err != nil {
