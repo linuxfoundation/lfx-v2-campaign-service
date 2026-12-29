@@ -768,11 +768,12 @@ type Service interface {
 	// on campaign_manager of {project_id}, like the create;
 	// targeting.customAudiences, targeting.excludedCustomAudiences, leadFormId,
 	// customConversionId, brandSafety.excludedPublisherListIds and the pixelId of
-	// a leads objective with a conversionEvent also need global_marketing_ops, as
-	// on the create (403 without it, 503 when the role cannot be checked).
-	// Credentials resolve as for a create. 503 when Meta's answer is not usable.
-	// POST only because the targeting is a nested body: a pure read, nothing is
-	// persisted and nothing is written to Meta.
+	// a leads objective with a conversionEvent (and of the conversions objective
+	// while META_CONVERSIONS_PIXEL_ROLE_ENABLED is "true", #1171) also need
+	// global_marketing_ops, as on the create (403 without it, 503 when the role
+	// cannot be checked). Credentials resolve as for a create. 503 when Meta's
+	// answer is not usable. POST only because the targeting is a nested body: a
+	// pure read, nothing is persisted and nothing is written to Meta.
 	EstimateMetaAdsAudience(context.Context, *EstimateMetaAdsAudiencePayload) (res *MetaAdsAudienceEstimate, err error)
 	// Build a Meta Instant Form on the Facebook Page of the connection a Meta
 	// create for this project uses (#1149), with Meta POST

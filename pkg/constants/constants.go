@@ -1055,6 +1055,13 @@ const (
 	// against a live ad account.
 	EnvMetaWebsiteLeadsEnabled = "META_WEBSITE_LEADS_ENABLED"
 
+	// EnvMetaConversionsPixelRoleEnabled makes metaConfig.pixelId on the conversions objective need
+	// global_marketing_ops (#1171), as it does on a website leads campaign. Unlike the flags around it, it
+	// restricts: that objective needs a pixel or a custom conversion, which needs the role already, so with
+	// the exact value "true" a caller without the role cannot create a conversions campaign. Anything else
+	// leaves the pixel open, as before.
+	EnvMetaConversionsPixelRoleEnabled = "META_CONVERSIONS_PIXEL_ROLE_ENABLED"
+
 	// EnvMetaCustomConversionEnabled opts a deployment IN to metaConfig.customConversionId on the
 	// conversions and leads objectives (#1139): the ad set optimizes for that custom conversion instead of
 	// a pixel's event. It is the only flag the field needs. Only the exact value "true" enables it;

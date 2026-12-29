@@ -1137,6 +1137,16 @@ app:
     META_WEBSITE_LEADS_ENABLED:
       value: "false"
 
+    # Make metaConfig.pixelId on the conversions objective need global_marketing_ops
+    # (#1171), as it does on a website leads campaign: the create and the audience
+    # estimate answer 403 without the role, 503 when it cannot be checked. This flag
+    # restricts: conversions needs a pixel or a custom conversion (which needs the role
+    # already), so callers without the role can no longer create conversions campaigns.
+    # Set exactly "true" in lfx-v2-argocd only once self-serve tells them so. Any other
+    # value leaves the pixel open, as before.
+    META_CONVERSIONS_PIXEL_ROLE_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.customConversionId on the conversions and
     # leads objectives (#1139): the ad set optimizes for that custom conversion
     # instead of a pixel's event. The only flag the field needs. Off by default until

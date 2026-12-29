@@ -135,6 +135,12 @@ campaign optimizing for the event on the website. It is the only flag for the ev
 `META_CONVERSION_EVENT_ENABLED` covers only the conversions objective. The `pixelId` of such a create
 needs `global_marketing_ops`.
 
+`META_CONVERSIONS_PIXEL_ROLE_ENABLED` defaults to `"false"` too (#1171), but restricts instead of
+opening a feature: at exactly `"true"`, `metaConfig.pixelId` on the `conversions` objective needs
+`global_marketing_ops`. That objective needs a pixel or a custom conversion (which needs the role
+already), so callers without the role can then no longer create conversions campaigns. Turn it on only
+once self-serve tells them so.
+
 `META_CUSTOM_CONVERSION_ENABLED` is the same kind of gate, defaulting to `"false"` (#1139), for
 `metaConfig.customConversionId` on the `conversions` and `leads` objectives (the ad set optimizes for
 that custom conversion instead of a pixel's event). It is the only flag the field needs. The field needs

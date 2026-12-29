@@ -1005,6 +1005,16 @@ openssl rand -base64 32
   with a 400 before any job exists. The `pixelId` of such a create needs
   `global_marketing_ops`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_CONVERSIONS_PIXEL_ROLE_ENABLED` (default unset, i.e. OFF) — makes
+  `metaConfig.pixelId` on the `conversions` objective need
+  `global_marketing_ops` (#1171), as it does on a website leads campaign: 403
+  without the role, 503 when it cannot be checked, on the create and the
+  audience estimate. Unlike the flags around it, it restricts: `conversions`
+  needs a pixel or a custom conversion, which needs the role already, so
+  callers without the role can no longer create conversions campaigns. Only the
+  exact value `true` enables it; anything else leaves the pixel open. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay once
+  self-serve tells those callers.
 - `META_CUSTOM_CONVERSION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.customConversionId` on the `conversions` and
   `leads` objectives (#1139): the ad set optimizes for that custom conversion

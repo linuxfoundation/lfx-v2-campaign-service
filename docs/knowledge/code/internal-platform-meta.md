@@ -1458,7 +1458,8 @@ usable `PixelID`, before any request. A cost cap is allowed; a manual link-click
 `CampaignResult.ConversionEvent`, so the conversions metrics read counts it. The dispatcher gates it
 behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT_ENABLED`, and
 `service.MetaMarketingOpsInputs` puts its `pixelId` behind `global_marketing_ops` (the shared account
-lists every foundation's pixels); the conversions objective's `pixelId` is not gated. Without an
+lists every foundation's pixels); the conversions objective's `pixelId` is gated the same way only while
+`META_CONVERSIONS_PIXEL_ROLE_ENABLED` is `"true"` (#1171, default off). Without an
 event every leads request is as before. Not verified live: the ad set payload, and which events Meta
 takes for OUTCOME_LEADS (its developer pages do not list them).
 

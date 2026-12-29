@@ -125,6 +125,8 @@ func TestEstimateMetaAdsAudience_Errors(t *testing.T) {
 // the dispatcher runs; other targeting needs no role check.
 func TestEstimateMetaAdsAudience_SharedResourcesNeedMarketingOps(t *testing.T) {
 	t.Setenv(constants.EnvMetaAudienceEstimateEnabled, "true")
+	t.Setenv(constants.EnvMetaConversionsPixelRoleEnabled, "true") // #1171
+	pixel := map[string]any{"objective": "conversions", "pixelId": "4242"}
 	audiences := map[string]any{"targeting": map[string]any{"customAudiences": []any{"111"}}}
 	excluded := map[string]any{"targeting": map[string]any{"excludedCustomAudiences": []any{"111"}}}
 	form := map[string]any{"leadFormId": "555"}
@@ -143,6 +145,8 @@ func TestEstimateMetaAdsAudience_SharedResourcesNeedMarketingOps(t *testing.T) {
 		{"lead form denied", form, &fakeMarketingOps{}, "403"},
 		{"custom conversion denied", custom, &fakeMarketingOps{}, "403"},
 		{"custom conversion, check failed", custom, &fakeMarketingOps{err: errors.New("nats down")}, "503"},
+		{"conversions pixel denied", pixel, &fakeMarketingOps{}, "403"},
+		{"conversions pixel, check failed", pixel, &fakeMarketingOps{err: errors.New("nats down")}, "503"},
 		{"block lists denied", lists, &fakeMarketingOps{}, "403"},
 		{"check failed", audiences, &fakeMarketingOps{err: errors.New("nats down")}, "503"},
 		{"no checker", audiences, nil, "503"},

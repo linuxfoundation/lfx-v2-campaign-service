@@ -14,6 +14,7 @@ import (
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // fakeMarketingOps records each check and answers with a fixed verdict.
@@ -225,6 +226,8 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		"ageMin": 25, "customAudiences": []any{"111"}, "excludedCustomAudiences": []any{"222"}}}}
 	metaLeadForm := map[string]any{"metaConfig": map[string]any{"objective": "leads", "leadFormId": "1234567890"}}
 	metaWebsiteLeads := map[string]any{"metaConfig": map[string]any{"objective": "leads", "conversionEvent": "LEAD", "pixelId": "1234567890"}}
+	t.Setenv(constants.EnvMetaConversionsPixelRoleEnabled, "true") // #1171
+	metaConversionsPixel := map[string]any{"metaConfig": map[string]any{"objective": "conversions", "pixelId": "1234567890"}}
 	metaCustomConversion := map[string]any{"metaConfig": map[string]any{"objective": "conversions", "customConversionId": "7788"}}
 	metaAgeOnly := map[string]any{"metaConfig": map[string]any{"targeting": map[string]any{"ageMin": 25, "genders": []any{"male"}}}}
 	googleAndMeta := map[string]any{
@@ -280,6 +283,10 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		{"a website leads pixel is checked", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{}, testActor, "403", 1, "pixelId"},
 		{"marketing ops may send a website leads pixel", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
 		{"a failed check on a website leads pixel is unavailable", []string{"meta-ads"}, metaWebsiteLeads,
+			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
+		{"a conversions pixel is checked", []string{"meta-ads"}, metaConversionsPixel, &fakeMarketingOps{}, testActor, "403", 1, "pixelId"},
+		{"marketing ops may send a conversions pixel", []string{"meta-ads"}, metaConversionsPixel, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
+		{"a failed check on a conversions pixel is unavailable", []string{"meta-ads"}, metaConversionsPixel,
 			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
 		{"a meta custom conversion is checked", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{}, testActor, "403", 1, "customConversionId"},
 		{"marketing ops may send a meta custom conversion", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
@@ -442,8 +449,9 @@ func TestMetaMarketingOpsInputs_CaseVariantThenNullLeadForm(t *testing.T) {
 }
 
 // TestMetaMarketingOpsInputs_WebsiteLeadsPixel (#1134): a pixel names a resource of the shared Meta
-// ad account, and is gated on a website leads campaign only; the conversions objective is unchanged.
+// ad account, and is gated on a website leads campaign. The conversions objective has its own flag (#1171).
 func TestMetaMarketingOpsInputs_WebsiteLeadsPixel(t *testing.T) {
+	t.Setenv(constants.EnvMetaConversionsPixelRoleEnabled, "")
 	for cfg, want := range map[string]string{
 		`{"metaConfig":{"objective":"leads","conversionEvent":"LEAD","pixelId":"111"}}`:                  "pixelId",
 		`{"metaConfig":{"objective":" LEADS ","conversionEvent":"lead","pixelId":111}}`:                  "pixelId",
@@ -461,9 +469,36 @@ func TestMetaMarketingOpsInputs_WebsiteLeadsPixel(t *testing.T) {
 	}
 }
 
+// TestMetaMarketingOpsInputs_ConversionsPixel (#1171): only the exact flag value "true" gates the
+// conversions pixel, and it changes nothing on the other objectives.
+func TestMetaMarketingOpsInputs_ConversionsPixel(t *testing.T) {
+	for cfg, wantOn := range map[string]string{
+		`{"metaConfig":{"objective":"conversions","pixelId":"111"}}`:                          "pixelId",
+		`{"metaConfig":{"objective":" Conversions ","pixelId":111}}`:                          "pixelId",
+		`{"metaConfig":{"objective":"conversions","pixelId":" "}}`:                            "pixelId",
+		`{"metaConfig":{"objective":"conversions","PixelId":"111","pixelId":null}}`:           "pixelId",
+		`{"metaConfig":{"Objective":"conversions","objective":null,"pixelId":"111"}}`:         "pixelId",
+		`{"metaConfig":{"objective":"conversions","conversionEvent":"LEAD","pixelId":"111"}}`: "pixelId",
+		`{"metaConfig":{"objective":"conversions","pixelId":""}}`:                             "",
+		`{"metaConfig":{"objective":"conversions","pixelId":null}}`:                           "",
+		`{"metaConfig":{"objective":"conversions"}}`:                                          "",
+		`{"metaConfig":{"objective":"traffic","pixelId":"111"}}`:                              "",
+		`{"metaConfig":{"objective":"leads","pixelId":"111"}}`:                                "",
+		`{"metaConfig":{"pixelId":"111"}}`:                                                    "",
+	} {
+		for flag, want := range map[string]string{"true": wantOn, "": "", "false": "", "TRUE": "", "1": ""} {
+			t.Setenv(constants.EnvMetaConversionsPixelRoleEnabled, flag)
+			if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
+				t.Errorf("flag %q: MetaMarketingOpsInputs(%s) = %q, want %q", flag, cfg, got, want)
+			}
+		}
+	}
+}
+
 // TestMetaMarketingOpsInputs_CustomConversion (#1139): a custom conversion names a resource of the
 // shared Meta ad account on any objective, and does not change the gate on the conversions pixelId.
 func TestMetaMarketingOpsInputs_CustomConversion(t *testing.T) {
+	t.Setenv(constants.EnvMetaConversionsPixelRoleEnabled, "")
 	for cfg, want := range map[string]string{
 		`{"metaConfig":{"objective":"conversions","customConversionId":"77"}}`:                 "customConversionId",
 		`{"metaConfig":{"objective":"leads","customConversionId":"77"}}`:                       "customConversionId",
