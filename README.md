@@ -687,8 +687,9 @@ openssl rand -base64 32
   read against a live account. The chart sets it to `"false"`.
 - `META_EXTENDED_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the extended Meta metrics read (#987): the Insights request
-  also asks for `reach`, `frequency` and `actions`, and the metrics response
-  carries `reach`, `frequency`, `landing_page_views` and, for a campaign
+  also asks for `reach`, `frequency`, `actions` and
+  `video_thruplay_watched_actions` (#1201), and the metrics response carries
+  `reach`, `frequency`, `landing_page_views`, `thruplays` and, for a campaign
   created with an instant form, `leads` (on-Facebook leads). A value that
   cannot be read is left out. Only the exact value `true` enables it; anything
   else keeps the request and response as before. Read-only, but the action

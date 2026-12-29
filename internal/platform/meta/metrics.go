@@ -80,13 +80,16 @@ type CampaignMetrics struct {
 	Frequency        *float64 `json:"frequency,omitempty"`
 	LandingPageViews *int64   `json:"landingPageViews,omitempty"`
 	OnFacebookLeads  *int64   `json:"onFacebookLeads,omitempty"`
+	// ThruPlays (#1201) is set on the same terms, and is nil when Meta lists none, which it does both for
+	// none and for ads without a video.
+	ThruPlays *int64 `json:"thruPlays,omitempty"`
 }
 
 // MetricsOptions are the optional parts of a campaign metrics read.
 type MetricsOptions struct {
 	// ConversionActionType, when set, is counted into Conversions (ConversionActionType).
 	ConversionActionType string
-	// Extended also reads reach, frequency and the landing page view and on-Facebook lead actions.
+	// Extended also reads reach, frequency, ThruPlays and the landing page view and on-Facebook lead actions.
 	Extended bool
 }
 
@@ -126,6 +129,8 @@ type insightsResponse struct {
 		// Reach and Frequency are present only when the extended read asked for them.
 		Reach     json.RawMessage `json:"reach"`
 		Frequency json.RawMessage `json:"frequency"`
+		// ThruPlays is an AdsActionStats list like Actions, on the same request.
+		ThruPlays json.RawMessage `json:"video_thruplay_watched_actions"`
 	} `json:"data"`
 }
 
@@ -217,7 +222,7 @@ func findAction(raw json.RawMessage, actionType string) (total float64, found bo
 // extendedMetrics fills m's extended fields from an Insights row. A value that cannot be read
 // leaves its field nil: these are additions, and never fail a read whose counters are good. (A
 // repeated key anywhere in the body does fail the read, before this: see ReadCampaignMetrics.)
-func extendedMetrics(m *CampaignMetrics, reach, frequency, actions json.RawMessage) {
+func extendedMetrics(m *CampaignMetrics, reach, frequency, actions, thruPlays json.RawMessage) {
 	var s string
 	if json.Unmarshal(reach, &s) == nil && s != "" {
 		if n, err := parseMetricInt(s); err == nil {
@@ -236,6 +241,26 @@ func extendedMetrics(m *CampaignMetrics, reach, frequency, actions json.RawMessa
 	if v, _, err := findAction(actions, actionOnFacebookLead); err == nil {
 		m.OnFacebookLeads = wholeCount(v)
 	}
+	if v, found := soleActionValue(thruPlays); found {
+		m.ThruPlays = wholeCount(v)
+	}
+}
+
+// soleActionValue is the value of an AdsActionStats list with exactly one entry. Meta's reference
+// types video_thruplay_watched_actions as such a list but names no action_type for it, so the entry
+// is not picked by type: with several there is no saying which one is the ThruPlay count, or whether
+// they add up, and none is reported.
+func soleActionValue(raw json.RawMessage) (float64, bool) {
+	var entries []actionStat
+	if json.Unmarshal(raw, &entries) != nil || len(entries) != 1 {
+		return 0, false
+	}
+	var at string
+	if json.Unmarshal(entries[0].ActionType, &at) != nil || strings.TrimSpace(at) == "" {
+		return 0, false
+	}
+	v, found, err := findAction(raw, at)
+	return v, err == nil && found
 }
 
 // wholeCount is v as a count, nil when it is not a whole number an int64 holds exactly.
@@ -316,6 +341,9 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 	}
 	if actionType != "" || opts.Extended {
 		fields += ",actions"
+	}
+	if opts.Extended {
+		fields += ",video_thruplay_watched_actions"
 	}
 	path := "/" + id + "/insights?fields=" + fields + "&date_preset=" + preset
 	var resp insightsResponse
@@ -401,7 +429,7 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 	}
 	// A row without impressions is no delivery, the same as an empty list.
 	if opts.Extended && impressions > 0 {
-		extendedMetrics(m, row.Reach, row.Frequency, row.Actions)
+		extendedMetrics(m, row.Reach, row.Frequency, row.Actions, row.ThruPlays)
 	}
 	return m, nil
 }
