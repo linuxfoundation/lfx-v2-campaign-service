@@ -154,7 +154,8 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `global_marketing_ops`.
 
 `META_MORE_OPTIMIZATION_GOALS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1159): it opts a
-cluster in to the goals that flag does not cover, on traffic, awareness and leads with an Instant Form. Off, a
+cluster in to the goals that flag does not cover, except `VALUE`, on traffic, awareness, conversions and leads with
+an Instant Form. Off, a
 create carrying one is refused with a 400 before any job exists. See
 [internal/platform/meta](../code/internal-platform-meta.md).
 

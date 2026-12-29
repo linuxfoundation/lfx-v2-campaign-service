@@ -4198,7 +4198,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid cap, Reddit MANUAL_BIDDING CPC on the ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
-			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +
+			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, COST_CAP " +
+			"or LOWEST_COST_WITH_MIN_ROAS, " +
 			"Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not " +
 			"cover, is the exception: a SEARCH campaign this service creates " +
 			"defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — " +

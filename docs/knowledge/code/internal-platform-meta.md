@@ -479,7 +479,7 @@ billing_events, the bid amount is for each occurrence, and has a minimum value 1
 AND `billing_event == LINK_CLICKS` AND `optimization_goal == LINK_CLICKS` (`AdSetBid.CPCBidCap`).
 An impression-billed cap is a CPM, `CLICKS` billing is any click rather than a link click,
 `COST_CAP` is a target average. **An AUTOMATIC create sends `billing_event: IMPRESSIONS` and
-`bid_strategy: LOWEST_COST_WITHOUT_CAP`** (`COST_CAP` with a cost cap, #1038), which is refused (409) until an operator moves its ad
+`bid_strategy: LOWEST_COST_WITHOUT_CAP`** (`COST_CAP` with a cost cap, #1038; `LOWEST_COST_WITH_MIN_ROAS` with a minimum ROAS, #1187), which is refused (409) until an operator moves its ad
 set to a link-click bid cap; a MANUAL create (`CampaignInput.BidCap`, below) produces the bid cap
 this write accepts.
 
@@ -1090,7 +1090,7 @@ against a live account. Tests: `monitor_conversions_test.go`.
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
 `BidCap` zero is AUTOMATIC: `billing_event` `IMPRESSIONS` with `LOWEST_COST_WITHOUT_CAP` and no
-`bid_amount`, or `COST_CAP` when `CostCap` is set (see Cost cap below). A positive `BidCap` is MANUAL: the ad set is
+`bid_amount`, `COST_CAP` when `CostCap` is set, or `LOWEST_COST_WITH_MIN_ROAS` when `MinROAS` is (see Cost cap and Value bidding below). A positive `BidCap` is MANUAL: the ad set is
 created as a link-click bid cap — `bid_strategy` `LOWEST_COST_WITH_BID_CAP`, `billing_event`
 `LINK_CLICKS`, `bid_amount` in minor units — the one shape `AdSetBid.CPCBidCap` (and so the bid
 lever) reads as a max CPC. Both checks run before the first mutating call: the objective must
@@ -1409,7 +1409,8 @@ a single video, and AD_RECALL_LIFT with images and videos mixed. `CampaignResult
 chosen goal when the run created the ad set, and `AddMetaAd` applies the same rule to a new ad from that result
 (the goal and each ad's `VideoID`), never from the config snapshot, which update-campaign can replace. The audience estimate sends the chosen goal and promoted object. The
 dispatcher gates these goals behind `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default off) alone
-(`IsTrafficClickGoal` tells the two sets apart). Left out: VALUE, EVENT_RESPONSES, PAGE_LIKES, and THRUPLAY on
+(`IsTrafficClickGoal` tells the two sets apart), and with them the conversions objective's own OFFSITE_CONVERSIONS,
+which changes nothing sent. VALUE has a third flag (`IsValueGoal`, see Value bidding). Left out: EVENT_RESPONSES, PAGE_LIKES, and THRUPLAY on
 engagement, whose destination type is in limited beta. Not verified live.
 
 `CampaignInput.FrequencyCap` (`metaConfig.frequencyCap`, gap 18: `maxImpressions` per person every

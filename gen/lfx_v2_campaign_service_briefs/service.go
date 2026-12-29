@@ -867,33 +867,33 @@ type Service interface {
 	// per link click, LinkedIn CPC with optimizationTargetType NONE and unitCost —
 	// so it can be re-bid here. One created with AUTOMATIC bidding (the default)
 	// is refused (409) until an operator moves it to a manual per-click bid in the
-	// platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or
-	// COST_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE
-	// ADS, which `bidding` does not cover, is the exception: a SEARCH campaign
-	// this service creates defaults to MANUAL_CPC, so the guard is expected to
-	// pass there without any operator change — while a Demand Gen, Performance
-	// Max, Video or Display campaign defaults to an automated strategy and is
-	// refused. Either way the guard decides on what the platform REPORTS, never on
-	// what was created. On every adapter the amount is in the AD ACCOUNT's own
-	// currency, not USD, and this service converts nothing; the LinkedIn adapter
-	// writes it in the currency the campaign's current unitCost reports and
-	// refuses (409) a campaign whose bid currency is unreported or malformed.
-	// Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a
-	// campaign on any other platform is refused with 400. **409** when the change
-	// is refused BEFORE the platform is written, so nothing has changed: the
-	// campaign is unprovisioned; it belongs to a different ad account than the
-	// project's connection now resolves to, or does not record which ad account it
-	// was created under; its bid strategy is automated, a target, or unreported;
-	// or the bid could not be addressed (no recorded ad group, ad set or line
-	// item, one reporting another campaign or deleted, or one bidding in a unit
-	// other than `bid_type`). None is retryable. **400** for a request fault: a
-	// non-positive, non-finite or out-of-range bid, an unknown bid type, a
-	// platform with no bid-write capability wired, or a bid the campaign's
-	// platform refuses on its own minimum or maximum — the response names what it
-	// was. **503** when the platform could not be reached or did not confirm —
-	// including a throttled Meta, X or LinkedIn write, which is never retried
-	// in-call; the row is unchanged. Setting the same bid twice converges, but
-	// verify the bid in the ad platform before retrying.
+	// platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP,
+	// COST_CAP or LOWEST_COST_WITH_MIN_ROAS, Reddit BIDLESS, X AUTO, LinkedIn
+	// WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not cover, is
+	// the exception: a SEARCH campaign this service creates defaults to
+	// MANUAL_CPC, so the guard is expected to pass there without any operator
+	// change — while a Demand Gen, Performance Max, Video or Display campaign
+	// defaults to an automated strategy and is refused. Either way the guard
+	// decides on what the platform REPORTS, never on what was created. On every
+	// adapter the amount is in the AD ACCOUNT's own currency, not USD, and this
+	// service converts nothing; the LinkedIn adapter writes it in the currency the
+	// campaign's current unitCost reports and refuses (409) a campaign whose bid
+	// currency is unreported or malformed. Google Ads, Microsoft Advertising,
+	// Reddit, Meta, X and LinkedIn today: a campaign on any other platform is
+	// refused with 400. **409** when the change is refused BEFORE the platform is
+	// written, so nothing has changed: the campaign is unprovisioned; it belongs
+	// to a different ad account than the project's connection now resolves to, or
+	// does not record which ad account it was created under; its bid strategy is
+	// automated, a target, or unreported; or the bid could not be addressed (no
+	// recorded ad group, ad set or line item, one reporting another campaign or
+	// deleted, or one bidding in a unit other than `bid_type`). None is retryable.
+	// **400** for a request fault: a non-positive, non-finite or out-of-range bid,
+	// an unknown bid type, a platform with no bid-write capability wired, or a bid
+	// the campaign's platform refuses on its own minimum or maximum — the response
+	// names what it was. **503** when the platform could not be reached or did not
+	// confirm — including a throttled Meta, X or LinkedIn write, which is never
+	// retried in-call; the row is unchanged. Setting the same bid twice converges,
+	// but verify the bid in the ad platform before retrying.
 	UpdateCampaignBid(context.Context, *UpdateCampaignBidPayload) (res *Campaign, err error)
 	// REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create
 	// (#666), then record it on the row's config snapshot. LinkedIn, Reddit (#903,

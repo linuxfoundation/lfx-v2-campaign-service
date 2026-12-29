@@ -71,7 +71,7 @@ type metaConfig struct {
 	// dispatch failure, not a synchronous 4xx on the campaign request. Left 0 → derived.
 	CurrencyOffset int64 `json:"currencyOffset"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (LOWEST_COST_WITHOUT_CAP, or COST_CAP with CostCap); manual creates a link-click bid cap — see metaBidPlan.
+	// (LOWEST_COST_WITHOUT_CAP, COST_CAP with CostCap or LOWEST_COST_WITH_MIN_ROAS with MinROAS); manual creates a link-click bid cap — see metaBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
 	// CallToAction is the button on every ad (#550), meta.NormalizeCallToAction's allow-list;
 	// empty keeps LEARN_MORE. Refused while META_CALL_TO_ACTION_ENABLED is not "true".
@@ -111,8 +111,8 @@ type metaConfig struct {
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`
 	// OptimizationGoal is the ad set's optimization goal, one meta.NormalizeOptimizationGoal accepts for
 	// the objective; empty keeps the objective's own goal. LINK_CLICKS and LANDING_PAGE_VIEWS (#550, gap
-	// 11) need META_OPTIMIZATION_GOAL_ENABLED "true", every other goal (#1159)
-	// META_MORE_OPTIMIZATION_GOALS_ENABLED. Refused with manual bidding unless LINK_CLICKS (metaBidPlan),
+	// 11) need META_OPTIMIZATION_GOAL_ENABLED "true", VALUE (#1187) META_VALUE_BIDDING_ENABLED, every other
+	// goal (#1159) META_MORE_OPTIMIZATION_GOALS_ENABLED. Refused with manual bidding unless LINK_CLICKS (metaBidPlan),
 	// and beside what checkMetaGoalOptions refuses.
 	OptimizationGoal string `json:"optimizationGoal"`
 	// FrequencyCap is the awareness ad set's impressions-per-person cap (#550, gap 18),
