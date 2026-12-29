@@ -1213,8 +1213,22 @@ schedule (Meta requires standard pacing; a schedule sends `day_parting`) or the 
 (reach is not on Meta's list of compatible objectives). `costCapMinorUnits` refuses one finer than
 the currency's minor unit after the account read and before the first write. Meta does not document
 which optimization goals are compatible, nor a budget minimum, so a paused live create must confirm
-each objective before the flag is turned on. Minimum ROAS is not built: it needs the `VALUE` goal,
-purchase values from the pixel and an eligible account.
+each objective before the flag is turned on.
+
+## Value bidding (`value_bidding.go`, #1187)
+
+`optimizationGoal` `VALUE` on the conversions objective aims for the highest total purchase value.
+`CheckValueGoal` allows it only for a pixel's `PURCHASE` event: not with a custom conversion or another
+event. `CampaignInput.MinROAS`, a ratio, adds a floor: `bid_strategy: LOWEST_COST_WITH_MIN_ROAS` and
+`bid_constraints: {"roas_average_floor": ratio × 10000}`, with no `bid_amount`. `CheckMinROAS` refuses,
+before any request, one without `VALUE`, outside 0.01 to 1000, or finer than 0.0001. `VALUE` refuses a cost
+cap, which Meta's pages do not pair with it; a manual bid is refused on conversions already, and dynamic
+creative takes only `OFFSITE_CONVERSIONS`. The dispatcher gates both behind `META_VALUE_BIDDING_ENABLED`
+(default off) alone. `CPCBidCap` is false for such an ad set, so the bid lever refuses it.
+
+Left to Meta: an ad schedule beside the floor, which its pages do not mention, and the ad account's access
+to value optimization, whose field they do not name. The audience estimate asks for the `VALUE` goal and
+does not read `minRoas`. Not verified live.
 
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 

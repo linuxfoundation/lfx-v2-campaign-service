@@ -1241,6 +1241,17 @@ app:
     # treated as off.
     META_COST_CAP_ENABLED:
       value: "false"
+    # Opts this deployment IN to metaConfig.optimizationGoal VALUE and
+    # metaConfig.minRoas (#1187): a conversions ad set that aims for the
+    # highest total purchase value, with an optional floor on the return on
+    # ad spend. Off by default until one paused create passes on the live ad
+    # account, which needs Meta's access to value optimization and purchase
+    # values from the pixel; set exactly "true" in lfx-v2-argocd. While off, a
+    # create carrying either is refused with a 400 before any job exists. It
+    # names no account resource. Any value other than "true" is treated as
+    # off.
+    META_VALUE_BIDDING_ENABLED:
+      value: "false"
 
     # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
     # targeting brand_safety_content_filter_levels and

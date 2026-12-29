@@ -134,6 +134,8 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	q.goal = params.OptimizationGoal
 	if g, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal); err != nil {
 		return nil, err
+	} else if err := CheckValueGoal(g, event, customConversion); err != nil {
+		return nil, err
 	} else if g != "" {
 		q.goal = g
 		q.promotedObject = goalPromotedObject(objective, g, pageID, q.promotedObject)

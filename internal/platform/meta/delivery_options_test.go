@@ -48,7 +48,7 @@ func TestCreateCampaign_OptimizationGoalRefusalsSendNothing(t *testing.T) {
 	for _, tc := range []struct{ name, objective, goal, want string }{
 		{"on awareness", "awareness", "LANDING_PAGE_VIEWS", `metaConfig.optimizationGoal: "LANDING_PAGE_VIEWS" is not one of REACH, IMPRESSIONS, AD_RECALL_LIFT, THRUPLAY`},
 		{"on leads", "leads", "LANDING_PAGE_VIEWS", `objective is "leads"`},
-		{"on conversions", "conversions", "LINK_CLICKS", `objective is "conversions"`},
+		{"on conversions", "conversions", "LINK_CLICKS", `"LINK_CLICKS" is not one of OFFSITE_CONVERSIONS, VALUE`},
 		{"unknown goal", "traffic", "THRUPLAY", `metaConfig.optimizationGoal: "THRUPLAY" is not one of LINK_CLICKS, LANDING_PAGE_VIEWS, REACH, IMPRESSIONS`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

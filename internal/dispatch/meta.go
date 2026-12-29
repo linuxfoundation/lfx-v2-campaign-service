@@ -153,6 +153,10 @@ type metaConfig struct {
 	// the bidding object's choice. Refused by meta.CheckCostCap's rules, and while
 	// META_COST_CAP_ENABLED is not "true" (checkMetaCostCap).
 	CostCap *float64 `json:"costCap,omitempty"`
+	// MinROAS is the lowest return on ad spend to accept (#1187), a ratio: the ad set is created with
+	// bid_strategy LOWEST_COST_WITH_MIN_ROAS. Null or absent sends none. Refused by meta.CheckMinROAS's
+	// rules, which need optimizationGoal VALUE, and while META_VALUE_BIDDING_ENABLED is not "true".
+	MinROAS *float64 `json:"minRoas,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
 	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
@@ -226,15 +230,21 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		}
 	}
 	if strings.TrimSpace(cfg.OptimizationGoal) != "" {
-		// The goals of #1159 have their own flag, and only that one.
+		// The goals of #1159 have their own flag, as VALUE does (#1187), and only that one.
 		env := constants.EnvMetaMoreOptimizationGoalsEnabled
-		if meta.IsTrafficClickGoal(cfg.OptimizationGoal) {
+		switch {
+		case meta.IsTrafficClickGoal(cfg.OptimizationGoal):
 			env = constants.EnvMetaOptimizationGoalEnabled
+		case meta.IsValueGoal(cfg.OptimizationGoal):
+			env = constants.EnvMetaValueBiddingEnabled
 		}
 		if os.Getenv(env) != "true" {
 			return metaCreativeOptionDisabled("optimizationGoal", env)
 		}
 		if _, err := meta.NormalizeOptimizationGoal(cfg.Objective, cfg.LeadFormID, cfg.OptimizationGoal); err != nil {
+			return err
+		}
+		if err := meta.CheckValueGoal(cfg.OptimizationGoal, cfg.ConversionEvent, cfg.CustomConversionID); err != nil {
 			return err
 		}
 	}
@@ -1320,6 +1330,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaGoalOptions(cfg, cfg.FrequencyCap, cfg.CostCap); err != nil {
 		return nil, notCreated(err)
 	}
+	// The minimum ROAS gate and its rules (#1187), before any Meta request.
+	if err := checkMetaMinROAS(cfg.OptimizationGoal, cfg.MinROAS); err != nil {
+		return nil, notCreated(err)
+	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1439,6 +1453,7 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// (#835). Gated above.
 		SpendCap:    cfg.SpendCap,
 		CostCap:     cfg.CostCap, // checked again by the client (#1038); gated above
+		MinROAS:     cfg.MinROAS, // checked again by the client (#1187); gated above
 		BrandSafety: cfg.BrandSafety,
 		// The special ad category; the client checks it again (#1029). Gated above.
 		SpecialAdCategories:        cfg.SpecialAdCategories,
@@ -2524,6 +2539,14 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	}
 	// What the chosen optimization goal cannot be combined with (#1159), on the caps decoded above.
 	if err := checkMetaGoalOptions(cfg, fc, costCap); err != nil {
+		return err
+	}
+	// The minimum ROAS (#1187): decoded on its own for the same reason.
+	minROAS, err := decodeMetaNumber(config, "minRoas", "a ratio of purchase value to spend")
+	if err != nil {
+		return err
+	}
+	if err := checkMetaMinROAS(cfg.OptimizationGoal, minROAS); err != nil {
 		return err
 	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
