@@ -277,9 +277,15 @@ type Service interface {
 	// field while META_AD_SETS_ENABLED is not "true". The campaign's recorded
 	// budget is the sum. Changing a budget or the targeting, or adding an ad, then
 	// names the ad set (ad_set_id); an end date goes to all; the shared bid is
-	// changed in Meta Ads Manager. So is a metaConfig.frequencyCap on an objective
-	// other than awareness, with maxImpressions or intervalDays outside 1-90, or
-	// while META_FREQUENCY_CAP_ENABLED is not "true". So is a
+	// changed in Meta Ads Manager. metaConfig.campaignBudget true (#1205) puts
+	// budget, daily or lifetime, and the bid strategy on the campaign, and Meta
+	// shares the budget out across its ad sets; adSets entries then carry no
+	// budget, and the campaign's recorded budget is the one amount. Not a boolean,
+	// without a positive budget, beside spendCap, adSchedule, frequencyCap or a
+	// budget on an adSets entry, or while META_CAMPAIGN_BUDGET_ENABLED is not
+	// "true", it is a synchronous 400. So is a metaConfig.frequencyCap on an
+	// objective other than awareness, with maxImpressions or intervalDays outside
+	// 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a
 	// metaConfig.attributionSetting (#964: the conversions ad set's
 	// attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1,
 	// engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective
@@ -745,18 +751,22 @@ type Service interface {
 	// not create), the amount must be above that ad set's cost cap and, when
 	// daily, at least 5 times its link-click bid cap (400), and the campaign's
 	// recorded budget becomes the sum (500 when Meta took the amount but the
-	// record cannot be updated). `ad_set_id` on another platform is 400. AMOUNT
-	// ONLY — never the pacing model. `budget_type` must be the pacing the campaign
-	// ALREADY has upstream; a request naming the other one is refused (409) rather
-	// than translated. Switching a live campaign between daily pacing and a
-	// whole-flight cap reinterprets everything it has already spent against, and
-	// the platforms do not even name the same two ideas (Google has no LIFETIME
-	// period; its counterpart, CUSTOM_PERIOD, is a narrower thing). Change the
-	// pacing in the ad platform, then set the amount here. The amount is in the AD
-	// ACCOUNT's own currency, not USD, and this service neither knows nor converts
-	// it. Google Ads, LinkedIn, Meta, Microsoft Advertising, Reddit and X today: a
-	// campaign on any other platform is refused with 400. Budget writing is added
-	// per platform, because each platform's budget model is its own deliberate
+	// record cannot be updated). `ad_set_id` on another platform is 400. A Meta
+	// campaign made with metaConfig.campaignBudget has its budget on the campaign:
+	// the change is written there and `ad_set_id` is a 409. The amount must be
+	// above every ad set's cost cap and, when daily, at least 5 times the
+	// link-click bid cap (400). AMOUNT ONLY — never the pacing model.
+	// `budget_type` must be the pacing the campaign ALREADY has upstream; a
+	// request naming the other one is refused (409) rather than translated.
+	// Switching a live campaign between daily pacing and a whole-flight cap
+	// reinterprets everything it has already spent against, and the platforms do
+	// not even name the same two ideas (Google has no LIFETIME period; its
+	// counterpart, CUSTOM_PERIOD, is a narrower thing). Change the pacing in the
+	// ad platform, then set the amount here. The amount is in the AD ACCOUNT's own
+	// currency, not USD, and this service neither knows nor converts it. Google
+	// Ads, LinkedIn, Meta, Microsoft Advertising, Reddit and X today: a campaign
+	// on any other platform is refused with 400. Budget writing is added per
+	// platform, because each platform's budget model is its own deliberate
 	// decision, and the refusals below are the union of what those models can
 	// refuse — a platform whose model has no analogue of a given refusal simply
 	// never raises it (LinkedIn budgets are fields on the campaign and cannot be
@@ -8730,7 +8740,8 @@ type UpdateCampaignBudgetPayload struct {
 	BudgetType string
 	// META ONLY (#1163): the ad set whose budget to change, one this service
 	// created for the campaign. Required on a campaign with several ad sets (409
-	// without it); omit it on any other.
+	// without it), unless the campaign holds the budget
+	// (metaConfig.campaignBudget, 409 with it); omit it on any other.
 	AdSetID *string
 }
 

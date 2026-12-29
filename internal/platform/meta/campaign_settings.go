@@ -24,9 +24,9 @@ var ErrAdSetNotInCampaign = errors.New("meta: the recorded ad set belongs to a d
 // adoption read, the campaign-only fields (objective, daily_budget, lifetime_budget,
 // bid_strategy) are load-bearing: they make Graph refuse a node that is not a campaign, so an ad
 // set or ad id stored as a campaign id cannot be read back as one. The campaign-level budget
-// itself is NOT interpreted: the create path puts the budget on the ad set, and a campaign that
-// holds one (Campaign Budget Optimization) shares it across ad sets, so it is not the recorded
-// ad-set budget's counterpart — the readback reports the ad-set budget `unknown` instead.
+// itself is returned as read (CampaignSettings.Budget). The dispatcher uses it only for a campaign
+// created with a campaign budget (#1205); otherwise the create put the budget on the ad set, and a
+// budget the campaign holds is not its counterpart.
 const settingsCampaignFields = "id,name,status,account_id,objective,daily_budget,lifetime_budget,bid_strategy"
 
 // settingsAdSetFields is the ad set field set the readback asks for: the budget, flight and bid
@@ -56,6 +56,8 @@ type CampaignSettings struct {
 	// GET /{id} is NOT account-scoped, so this is the only provenance proof the read carries and
 	// the dispatcher compares it with the row's recorded account.
 	AccountID string
+	// Budget is the budget and bid strategy the campaign itself holds. Its AccountID is not set.
+	Budget CampaignBudgetState
 	// AdSet is the recorded ad set's configuration; nil when no ad set id was supplied, or when
 	// Meta reports the ad set does not exist (code 100 / subcode 33).
 	AdSet *AdSetSettings
@@ -109,6 +111,25 @@ type campaignSettingsWire struct {
 	Status    *string `json:"status"`
 	Objective *string `json:"objective"`
 	AccountID *string `json:"account_id"`
+	// Decoded on their own, so an unexpected shape fails only a campaign that holds its own budget.
+	DailyBudget    json.RawMessage `json:"daily_budget"`
+	LifetimeBudget json.RawMessage `json:"lifetime_budget"`
+	BidStrategy    json.RawMessage `json:"bid_strategy"`
+}
+
+// budget reads the campaign's own budget and bid strategy, for GetCampaignSettings.
+func (w campaignSettingsWire) budget() CampaignBudgetState {
+	var out CampaignBudgetState
+	amount := func(raw json.RawMessage) *int64 {
+		var s *string
+		if len(raw) > 0 && json.Unmarshal(raw, &s) != nil {
+			out.AmountUnparseable = true
+		}
+		return parseOptionalMinorUnits(s, &out.AmountUnparseable)
+	}
+	out.DailyMinor, out.LifetimeMinor = amount(w.DailyBudget), amount(w.LifetimeBudget)
+	_ = json.Unmarshal(w.BidStrategy, &out.BidStrategy)
+	return out
 }
 
 type adSetSettingsWire struct {
@@ -193,7 +214,7 @@ func (c *Client) getCampaignSettings(ctx context.Context, campaignID, adSetID st
 	if account == "" {
 		return nil, fmt.Errorf("meta campaign settings read for %s: the campaign was returned without a readable account_id, so which ad account it belongs to cannot be established", campaignID)
 	}
-	out := &CampaignSettings{CampaignID: campaignID, Name: wire.Name, Status: wire.Status, Objective: wire.Objective, AccountID: account}
+	out := &CampaignSettings{CampaignID: campaignID, Name: wire.Name, Status: wire.Status, Objective: wire.Objective, AccountID: account, Budget: wire.budget()}
 	if adSetID == "" {
 		return out, nil
 	}

@@ -1098,8 +1098,8 @@ optimize for `LINK_CLICKS` (`ManualBidSupported`: traffic, or leads, which runs 
 `CreateBidMinorUnits` encodes the amount at the account currency's offset with the same exact
 encoder as the lever's `bidToMinorUnits` (`minorUnitsExact`, PR #316), REFUSING an amount that is
 not a whole minor unit (`ErrBidAmountInvalid`).
-Campaign Budget Optimization is not used (`is_adset_budget_sharing_enabled: false`, budget on the
-ad set), so the strategy lives on the ad set, not the campaign.
+Without a campaign budget (`is_adset_budget_sharing_enabled: false`, budget on the ad set) the strategy lives on
+the ad set, not the campaign; see Campaign budget below for the other case.
 
 `CampaignResult.BidApplied` is true only when the run created the ad set; a reused ad set (reachable
 only with `ReconcileByName`) adds a "bid NOT applied to reused ad set" step. A daily budget under
@@ -1637,6 +1637,22 @@ none, then activates each ad set's ads and the ad set, the campaign last, leavin
 campaign first and tries every ad set.
 
 Without `AdSets` the requests and the stored result are unchanged. Not verified live.
+
+## Campaign budget (`campaign_budget.go`, #1205)
+
+`CampaignInput.CampaignBudget` (`metaConfig.campaignBudget`) puts `Budget` and the bid strategy on the campaign, which
+Meta calls Advantage campaign budget (formerly Campaign Budget Optimization). Meta's guide says to set them on the
+campaign and leave them off the ad sets. `bid_amount`, `bid_constraints`, `billing_event`, the goal and the flight stay
+on each ad set. `is_adset_budget_sharing_enabled` is sent only without a campaign budget.
+
+`budgetPlans` is what the budget checks loop over: the ad set plans, or one entry 0 for the campaign, so a refusal of the
+campaign's amount names no ad set. `createBidStrategy` picks the strategy for either level. `CheckCampaignBudget`
+refuses no positive budget, and `AdSchedule`, `FrequencyCap` and `SpendCap`, which Meta does not document beside a
+campaign budget. It also refuses `ReconcileByName`: a reused campaign keeps the budget it has.
+
+`CampaignResult.CampaignBudget` marks the campaign, on a partial result too. The dispatcher picks the level of the budget
+edit (`GetCampaignBudget`, `UpdateCampaignBudget`) and of the settings readback (`CampaignSettings.Budget`) by it.
+From Meta's docs only, not verified live.
 
 ## Audience targeting (`targeting.go`, #550)
 

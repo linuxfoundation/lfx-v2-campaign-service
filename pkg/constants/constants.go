@@ -1102,6 +1102,13 @@ const (
 	// of the fields it uses. Status changes and reads of a campaign made this way do not need the flag.
 	EnvMetaAdSetsEnabled = "META_AD_SETS_ENABLED"
 
+	// EnvMetaCampaignBudgetEnabled opts a deployment IN to metaConfig.campaignBudget (#1205): the campaign
+	// holds the budget and bid strategy, and Meta shares the budget out across its ad sets. Only the exact
+	// value "true" enables it; anything else refuses campaignBudget true with a 400 before any job exists.
+	// Off by default until the payloads are verified against a live ad account. It gates create only: the
+	// budget edit and the settings readback of a campaign made this way do not need it.
+	EnvMetaCampaignBudgetEnabled = "META_CAMPAIGN_BUDGET_ENABLED"
+
 	// EnvMetaFrequencyCapEnabled opts a deployment IN to metaConfig.frequencyCap (#550, gap 18):
 	// an impressions-per-person cap on the awareness objective's ad set (frequency_control_specs).
 	// Same rules as EnvMetaCallToActionEnabled: only the exact value "true" enables it, a create

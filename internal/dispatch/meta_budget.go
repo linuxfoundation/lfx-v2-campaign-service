@@ -27,7 +27,8 @@ import (
 //     sits on the CAMPAIGN and is distributed across every ad set beneath it. That is Meta's
 //     form of Google's shared budget — the guard LinkedIn has no analogue of reappears here —
 //     and it is refused for the same reason: the request named one campaign, and the write
-//     would move spend the caller never named and may not be able to see.
+//     would move spend the caller never named and may not be able to see. The exception is a
+//     campaign this service created that way (#1205): see writeMetaCampaignHeldBudget.
 //
 // Amounts are handled in the ACCOUNT CURRENCY'S MINOR UNITS throughout, resolved from the
 // account's own currency by the same encoder the create path uses, so an amount this service
@@ -89,6 +90,11 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 	client := d.cachedMetaClient(projectID, platform, res, creds)
 	if err := verifyMetaAccountMatch("write meta campaign budget", campaign, accountID); err != nil {
 		return err
+	}
+
+	// A campaign created with its budget on the campaign (#1205) is written there.
+	if metaBudgetOnCampaign(campaign) {
+		return d.writeMetaCampaignHeldBudget(ctx, client, campaign, created, budget)
 	}
 
 	// The object written is the AD SET, not the campaign. A row whose persisted result does
@@ -200,41 +206,14 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 			adSetID, upstreamType, budget.Type, domain.ErrBudgetUnwritable)
 	}
 
-	// Encoded through the SAME resolver the create path uses, against the account's own
-	// currency. Still a read: it fails definitely, before anything is written.
-	minor, offset, err := client.ResolveBudgetMinorUnits(ctx, budget.Amount)
+	minor, offset, err := metaBudgetMinor(ctx, client, budget.Amount)
 	if err != nil {
-		// A refused AMOUNT is a permanent request fault, not an upstream one. Meta's floor
-		// is one minor unit in the ACCOUNT's currency, a value the service layer cannot
-		// know, so without this mapping the refusal falls through every errors.Is arm to the
-		// default and is answered 503 "the campaign was not modified" — inviting a retry of
-		// a request that can never succeed.
-		//
-		// This call fails three ways and they are three different faults, so they are
-		// classified separately below. The remaining one — a failed account preflight —
-		// establishes nothing about the currency at all and is genuinely upstream, so it
-		// keeps the 503 the default arm gives it. Either way nothing has been written; all
-		// three are read-side failures.
-		//
-		// An ad account whose currency has no known minor-unit scale is a PERMANENT property
-		// of that account: no retry resolves it, and the remedy is in Meta Ads Manager or in
-		// this service's currency map, never in the request. Classified as unwritable for the
-		// same reason the guards above are — a settled refusal, not a retryable failure.
-		if errors.Is(err, meta.ErrAccountCurrencyUnresolvable) {
-			return fmt.Errorf("write meta campaign budget: %w: %w", err, domain.ErrBudgetUnwritable)
-		}
-		if reason, ok := meta.BudgetAmountReason(err); ok {
-			return &rejectedBudgetAmountError{
-				reason: reason,
-				err:    fmt.Errorf("write meta campaign budget: %w: %w", err, domain.ErrBudgetAmountRejected),
-			}
-		}
-		return fmt.Errorf("write meta campaign budget: %w", err)
+		return err
 	}
 
 	lifetime := upstreamType == model.BudgetLifetime
 	if several {
-		if err := checkMetaBudgetAgainstBid(ctx, client, adSetID, minor, offset, lifetime); err != nil {
+		if err := checkMetaBudgetAgainstBid(ctx, client, adSetID, "", minor, offset, lifetime); err != nil {
 			return err
 		}
 	}
@@ -253,4 +232,40 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 		return werr
 	}
 	return nil
+}
+
+// metaBudgetMinor encodes a budget amount in the account currency's minor units and classifies a refusal.
+func metaBudgetMinor(ctx context.Context, client *meta.Client, amount float64) (minor, offset int64, err error) {
+	// Encoded through the SAME resolver the create path uses, against the account's own
+	// currency. Still a read: it fails definitely, before anything is written.
+	minor, offset, err = client.ResolveBudgetMinorUnits(ctx, amount)
+	if err != nil {
+		// A refused AMOUNT is a permanent request fault, not an upstream one. Meta's floor
+		// is one minor unit in the ACCOUNT's currency, a value the service layer cannot
+		// know, so without this mapping the refusal falls through every errors.Is arm to the
+		// default and is answered 503 "the campaign was not modified" — inviting a retry of
+		// a request that can never succeed.
+		//
+		// This call fails three ways and they are three different faults, so they are
+		// classified separately below. The remaining one — a failed account preflight —
+		// establishes nothing about the currency at all and is genuinely upstream, so it
+		// keeps the 503 the default arm gives it. Either way nothing has been written; all
+		// three are read-side failures.
+		//
+		// An ad account whose currency has no known minor-unit scale is a PERMANENT property
+		// of that account: no retry resolves it, and the remedy is in Meta Ads Manager or in
+		// this service's currency map, never in the request. Classified as unwritable for the
+		// same reason the guards above are — a settled refusal, not a retryable failure.
+		if errors.Is(err, meta.ErrAccountCurrencyUnresolvable) {
+			return 0, 0, fmt.Errorf("write meta campaign budget: %w: %w", err, domain.ErrBudgetUnwritable)
+		}
+		if reason, ok := meta.BudgetAmountReason(err); ok {
+			return 0, 0, &rejectedBudgetAmountError{
+				reason: reason,
+				err:    fmt.Errorf("write meta campaign budget: %w: %w", err, domain.ErrBudgetAmountRejected),
+			}
+		}
+		return 0, 0, fmt.Errorf("write meta campaign budget: %w", err)
+	}
+	return minor, offset, nil
 }

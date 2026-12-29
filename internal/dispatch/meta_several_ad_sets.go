@@ -52,7 +52,8 @@ func metaAdSetsField(config json.RawMessage) (json.RawMessage, error) {
 // decodeMetaAdSets decodes metaConfig.adSets strictly, after its gate. nil means none was sent. A
 // campaign-level field an entry replaces is refused on its raw value, so one of the wrong type is not
 // read as absent; null, a budget of 0 and an empty geoTargets are absent, as the stored config writes them.
-func decodeMetaAdSets(config json.RawMessage) ([]meta.AdSetInput, error) {
+// With campaignBudget (#1205) the campaign-level budget stays.
+func decodeMetaAdSets(config json.RawMessage, campaignBudget bool) ([]meta.AdSetInput, error) {
 	raw, err := metaAdSetsField(config)
 	if err != nil || raw == nil {
 		return nil, err
@@ -76,6 +77,9 @@ func decodeMetaAdSets(config json.RawMessage) ([]meta.AdSetInput, error) {
 	fields, keys := metaConfigFields(config)
 	for _, k := range keys {
 		for _, name := range []string{"budget", "geoTargets", "targeting"} {
+			if name == "budget" && campaignBudget {
+				continue
+			}
 			if strings.EqualFold(k, name) && !metaRawAbsent(name, fields[k]) {
 				return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.%s: cannot be combined with adSets; set it on each entry instead", domain.ErrCreateConfigInvalid, name))
 			}
@@ -119,7 +123,7 @@ func checkMetaAdSets(cfg metaConfig, o metaAdSetChecks) error {
 	}
 	sets, err := meta.NormalizeAdSets(meta.CampaignInput{
 		AdSets: cfg.AdSets, Budget: cfg.Budget, GeoTargets: cfg.GeoTargets, Targeting: cfg.Targeting,
-		Format: cfg.Format, DynamicCreative: o.dynamicCreative,
+		Format: cfg.Format, DynamicCreative: o.dynamicCreative, CampaignBudget: cfg.CampaignBudget,
 	})
 	if err != nil {
 		return err
@@ -141,9 +145,10 @@ func checkMetaAdSets(cfg metaConfig, o metaAdSetChecks) error {
 	return nil
 }
 
-// metaRowBudget is the budget recorded on the campaign row: the ad set's, or the sum of several.
+// metaRowBudget is the budget recorded on the campaign row: the campaign's own (#1205), the ad set's, or
+// the sum of several.
 func metaRowBudget(cfg metaConfig) float64 {
-	if len(cfg.AdSets) == 0 {
+	if len(cfg.AdSets) == 0 || cfg.CampaignBudget {
 		return cfg.Budget
 	}
 	sum := 0.0

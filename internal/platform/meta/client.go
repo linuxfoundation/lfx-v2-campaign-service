@@ -2975,6 +2975,10 @@ type CampaignInput struct {
 	// own name, budget and audience in place of Budget, GeoTargets and Targeting. Refused before any
 	// request by NormalizeAdSets's rules; empty makes the one ad set.
 	AdSets []AdSetInput
+	// CampaignBudget puts Budget, daily or lifetime, and the bid strategy on the campaign, and none on its
+	// ad sets (metaConfig.campaignBudget, #1205); AdSets entries then carry no Budget. Refused before any
+	// request by CheckCampaignBudget. False budgets each ad set.
+	CampaignBudget bool
 	// Targeting is the optional audience targeting (metaConfig.targeting, #550): age, gender,
 	// custom audiences to include and exclude, and the Advantage+ audience flag. Nil or zero adds
 	// nothing to the ad set's targeting. It is validated (NormalizeAudienceTargeting) before any
@@ -3129,6 +3133,9 @@ type CampaignResult struct {
 	// are then empty, so a reader of the one ad set refuses the campaign instead of using one of them.
 	// The model package reads this key too (model.MetaRecordedAdSetIDs).
 	AdSets []AdSetResult `json:",omitempty"`
+	// CampaignBudget reports that the campaign holds the budget and bid strategy, not its ad sets (#1205).
+	// Set on a partial result too: the budget edit and the settings readback pick the level by it.
+	CampaignBudget bool `json:",omitempty"`
 	// Ads carries one entry per SUCCESSFULLY-created ad (so len(Ads) == AdCount), in
 	// variant order, each with its ad/creative ids and the image_hash attached to its
 	// creative. A per-variant failure contributes a Steps line, not an Ads entry.
@@ -3215,6 +3222,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := checkDynamicCreativeResolved(in.DynamicCreative, in.EventName); err != nil {
 		return nil, err
 	}
+	// The campaign budget (#1205) decides whether an adSets entry carries a budget.
+	if err := CheckCampaignBudget(in); err != nil {
+		return nil, err
+	}
 	// Several ad sets (#1161) take the place of the campaign-level budget and audience.
 	if in.AdSets, err = NormalizeAdSets(in); err != nil {
 		return nil, err
@@ -3227,6 +3238,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	plans := newAdSetPlans(in)
+	budgets := budgetPlans(in, plans)
 	carousel := format == FormatCarousel
 	if carousel {
 		if err := CheckCarouselLeadForm(in.LeadFormID, in.Variants); err != nil {
@@ -3274,9 +3286,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 
-	for i := range plans {
-		if b := plans[i].budget; math.IsNaN(b) || math.IsInf(b, 0) || b <= 0 {
-			return nil, plans[i].refuse(domain.PreflightRefusalf("invalid budget: must be a positive number"))
+	for i := range budgets {
+		if b := budgets[i].budget; math.IsNaN(b) || math.IsInf(b, 0) || b <= 0 {
+			return nil, budgets[i].refuse(domain.PreflightRefusalf("invalid budget: must be a positive number"))
 		}
 	}
 	// NOTE: no fixed major-unit budget cap is applied here. A hardcoded ceiling (in
@@ -3522,9 +3534,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, 0); err != nil {
 		return nil, err
 	}
-	for i := range plans {
-		if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, plans[i].budget); err != nil {
-			return nil, plans[i].refuse(err)
+	for i := range budgets {
+		if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, budgets[i].budget); err != nil {
+			return nil, budgets[i].refuse(err)
 		}
 	}
 	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
@@ -3679,9 +3691,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// float64, so compare against float64(math.MaxInt64) (which rounds up); a scaled
 	// value at or above it (including +Inf from an absurd budget) is rejected as out
 	// of range for a currency amount.
-	for i := range plans {
-		if plans[i].budgetMinor, err = budgetToMinorUnits(plans[i].budget, offset); err != nil {
-			return nil, plans[i].refuse(err)
+	for i := range budgets {
+		if budgets[i].budgetMinor, err = budgetToMinorUnits(budgets[i].budget, offset); err != nil {
+			return nil, budgets[i].refuse(err)
 		}
 	}
 	// The campaign spend cap (#835), encoded against the same offset, still before any write.
@@ -3716,9 +3728,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if !in.LifetimeBudget && bidCapMinor > math.MaxInt64/BidCapDailyBudgetMultiple {
 			return nil, &bidAmountError{msg: fmt.Sprintf("the bid is too large: the daily budget Meta requires for it (%d times the bid) cannot be represented at the ad account currency's minor-unit scale", BidCapDailyBudgetMultiple)}
 		}
-		for i := range plans {
-			if !in.LifetimeBudget && plans[i].budgetMinor < BidCapDailyBudgetMultiple*bidCapMinor {
-				return nil, plans[i].refuse(&bidAmountError{msg: fmt.Sprintf("a link-click bid cap needs a daily budget of at least %d times the bid (Meta's minimum)", BidCapDailyBudgetMultiple)})
+		for i := range budgets {
+			if !in.LifetimeBudget && budgets[i].budgetMinor < BidCapDailyBudgetMultiple*bidCapMinor {
+				return nil, budgets[i].refuse(&bidAmountError{msg: fmt.Sprintf("a link-click bid cap needs a daily budget of at least %d times the bid (Meta's minimum)", BidCapDailyBudgetMultiple)})
 			}
 		}
 	}
@@ -3847,11 +3859,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	} else {
 		var campaignResp createResponse
 		campaignBody := map[string]any{
-			"name":                            campaignName,
-			"objective":                       objParams.CampaignObjective,
-			"status":                          "PAUSED",
-			"special_ad_categories":           []string{},
-			"is_adset_budget_sharing_enabled": false,
+			"name":                  campaignName,
+			"objective":             objParams.CampaignObjective,
+			"status":                "PAUSED",
+			"special_ad_categories": []string{},
+		}
+		if in.CampaignBudget {
+			campaignBody[budgetField(in.LifetimeBudget)] = budgets[0].budgetMinor
+			campaignBody["bid_strategy"] = createBidStrategy(in)
+		} else {
+			campaignBody["is_adset_budget_sharing_enabled"] = false
 		}
 		if spendCapMinor > 0 {
 			campaignBody["spend_cap"] = spendCapMinor
@@ -3980,6 +3997,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			// On a partial result too: Meta may hold the ad set.
 			DynamicCreative:  in.DynamicCreative != nil,
 			OptimizationGoal: createdGoal,
+			CampaignBudget:   in.CampaignBudget,
 		}
 	}
 
@@ -3989,7 +4007,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"status":            "PAUSED",
 		"billing_event":     "IMPRESSIONS",
 		"optimization_goal": optimizationGoal,
-		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
 		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety),
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
 		"end_time":          in.EndDate + adSetEndSuffix,
@@ -4035,10 +4052,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		adSetBody["dsa_payor"] = in.DSAPayor
 	}
 
-	if in.LifetimeBudget {
-		adSetBody["lifetime_budget"] = only.budgetMinor
-	} else {
-		adSetBody["daily_budget"] = only.budgetMinor
+	// A campaign that holds the budget holds the bid strategy too, and its ad sets carry neither (#1205).
+	if !in.CampaignBudget {
+		adSetBody[budgetField(in.LifetimeBudget)] = only.budgetMinor
+		adSetBody["bid_strategy"] = createBidStrategy(in)
 	}
 	// MANUAL bidding: a bid cap charged per link click, the shape the bid lever accepts. The
 	// optimization goal is already LINK_CLICKS (checked above), so all three fields name the same
@@ -4047,19 +4064,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// non-impression billing event's bid is "for each occurrence, and has a minimum value 1 US
 	// cents" (Ad Set reference, https://developers.facebook.com/docs/marketing-api/reference/ad-campaign).
 	if bidCapMinor > 0 {
-		adSetBody["bid_strategy"] = BidStrategyBidCap
 		adSetBody["billing_event"] = BillingEventLinkClicks
 		adSetBody["bid_amount"] = bidCapMinor
 	}
 	// A cost cap (#1038): the average cost per result to aim for, billed on impressions like
 	// automatic bidding (see BidStrategyCostCap). Never beside a bid cap (CheckCostCap).
 	if costCapMinor > 0 {
-		adSetBody["bid_strategy"] = BidStrategyCostCap
 		adSetBody["bid_amount"] = costCapMinor
 	}
 	// A minimum ROAS (#1187), never beside a bid_amount (see BidStrategyMinROAS).
 	if in.MinROAS != nil {
-		adSetBody["bid_strategy"] = BidStrategyMinROAS
 		adSetBody["bid_constraints"] = map[string]any{"roas_average_floor": minROASFloor}
 	}
 
@@ -4157,9 +4171,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if in.LifetimeBudget {
 			budgetLabel = "lifetime"
 		}
+		budgetLabel += " budget"
+		if in.CampaignBudget {
+			budgetLabel += " on the campaign"
+		}
 		// Currency-neutral: Meta interprets the budget in the ad account's currency,
 		// which may not be USD, so don't prefix with '$'.
-		steps = append(steps, fmt.Sprintf("Ad set created: %s (%.2f %s budget, geo: %s)", adSetID, in.Budget, budgetLabel, geoSummary(only.geoCountries, only.audience)))
+		steps = append(steps, fmt.Sprintf("Ad set created: %s (%.2f %s, geo: %s)", adSetID, in.Budget, budgetLabel, geoSummary(only.geoCountries, only.audience)))
 	}
 
 	// Step 4: creative + ad per variant (per-variant failures are non-fatal).

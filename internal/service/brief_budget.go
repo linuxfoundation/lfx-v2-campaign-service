@@ -186,6 +186,8 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 			return nil, &briefs.BadRequestError{Code: "400", Message: "budget changes are not supported for this campaign's platform"}
 		case errors.Is(werr, domain.ErrMetaSeveralAdSets):
 			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has several ad sets, each with its own budget; send ad_set_id to say which one to change (list-meta-ad-sets gives them)"}
+		case errors.Is(werr, domain.ErrMetaBudgetOnCampaign):
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign's budget is on the campaign and shared by its ad sets; send the change without ad_set_id"}
 		case errors.Is(werr, domain.ErrMetaAdSetNotRecorded):
 			return nil, &briefs.ConflictError{Code: "409", Message: "ad_set_id is not an ad set this service created for this campaign, so its budget is not changed here; change it in Meta Ads Manager"}
 		case errors.Is(werr, ErrCampaignNotProvisioned):

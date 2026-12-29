@@ -164,6 +164,11 @@ sets in one campaign, running the same ads). Off, a create carrying the field is
 exists. An entry's targeting also needs the flags of the fields it uses. Pausing, resuming and reading a campaign made
 this way do not need it. See [internal/platform/meta](../code/internal-platform-meta.md).
 
+`META_CAMPAIGN_BUDGET_ENABLED` is the same kind of gate, defaulting to `"false"` (#1205), for
+`metaConfig.campaignBudget` (the campaign holds the budget and bid strategy, not its ad sets). It gates create
+only: the budget edit and the settings readback of a campaign made this way do not need it. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.
