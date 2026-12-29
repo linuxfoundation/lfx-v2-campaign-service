@@ -3579,7 +3579,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is not \"true\" (the only flag it needs), it is a synchronous 400. " +
 			"Likewise metaConfig.optimizationGoal is a synchronous 400 when the objective does not accept it: traffic " +
 			"takes LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH, IMPRESSIONS, AD_RECALL_LIFT " +
-			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and " +
+			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; engagement with messageApp CONVERSATIONS and LINK_CLICKS, which META_MESSAGE_ADS_ENABLED alone gates; conversions OFFSITE_CONVERSIONS and " +
 			"VALUE (#1187: the highest total purchase value); no other objective takes one. So is " +
 			"any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or " +
 			"IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a format other than single, " +
@@ -3654,6 +3654,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_CALL_ADS_ENABLED is not \"true\", on an objective other than leads, that is not a number with its country " +
 			"code, that is not from the one country the campaign targets, with a placement Meta does not show such ads " +
 			"in, a desktop device, manual bidding, or an option that makes another kind of ad. " +
+			"So is a metaConfig.messageApp (#1228: messenger or instagram, the app the ads' button opens a chat in) while " +
+			"META_MESSAGE_ADS_ENABLED is not \"true\", on an objective other than engagement, with another value, a format " +
+			"other than single, dynamicCreative or callToAction, or for instagram without instagramUserId, a placement on " +
+			"Instagram, or an image or video in every variant. " +
 			"So is a metaConfig.format boost (#1136: one ad promoting boostPost, an existing post of the connection's " +
 			"Page as <page id>_<post id>) without a valid boostPost or boostInstagramMedia, with variants, leadFormId, callToAction, " +
 			"conversionEvent, customConversionId, pixelId, manual bidding or advantageCreative true, or on an objective other than " +

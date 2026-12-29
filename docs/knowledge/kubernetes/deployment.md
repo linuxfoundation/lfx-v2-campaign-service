@@ -333,6 +333,11 @@ before any job exists. See
 one is refused with a 400 before any job exists. See
 [internal/platform/meta](../code/internal-platform-meta.md).
 
+`META_MESSAGE_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1228): it opts a cluster in to
+`metaConfig.messageApp`, ads on the engagement objective whose button opens a Messenger or Instagram chat, and to
+the two goals that come with it. Off, a create carrying one is refused with a 400 before any job exists. Someone
+must answer the messages before it goes on. See [internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_STORY_IMAGE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1167): it opts a cluster in to
 `metaConfig.variants[].storyImageAssetId` and `storyImageUrl`, a second image shown in Stories. Off, a create
 carrying either is refused with a 400 before any job exists. See

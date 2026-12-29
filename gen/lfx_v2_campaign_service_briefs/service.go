@@ -257,20 +257,21 @@ type Service interface {
 	// synchronous 400 when the objective does not accept it: traffic takes
 	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
 	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
-	// LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and VALUE
-	// (#1187: the highest total purchase value); no other objective takes one. So
-	// is any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or
-	// AD_RECALL_LIFT with frequencyCap, REACH or IMPRESSIONS with costCap,
-	// THRUPLAY with a variant that is not a video or a format other than single,
-	// AD_RECALL_LIFT with images and videos mixed, LINK_CLICKS or
-	// LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is not "true", VALUE
-	// with customConversionId, a conversionEvent other than PURCHASE or costCap,
-	// or while META_VALUE_BIDDING_ENABLED is not "true", and any other goal
-	// (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true".
-	// metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each with
-	// its own name, budget, geoTargets and targeting, all running the same ads:
-	// one ad per variant in each. It takes the place of budget, geoTargets and
-	// targeting, which are a synchronous 400 beside it. So is an unknown or
+	// LEAD_GENERATION and QUALITY_LEAD; engagement with messageApp CONVERSATIONS
+	// and LINK_CLICKS, which META_MESSAGE_ADS_ENABLED alone gates; conversions
+	// OFFSITE_CONVERSIONS and VALUE (#1187: the highest total purchase value); no
+	// other objective takes one. So is any goal but LINK_CLICKS with manual
+	// bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or
+	// IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a
+	// format other than single, AD_RECALL_LIFT with images and videos mixed,
+	// LINK_CLICKS or LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is
+	// not "true", VALUE with customConversionId, a conversionEvent other than
+	// PURCHASE or costCap, or while META_VALUE_BIDDING_ENABLED is not "true", and
+	// any other goal (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not
+	// "true". metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each
+	// with its own name, budget, geoTargets and targeting, all running the same
+	// ads: one ad per variant in each. It takes the place of budget, geoTargets
+	// and targeting, which are a synchronous 400 beside it. So is an unknown or
 	// wrong-typed field, a blank, long or repeated name, a carousel, boost or
 	// dynamic creative, whatever a check of the campaign-level fields refuses in
 	// any entry (the message names it: "metaConfig.adSets entry 2: …"), and the
@@ -355,16 +356,21 @@ type Service interface {
 	// is not a number with its country code, that is not from the one country the
 	// campaign targets, with a placement Meta does not show such ads in, a desktop
 	// device, manual bidding, or an option that makes another kind of ad. So is a
-	// metaConfig.format boost (#1136: one ad promoting boostPost, an existing post
-	// of the connection's Page as <page id>_<post id>) without a valid boostPost
-	// or boostInstagramMedia, with variants, leadFormId, callToAction,
-	// conversionEvent, customConversionId, pixelId, manual bidding or
-	// advantageCreative true, or on an objective other than awareness, engagement
-	// and traffic; either with another format; or a boostPost, or that format
-	// without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not "true".
-	// The post is read before anything is created: one the connected Page did not
-	// publish, that is not public or not promotable, or that cannot be read fails
-	// the job with nothing created. Instead of boostPost it takes
+	// metaConfig.messageApp (#1228: messenger or instagram, the app the ads'
+	// button opens a chat in) while META_MESSAGE_ADS_ENABLED is not "true", on an
+	// objective other than engagement, with another value, a format other than
+	// single, dynamicCreative or callToAction, or for instagram without
+	// instagramUserId, a placement on Instagram, or an image or video in every
+	// variant. So is a metaConfig.format boost (#1136: one ad promoting boostPost,
+	// an existing post of the connection's Page as <page id>_<post id>) without a
+	// valid boostPost or boostInstagramMedia, with variants, leadFormId,
+	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
+	// or advantageCreative true, or on an objective other than awareness,
+	// engagement and traffic; either with another format; or a boostPost, or that
+	// format without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not
+	// "true". The post is read before anything is created: one the connected Page
+	// did not publish, that is not public or not promotable, or that cannot be
+	// read fails the job with nothing created. Instead of boostPost it takes
 	// boostInstagramMedia (#1202), the numeric id of an existing Instagram post,
 	// which needs global_marketing_ops (403 without it): a 400 beside boostPost,
 	// without instagramUserId (the account that published it), without a placement

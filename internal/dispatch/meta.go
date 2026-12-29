@@ -143,6 +143,11 @@ type metaConfig struct {
 	// meta.NormalizeCallAd's and meta.CheckCallTargets' rules, and while META_CALL_ADS_ENABLED is not
 	// "true" (checkMetaCallAd). omitempty keeps the snapshot of a config without it as it was.
 	CallPhoneNumber string `json:"callPhoneNumber,omitempty"`
+	// MessageApp is the app the ads' button opens a chat in (#1228), messenger or instagram, on the
+	// engagement objective only. Refused by meta.NormalizeMessageAd's and meta.CheckMessageCreatives' rules,
+	// and while META_MESSAGE_ADS_ENABLED is not "true" (checkMetaMessageCreate). omitempty keeps the snapshot
+	// of a config without it as it was.
+	MessageApp string `json:"messageApp,omitempty"`
 	// AdSchedule runs the ad set only on some days and hours in the ad account's time zone (#550,
 	// gap 16), meta.NormalizeAdSchedule's rules: a lifetime budget only. Refused while
 	// META_AD_SCHEDULE_ENABLED is not "true". Null or absent sends nothing.
@@ -246,6 +251,8 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		// The goals of #1159 have their own flag, as VALUE does (#1187), and only that one.
 		env := constants.EnvMetaMoreOptimizationGoalsEnabled
 		switch {
+		case strings.TrimSpace(cfg.MessageApp) != "":
+			env = constants.EnvMetaMessageAdsEnabled // a message ad's goals come with it (#1228)
 		case meta.IsTrafficClickGoal(cfg.OptimizationGoal):
 			env = constants.EnvMetaOptimizationGoalEnabled
 		case meta.IsValueGoal(cfg.OptimizationGoal):
@@ -254,7 +261,7 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		if os.Getenv(env) != "true" {
 			return metaCreativeOptionDisabled("optimizationGoal", env)
 		}
-		if _, err := meta.NormalizeOptimizationGoal(cfg.Objective, cfg.LeadFormID, cfg.OptimizationGoal); err != nil {
+		if _, err := meta.NormalizeOptimizationGoal(cfg.Objective, cfg.LeadFormID, cfg.MessageApp, cfg.OptimizationGoal); err != nil {
 			return err
 		}
 		if err := meta.CheckValueGoal(cfg.OptimizationGoal, cfg.ConversionEvent, cfg.CustomConversionID); err != nil {
@@ -1343,6 +1350,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}); err != nil {
 		return nil, notCreated(err)
 	}
+	// The message ad gate and its rules (#1228), before any Meta request.
+	if err := checkMetaMessageCreate(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// The phone call ad gate and its rules (#1226), before any Meta request.
 	if err := checkMetaCallAd(cfg, cfg.Targeting, cfg.AdSets, plan.manual()); err != nil {
 		return nil, notCreated(err)
@@ -1473,6 +1484,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		LeadFormID: cfg.LeadFormID,
 		// The number the ads call; the client checks it again (#1226). Gated above.
 		CallPhoneNumber: cfg.CallPhoneNumber,
+		// The app the ads open a chat in; the client checks it again (#1228). Gated above.
+		MessageApp: cfg.MessageApp,
 		// The ad schedule; the client checks it again (#550). Gated above.
 		AdSchedule: cfg.AdSchedule,
 		// The campaign spend cap and the ad set's brand-safety block; the client checks both again
@@ -2573,6 +2586,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	}); err != nil {
 		return err
 	}
+	// The message ad (#1228), on the placements decoded above.
+	if err := checkMetaMessageCreate(cfg); err != nil {
+		return err
+	}
 	// The phone call ad (#1226), on the targeting and the ad sets decoded above.
 	if err := checkMetaCallAd(cfg, t, cfg.AdSets, plan.manual()); err != nil {
 		return err
@@ -2602,9 +2619,9 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 }
 
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
-// and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form, phone number (#1226) and creative
+// and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form, phone number (#1226), message app (#1228) and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "callPhoneNumber", "format", "boostPost", "boostInstagramMedia", "partnerPageId", "partnerInstagramUserId"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "callPhoneNumber", "messageApp", "format", "boostPost", "boostInstagramMedia", "partnerPageId", "partnerInstagramUserId"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an
