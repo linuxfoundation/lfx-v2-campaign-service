@@ -2889,7 +2889,7 @@ stage, whether the outcome is unconfirmed, and the ids known to exist.
 `MetaDispatcher` implements `service.MetaRuleManager`. Every call resolves as the ad set levers do
 (`metaAdSetScope`), after checking the stored campaign id. A rule is this campaign's when Meta reports it in the
 connection's ad account with filters that match this campaign alone (`meta.AdRule.CampaignID`); a change reads the
-rule first and refuses any other (`ErrMetaRuleNotOwned`, 409). `CreateMetaRule` checks the rule, reads the account's
+rule first and refuses any other (`ErrMetaRuleNotOwned`, 409) and a deleted one (`ErrMetaRuleDeleted`, 409). `CreateMetaRule` checks the rule, reads the account's
 currency when a condition is an amount, and lists the campaign's rules before the POST: a used name
 (`ErrMetaRuleNameTaken`) and an eleventh rule (`ErrMetaRuleLimit`) are 409, so repeating a create whose outcome was
 unclear adds no second rule. Only a `PAUSE` rule can be turned on (`ErrMetaRuleNotPausing`).

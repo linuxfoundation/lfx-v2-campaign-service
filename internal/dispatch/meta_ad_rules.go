@@ -141,7 +141,8 @@ func (d *MetaDispatcher) DeleteMetaRule(ctx context.Context, projectID string, p
 	return nil
 }
 
-// ownMetaRule reads the rule and proves it is limited to this campaign in the connection's ad account.
+// ownMetaRule reads the rule and proves it is limited to this campaign in the connection's ad account and
+// not already deleted.
 func (d *MetaDispatcher) ownMetaRule(ctx context.Context, op, projectID string, platform model.Provider, campaign *model.Campaign, ruleID string) (*meta.Client, *meta.AdRule, error) {
 	if err := meta.ValidateRuleID(ruleID); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrMetaRuleInvalid, err))
@@ -156,6 +157,9 @@ func (d *MetaDispatcher) ownMetaRule(ctx context.Context, op, projectID string, 
 	}
 	if rule.CampaignID != campaign.PlatformCampaignID || rule.AccountID != accountID {
 		return nil, nil, fmt.Errorf("%s: %w", op, domain.ErrMetaRuleNotOwned)
+	}
+	if rule.Status == meta.RuleStatusDeleted {
+		return nil, nil, fmt.Errorf("%s: %w", op, domain.ErrMetaRuleDeleted)
 	}
 	return client, rule, nil
 }

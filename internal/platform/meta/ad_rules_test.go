@@ -109,6 +109,24 @@ func TestDecodeAdRule_CampaignOwnership(t *testing.T) {
 	}
 }
 
+// An id filter the caller cannot see is reported: the rule covers less than its level says.
+func TestDecodeAdRule_IDFilterIsNotHidden(t *testing.T) {
+	const own = `{"field":"campaign.id","value":["555"],"operator":"IN"},`
+	for filters, want := range map[string]bool{
+		`{"field":"id","value":["555"],"operator":"IN"},{"field":"entity_type","value":"CAMPAIGN","operator":"EQUAL"}`:          false,
+		own + `{"field":"id","value":["555"],"operator":"IN"},{"field":"entity_type","value":"CAMPAIGN","operator":"EQUAL"}`:    false,
+		own + `{"field":"id","value":["888"],"operator":"IN"},{"field":"entity_type","value":"ADSET","operator":"EQUAL"}`:       true,
+		own + `{"field":"id","value":["888","889"],"operator":"IN"},{"field":"entity_type","value":"ADSET","operator":"EQUAL"}`: true,
+		own + `{"field":"adset.id","value":["888"],"operator":"IN"},{"field":"entity_type","value":"ADSET","operator":"EQUAL"}`: true,
+	} {
+		r, err := decodeAdRule([]byte(`{"id":"1","name":"n","status":"ENABLED","account_id":"777","evaluation_spec":{"evaluation_type":"SCHEDULE","filters":[` +
+			filters + `]},"execution_spec":{"execution_type":"PAUSE"},"schedule_spec":{"schedule_type":"HOURLY"}}`))
+		if err != nil || r.CampaignID != "555" || r.MoreInMeta != want {
+			t.Errorf("%s: %+v, %v, want more_in_meta %v", filters, r, err, want)
+		}
+	}
+}
+
 func TestDecodeAdRule_Refuses(t *testing.T) {
 	const specs = `,"evaluation_spec":{"evaluation_type":"SCHEDULE","filters":[]},"execution_spec":{"execution_type":"PAUSE"}`
 	for _, raw := range []string{

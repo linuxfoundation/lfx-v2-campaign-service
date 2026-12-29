@@ -131,6 +131,7 @@ func TestMetaRules_ErrorMapping(t *testing.T) {
 		{fmt.Errorf("op: %w", fmt.Errorf("%w: conditions[0].value is too large", meta.ErrRuleInvalid)), 400, 400, "not valid: conditions[0]", "op:"},
 		{domain.ErrMetaRuleInvalid, 400, 400, "rule_id", ""},
 		{domain.ErrMetaRuleNotOwned, 409, 409, "limited to this campaign", ""},
+		{domain.ErrMetaRuleDeleted, 409, 409, "already deleted", ""},
 		{domain.ErrMetaRuleNotPausing, 409, 409, "only a rule that pauses", ""},
 		{domain.ErrMetaRuleNameTaken, 409, 409, "that name", ""},
 		{domain.ErrMetaRuleLimit, 409, 409, "already has 10", ""},

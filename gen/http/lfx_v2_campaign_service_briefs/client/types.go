@@ -43851,6 +43851,12 @@ func ValidateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputReque
 	if !(body.Operator == "greater_than" || body.Operator == "less_than") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.operator", body.Operator, []any{"greater_than", "less_than"}))
 	}
+	if body.Value < 1e-06 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", body.Value, 1e-06, true))
+	}
+	if body.Value > 9.99999999999999e+14 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", body.Value, 9.99999999999999e+14, false))
+	}
 	return
 }
 
@@ -43862,6 +43868,12 @@ func validateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputReque
 	}
 	if !(body.Operator == "greater_than" || body.Operator == "less_than") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".operator", body.Operator, []any{"greater_than", "less_than"}))
+	}
+	if body.Value < 1e-06 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", body.Value, 1e-06, true))
+	}
+	if body.Value > 9.99999999999999e+14 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", body.Value, 9.99999999999999e+14, false))
 	}
 	return
 }

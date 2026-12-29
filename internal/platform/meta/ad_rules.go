@@ -58,7 +58,7 @@ const (
 
 	RuleStatusEnabled  = "ENABLED"
 	RuleStatusDisabled = "DISABLED"
-	ruleStatusDeleted  = "DELETED"
+	RuleStatusDeleted  = "DELETED"
 
 	// RuleActionPause is the only execution_type made or turned on here.
 	RuleActionPause = "PAUSE"
@@ -268,7 +268,7 @@ type AdRule struct {
 	Schedule   string
 	Conditions []AdRuleCondition
 	// MoreInMeta says Meta holds something this shape does not show: a condition that is not a plain
-	// number, a custom schedule, or a rule that runs on an event.
+	// number, a filter on single ad sets or ads, a custom schedule, or a rule that runs on an event.
 	MoreInMeta bool
 }
 
@@ -354,7 +354,7 @@ func decodeAdRule(raw json.RawMessage) (AdRule, error) {
 		r.Schedule = ruleName(ruleSchedules, w.Schedule.Type)
 	}
 	r.MoreInMeta = r.MoreInMeta || r.Schedule == "" || r.Schedule == "CUSTOM"
-	entity, idFilter := "", ""
+	entity, idFilter, idFiltered := "", "", false
 	for _, f := range w.Evaluation.Filters {
 		exact := f.Operator == "EQUAL" || f.Operator == "IN"
 		switch {
@@ -368,7 +368,7 @@ func decodeAdRule(raw json.RawMessage) (AdRule, error) {
 				r.CampaignID = id
 			}
 		case f.Field == "id" && exact:
-			idFilter = onlyID(f.Value)
+			idFilter, idFiltered = onlyID(f.Value), true
 		default:
 			value := scalarText(f.Value)
 			if value == "" || len(f.Field) > 128 || len(value) > 128 || !statusTokenRE.MatchString(f.Operator) {
@@ -381,6 +381,10 @@ func decodeAdRule(raw json.RawMessage) (AdRule, error) {
 	}
 	if r.CampaignID == "" && entity == ruleEntityCampaign {
 		r.CampaignID = idFilter
+	}
+	// An id filter that is not the campaign itself narrows the rule to some of its ad sets or ads.
+	if idFiltered && (entity != ruleEntityCampaign || idFilter != r.CampaignID) {
+		r.MoreInMeta = true
 	}
 	if statusTokenRE.MatchString(entity) {
 		r.Level = ruleName(ruleLevels, entity)
@@ -430,7 +434,7 @@ func (c *Client) ListCampaignRules(ctx context.Context, accountID, campaignID st
 				return nil, &transportError{Method: http.MethodGet, Path: path, Err: fmt.Errorf("page %d row %d: %w", page, i, rerr)}
 			}
 			ids[r.ID] = true
-			if r.CampaignID == campaignID && r.Status != ruleStatusDeleted {
+			if r.CampaignID == campaignID && r.Status != RuleStatusDeleted {
 				out = append(out, r)
 			}
 		}

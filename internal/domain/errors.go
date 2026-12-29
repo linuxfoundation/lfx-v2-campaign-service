@@ -1072,6 +1072,7 @@ var (
 	ErrMetaRulesUnsupported = errors.New("automated rules are supported for Meta campaigns only")
 	ErrMetaRuleInvalid      = errors.New("the meta rule id is not valid")
 	ErrMetaRuleNotOwned     = errors.New("the meta rule is not limited to this campaign")
+	ErrMetaRuleDeleted      = errors.New("the meta rule is already deleted")
 	ErrMetaRuleNotPausing   = errors.New("the meta rule does more than pause")
 	ErrMetaRuleNameTaken    = errors.New("the campaign already has a meta rule with this name")
 	ErrMetaRuleLimit        = errors.New("the campaign already has as many meta rules as this service adds")

@@ -50585,6 +50585,8 @@ components:
                     description: The number to compare with, above 0. A whole number for impressions, reach, clicks and results.
                     example: 500
                     format: double
+                    minimum: 1e-06
+                    maximum: 9.99999999999999e+14
             example:
                 metric: spend
                 operator: greater_than

@@ -179,6 +179,7 @@ func (s *BriefService) SetMetaRuleStatus(ctx context.Context, p *briefs.SetMetaR
 	if err != nil {
 		return nil, s.classifyMetaRuleError(ctx, opSetMetaRuleStatus, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
+	slog.InfoContext(ctx, "meta automated rule status requested", "campaign_id", p.CampaignID, "rule_id", p.RuleID, "status", p.Status)
 	return s.metaRuleChanged(ctx, p.ProjectID, p.CampaignID, p.RuleID, outcome), nil
 }
 
@@ -227,6 +228,8 @@ func (s *BriefService) classifyMetaRuleError(ctx context.Context, op, projectID,
 		return conflict("campaign is not fully provisioned: it has no platform campaign id yet, so it has no rules")
 	case errors.Is(err, domain.ErrMetaRuleNotOwned):
 		return conflict("Meta does not report this rule as limited to this campaign in the connected ad account" + nothing)
+	case errors.Is(err, domain.ErrMetaRuleDeleted):
+		return conflict("the rule is already deleted on Meta" + nothing)
 	case errors.Is(err, domain.ErrMetaRuleNotPausing):
 		return conflict("only a rule that pauses can be turned on here; turn this one on in Meta Ads Manager" + nothing)
 	case errors.Is(err, domain.ErrMetaRuleNameTaken):

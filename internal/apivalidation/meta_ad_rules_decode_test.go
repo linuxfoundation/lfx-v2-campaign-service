@@ -53,7 +53,9 @@ func TestCreateMetaRuleRoute_EnumsMatchThePlatform(t *testing.T) {
 			t.Errorf("the decoder accepts an unknown %s", field)
 		}
 	}
-	for _, conditions := range []string{`[]`, `[{"metric":"spend","operator":"less_than"}]`} {
+	for _, conditions := range []string{`[]`, `[{"metric":"spend","operator":"less_than"}]`,
+		`[{"metric":"spend","operator":"greater_than","value":0}]`, `[{"metric":"spend","operator":"greater_than","value":-1}]`,
+		fmt.Sprintf(`[{"metric":"spend","operator":"greater_than","value":%d}]`, int64(meta.MaxExactMinorUnits)+1)} {
 		if send(nil, conditions) == nil {
 			t.Errorf("the decoder accepts conditions %s", conditions)
 		}

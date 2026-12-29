@@ -203,7 +203,8 @@ one ad to a live Meta campaign's ad set; off, that endpoint is a 400. Its replac
 `META_AD_RULES_ENABLED` defaults to `"false"` (#1209) and opts a cluster in to creating, turning on or off and
 deleting the automated rules of one Meta campaign; off, those routes are a 400. Listing them is not gated. Before
 it is turned on, one rule must be created, turned off and deleted on a live ad account, and one with
-`cost_per_result` compared with Meta Ads Manager.
+`cost_per_result` compared with Meta Ads Manager. Decide first where to record who changed a rule: the log names the
+campaign and rule, not the person.
 
 `META_AD_DRAFT_PREVIEW_ENABLED` defaults to `"false"` (#1185) and opts a cluster in to
 `preview-meta-ad-draft`, Meta's preview of an ad before it is created; off, that endpoint is a 400. It

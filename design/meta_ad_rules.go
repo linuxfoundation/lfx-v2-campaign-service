@@ -29,7 +29,12 @@ var MetaRuleConditionInput = Type("meta-rule-condition-input", func() {
 		Enum(metaRuleOperators...)
 		Example("greater_than")
 	})
-	Attribute("value", Float64, "The number to compare with, above 0. A whole number for impressions, reach, clicks and results.", func() { Example(500) })
+	Attribute("value", Float64, "The number to compare with, above 0. A whole number for impressions, reach, clicks and results.", func() {
+		// The smallest published value, as for a budget: Minimum(0) would admit a 0 that is always refused.
+		Minimum(0.000001)
+		Maximum(999_999_999_999_999)
+		Example(500)
+	})
 	Required("metric", "operator", "value")
 })
 

@@ -39,6 +39,7 @@ func ruleAPI(answers map[string]metaAddAnswer) *metaAddAPI {
 			`,` + adRuleJSON("13", "Other", "ENABLED", "PAUSE", `"556"`) + `,` + adRuleJSON("14", "Gone", "DELETED", "PAUSE", `"555"`) + `]}`},
 		ruleCreateKey: {body: `{"id":"15"}`},
 		"GET /11":     {body: adRuleJSON("11", "Mine", "ENABLED", "PAUSE", `"555"`)},
+		"GET /14":     {body: adRuleJSON("14", "Gone", "DELETED", "PAUSE", `"555"`)},
 		"GET /13":     {body: adRuleJSON("13", "Other", "ENABLED", "PAUSE", `"556"`)},
 		"GET /16":     {body: adRuleJSON("16", "Raise", "DISABLED", "CHANGE_BUDGET", `"555"`)},
 		"GET /17":     {body: strings.Replace(adRuleJSON("17", "Foreign", "ENABLED", "PAUSE", `"555"`), `"777"`, `"778"`, 1)},
@@ -192,6 +193,8 @@ func TestMeta_SetMetaRuleStatusAndDelete(t *testing.T) {
 		"delete another campaign's": {id: "13", want: domain.ErrMetaRuleNotOwned, last: "GET /13"},
 		"another account's":         {id: "17", want: domain.ErrMetaRuleNotOwned, last: "GET /17"},
 		"on, but raises a budget":   {id: "16", status: "ENABLED", want: domain.ErrMetaRuleNotPausing, last: "GET /16"},
+		"on, but deleted":           {id: "14", status: "ENABLED", want: domain.ErrMetaRuleDeleted, last: "GET /14"},
+		"delete twice":              {id: "14", want: domain.ErrMetaRuleDeleted, last: "GET /14"},
 		"a path":                    {id: "1/2", want: domain.ErrMetaRuleInvalid},
 	} {
 		t.Run(name, func(t *testing.T) {
