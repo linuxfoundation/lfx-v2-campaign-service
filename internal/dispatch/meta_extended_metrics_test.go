@@ -104,6 +104,62 @@ func TestMeta_ReadMetrics_ThruPlays(t *testing.T) {
 	}
 }
 
+// Results and their cost (#1204) are reported only as one count of one thing. "-" is absent.
+func TestMeta_ReadMetrics_Results(t *testing.T) {
+	list := func(indicator, values string) string { return `[{"indicator":"` + indicator + `"` + values + `}]` }
+	one := func(v string) string {
+		return `,"values":[{"value":` + v + `,"attribution_windows":["default"]}]`
+	}
+	const clicks = "actions:link_click"
+	count, cost := list(clicks, one(`"188"`)), list(clicks, one(`"1.254321"`))
+	for _, tc := range []struct{ name, flag, results, cost, want string }{
+		{"both", "true", count, cost, `188 "actions:link_click" 1254321`},
+		{"no windows", "true", list(clicks, `,"values":[{"value":"188"}]`), cost, `188 "actions:link_click" 1254321`},
+		{"cost of something else", "true", count, list("actions:lead", one(`"1.25"`)), `188 "actions:link_click" -`},
+		{"no cost value", "true", count, list(clicks, ``), `188 "actions:link_click" -`},
+		{"unreadable cost", "true", count, list(clicks, one(`"-1"`)), `188 "actions:link_click" -`},
+		{"no results", "true", list(clicks, ``), list(clicks, ``), `- "" -`},
+		{"cost alone", "true", list(clicks, ``), cost, `- "" -`},
+		{"mixed", "true", list("mixed", ``), list("mixed", ``), `- "" -`},
+		{"mixed with a value", "true", list("mixed", one(`"188"`)), cost, `- "" -`},
+		{"two entries", "true", `[{"indicator":"a"` + one(`"1"`) + `},{"indicator":"b"` + one(`"2"`) + `}]`, cost, `- "" -`},
+		{"two values", "true", list(clicks, `,"values":[{"value":"1"},{"value":"2"}]`), cost, `- "" -`},
+		{"two windows", "true", list(clicks, `,"values":[{"value":"1","attribution_windows":["1d_click","7d_click"]}]`), cost, `- "" -`},
+		{"no indicator", "true", `[{"values":[{"value":"1"}]}]`, cost, `- "" -`},
+		{"an overlong indicator", "true", list(strings.Repeat("a", 201), one(`"1"`)), cost, `- "" -`},
+		{"a fractional count", "true", list(clicks, one(`"1.5"`)), cost, `- "" -`},
+		{"a number, not a string", "true", list(clicks, one(`188`)), cost, `- "" -`},
+		{"empty value", "true", list(clicks, one(`""`)), cost, `- "" -`},
+		{"empty list", "true", `[]`, `[]`, `- "" -`},
+		{"null", "true", `null`, `null`, `- "" -`},
+		{"not a list", "true", `"188"`, cost, `- "" -`},
+		{"flag off", "false", count, cost, `- "" -`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvMetaExtendedMetricsEnabled, tc.flag)
+			d, queries := metaInsightsServer(t, `{"data":[{"impressions":"1000","clicks":"40","spend":"25.00","reach":"400","results":`+tc.results+`,"cost_per_result":`+tc.cost+`}]}`)
+			m, err := d.ReadMetrics(context.Background(), "proj", model.ProviderMetaAds, metaCampaignWithEvent(""), model.MetricsWindowLast30Days)
+			if err != nil {
+				t.Fatalf("ReadMetrics: %v", err)
+			}
+			var got []string
+			for _, v := range []any{m.Results, m.ResultIndicator, m.CostPerResultMicros} {
+				b, _ := json.Marshal(v)
+				got = append(got, strings.Replace(string(b), "null", "-", 1))
+			}
+			if s := strings.Join(got, " "); s != tc.want {
+				t.Errorf("got %s, want %s", s, tc.want)
+			}
+			if tc.flag == "true" && (m.Reach == nil || *m.Reach != 400) {
+				t.Errorf("reach = %v, want 400: unreadable results must not cost the rest", m.Reach)
+			}
+			if q := queries(); len(q) != 1 || strings.Contains(q[0], "results,cost_per_result") != (tc.flag == "true") {
+				t.Errorf("queries = %v", q)
+			}
+		})
+	}
+}
+
 // A repeated key is refused, not resolved last-wins: it could publish a measured 0 leads.
 func TestMeta_ReadMetrics_ExtendedRefusesARepeatedKey(t *testing.T) {
 	t.Setenv(constants.EnvMetaExtendedMetricsEnabled, "true")

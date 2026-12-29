@@ -4676,6 +4676,21 @@ type CampaignMetrics struct {
 	// none, which also happens when the ads have no video, when its list is not a
 	// single count, and on every other channel — never a measured 0.
 	Thruplays *int64
+	// Meta Ads only (#1204, while META_EXTENDED_METRICS_ENABLED is "true"): the
+	// results Ads Manager shows for the campaign over the window (Insights
+	// results). What counts as a result depends on the campaign's goal: see
+	// result_indicator. ABSENT when Meta gives no single count, which happens for
+	// a campaign with no results and for one whose ad sets count different things,
+	// and on every other channel — never a measured 0.
+	Results *int64
+	// Meta Ads only (#1204): what `results` counts, as Meta names it. Present
+	// exactly when results is.
+	ResultIndicator *string
+	// Meta Ads only (#1204): the average cost of one of the `results`, as Meta
+	// reports it (Insights cost_per_result), in micro-units of the ad account's
+	// currency like cost_micros. ABSENT without results, or when Meta reports no
+	// cost for them.
+	CostPerResultMicros *int64
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique

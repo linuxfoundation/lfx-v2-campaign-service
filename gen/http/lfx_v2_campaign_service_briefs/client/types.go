@@ -1354,6 +1354,21 @@ type GetCampaignMetricsResponseBody struct {
 	// none, which also happens when the ads have no video, when its list is not a
 	// single count, and on every other channel — never a measured 0.
 	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
+	// Meta Ads only (#1204, while META_EXTENDED_METRICS_ENABLED is "true"): the
+	// results Ads Manager shows for the campaign over the window (Insights
+	// results). What counts as a result depends on the campaign's goal: see
+	// result_indicator. ABSENT when Meta gives no single count, which happens for
+	// a campaign with no results and for one whose ad sets count different things,
+	// and on every other channel — never a measured 0.
+	Results *int64 `form:"results,omitempty" json:"results,omitempty" xml:"results,omitempty"`
+	// Meta Ads only (#1204): what `results` counts, as Meta names it. Present
+	// exactly when results is.
+	ResultIndicator *string `form:"result_indicator,omitempty" json:"result_indicator,omitempty" xml:"result_indicator,omitempty"`
+	// Meta Ads only (#1204): the average cost of one of the `results`, as Meta
+	// reports it (Insights cost_per_result), in micro-units of the ad account's
+	// currency like cost_micros. ABSENT without results, or when Meta reports no
+	// cost for them.
+	CostPerResultMicros *int64 `form:"cost_per_result_micros,omitempty" json:"cost_per_result_micros,omitempty" xml:"cost_per_result_micros,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -11617,6 +11632,21 @@ type CampaignMetricsResponseBody struct {
 	// none, which also happens when the ads have no video, when its list is not a
 	// single count, and on every other channel — never a measured 0.
 	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
+	// Meta Ads only (#1204, while META_EXTENDED_METRICS_ENABLED is "true"): the
+	// results Ads Manager shows for the campaign over the window (Insights
+	// results). What counts as a result depends on the campaign's goal: see
+	// result_indicator. ABSENT when Meta gives no single count, which happens for
+	// a campaign with no results and for one whose ad sets count different things,
+	// and on every other channel — never a measured 0.
+	Results *int64 `form:"results,omitempty" json:"results,omitempty" xml:"results,omitempty"`
+	// Meta Ads only (#1204): what `results` counts, as Meta names it. Present
+	// exactly when results is.
+	ResultIndicator *string `form:"result_indicator,omitempty" json:"result_indicator,omitempty" xml:"result_indicator,omitempty"`
+	// Meta Ads only (#1204): the average cost of one of the `results`, as Meta
+	// reports it (Insights cost_per_result), in micro-units of the ad account's
+	// currency like cost_micros. ABSENT without results, or when Meta reports no
+	// cost for them.
+	CostPerResultMicros *int64 `form:"cost_per_result_micros,omitempty" json:"cost_per_result_micros,omitempty" xml:"cost_per_result_micros,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -16933,6 +16963,9 @@ func NewGetCampaignMetricsCampaignMetricsOK(body *GetCampaignMetricsResponseBody
 		LeadFormOpens:          body.LeadFormOpens,
 		LandingPageViews:       body.LandingPageViews,
 		Thruplays:              body.Thruplays,
+		Results:                body.Results,
+		ResultIndicator:        body.ResultIndicator,
+		CostPerResultMicros:    body.CostPerResultMicros,
 		Reach:                  body.Reach,
 		Frequency:              body.Frequency,
 		EngagedClicks:          body.EngagedClicks,
@@ -26460,6 +26493,21 @@ func ValidateGetCampaignMetricsResponseBody(body *GetCampaignMetricsResponseBody
 	if body.Thruplays != nil {
 		if *body.Thruplays < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.thruplays", *body.Thruplays, 0, true))
+		}
+	}
+	if body.Results != nil {
+		if *body.Results < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.results", *body.Results, 0, true))
+		}
+	}
+	if body.ResultIndicator != nil {
+		if utf8.RuneCountInString(*body.ResultIndicator) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.result_indicator", *body.ResultIndicator, utf8.RuneCountInString(*body.ResultIndicator), 200, false))
+		}
+	}
+	if body.CostPerResultMicros != nil {
+		if *body.CostPerResultMicros < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.cost_per_result_micros", *body.CostPerResultMicros, 0, true))
 		}
 	}
 	if body.Reach != nil {
@@ -39033,6 +39081,21 @@ func ValidateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.thruplays", *body.Thruplays, 0, true))
 		}
 	}
+	if body.Results != nil {
+		if *body.Results < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.results", *body.Results, 0, true))
+		}
+	}
+	if body.ResultIndicator != nil {
+		if utf8.RuneCountInString(*body.ResultIndicator) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.result_indicator", *body.ResultIndicator, utf8.RuneCountInString(*body.ResultIndicator), 200, false))
+		}
+	}
+	if body.CostPerResultMicros != nil {
+		if *body.CostPerResultMicros < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.cost_per_result_micros", *body.CostPerResultMicros, 0, true))
+		}
+	}
 	if body.Reach != nil {
 		if *body.Reach < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
@@ -39144,6 +39207,21 @@ func validateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody, path
 	if body.Thruplays != nil {
 		if *body.Thruplays < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".thruplays", *body.Thruplays, 0, true))
+		}
+	}
+	if body.Results != nil {
+		if *body.Results < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".results", *body.Results, 0, true))
+		}
+	}
+	if body.ResultIndicator != nil {
+		if utf8.RuneCountInString(*body.ResultIndicator) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".result_indicator", *body.ResultIndicator, utf8.RuneCountInString(*body.ResultIndicator), 200, false))
+		}
+	}
+	if body.CostPerResultMicros != nil {
+		if *body.CostPerResultMicros < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cost_per_result_micros", *body.CostPerResultMicros, 0, true))
 		}
 	}
 	if body.Reach != nil {
