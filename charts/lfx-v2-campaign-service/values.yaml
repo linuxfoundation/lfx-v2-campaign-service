@@ -1338,6 +1338,15 @@ app:
     META_AD_ADD_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to creating, turning on or off and deleting the Meta
+    # automated rules of one campaign (#1209): rules Meta runs on a schedule, which
+    # can only pause that campaign, its ad sets or its ads. Off, those routes answer
+    # 400; listing the rules is not gated. Set exactly "true" in lfx-v2-argocd once
+    # one rule has been created, turned off and deleted on a live ad account. Any
+    # value other than "true" is treated as off.
+    META_AD_RULES_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to preview-meta-ad-draft (#1185): Meta's preview of
     # an ad before it is created. It creates no ad, but uploads a stored image to
     # the ad account's image library. Off, the endpoint answers 400. Set exactly

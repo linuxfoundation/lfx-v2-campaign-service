@@ -7534,6 +7534,401 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: list-meta-rules lfx-v2-campaign-service-briefs
+            description: 'List Meta''s automated rules limited to one Meta campaign, live (#1209): what each checks, how often, and whether it is on. A pure read, with no feature flag. Rules made in Meta Ads Manager are listed too. A rule that also names another campaign, or none, is left out. Upstream: GET /act_{id}/adrules_library (bounded cursor paging, all or nothing) and, when a rule holds an amount, the account''s currency. Only a rule limited to this campaign can be addressed (409 otherwise): the ad account is shared, and any other rule can be another foundation''s. The campaign must record its ad account and that account must be the connection''s (409). Any platform but Meta is 400. The three writes are refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has been written against a live ad account). A write is sent once and never retried; one whose outcome is unknown is a 503 saying so, and list-meta-rules shows what happened. No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.'
+            operationId: lfx-v2-campaign-service-briefs#list-meta-rules
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaRules'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - rules
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: create-meta-rule lfx-v2-campaign-service-briefs
+            description: 'Create one automated rule that PAUSES this Meta campaign, its ad sets or its ads when every condition holds (#1209). Meta checks it on the schedule, from the next check on, without LFX. The rule never turns anything back on, and never changes a budget or a bid. It is limited to this campaign, and starts ENABLED. At least one condition must be greater_than: with only less_than, a campaign that has not delivered yet would be paused at once. A name this campaign already uses is 409, as is an eleventh rule. LFX is not told when Meta pauses something: the campaign''s status in LFX stays as it was, and resuming the campaign in LFX also resumes the ad sets and ads LFX made that a rule paused. Nothing on the campaign row changes, so there is no If-Match. A definite refusal by Meta is a 400 naming only its status and codes. Only a rule limited to this campaign can be addressed (409 otherwise): the ad account is shared, and any other rule can be another foundation''s. The campaign must record its ad account and that account must be the connection''s (409). Any platform but Meta is 400. The three writes are refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has been written against a live ad account). A write is sent once and never retried; one whose outcome is unknown is a 503 saying so, and list-meta-rules shows what happened. No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.'
+            operationId: lfx-v2-campaign-service-briefs#create-meta-rule
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Create-Meta-RuleRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsCreateMetaRuleRequestBody'
+                    required:
+                        - name
+                        - level
+                        - window
+                        - schedule
+                        - conditions
+            responses:
+                "201":
+                    description: Created response.
+                    schema:
+                        $ref: '#/definitions/MetaRuleChange'
+                        required:
+                            - campaign_id
+                            - rule_id
+                            - outcome
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}:
+        delete:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: delete-meta-rule lfx-v2-campaign-service-briefs
+            description: 'Delete one automated rule of this Meta campaign, for good (#1209). The rule is READ first. What it already paused stays paused. Only a rule limited to this campaign can be addressed (409 otherwise): the ad account is shared, and any other rule can be another foundation''s. The campaign must record its ad account and that account must be the connection''s (409). Any platform but Meta is 400. The three writes are refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has been written against a live ad account). A write is sent once and never retried; one whose outcome is unknown is a 503 saying so, and list-meta-rules shows what happened. No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.'
+            operationId: lfx-v2-campaign-service-briefs#delete-meta-rule
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: rule_id
+                  in: path
+                  description: 'The Meta rule id: digits, no leading zero, at most 32.'
+                  required: true
+                  type: string
+                  maxLength: 32
+                  pattern: ^[1-9][0-9]*$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaRuleChange'
+                        required:
+                            - campaign_id
+                            - rule_id
+                            - outcome
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}/status:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: set-meta-rule-status lfx-v2-campaign-service-briefs
+            description: 'Turn one automated rule of this Meta campaign on or off (#1209). The rule is READ first; one already in the requested status is ALREADY_IN_STATE and nothing is sent. Only a rule that pauses can be turned ON (409): one made in Meta Ads Manager could raise a budget. Any can be turned off. Only a rule limited to this campaign can be addressed (409 otherwise): the ad account is shared, and any other rule can be another foundation''s. The campaign must record its ad account and that account must be the connection''s (409). Any platform but Meta is 400. The three writes are refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has been written against a live ad account). A write is sent once and never retried; one whose outcome is unknown is a 503 saying so, and list-meta-rules shows what happened. No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.'
+            operationId: lfx-v2-campaign-service-briefs#set-meta-rule-status
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: rule_id
+                  in: path
+                  description: 'The Meta rule id: digits, no leading zero, at most 32.'
+                  required: true
+                  type: string
+                  maxLength: 32
+                  pattern: ^[1-9][0-9]*$
+                - name: Set-Meta-Rule-StatusRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsSetMetaRuleStatusRequestBody'
+                    required:
+                        - status
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaRuleChange'
+                        required:
+                            - campaign_id
+                            - rule_id
+                            - outcome
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/metrics:
         get:
             tags:
@@ -34368,6 +34763,68 @@ definitions:
                 tactic: keyword
         required:
             - input
+    LfxV2CampaignServiceBriefsCreateMetaRuleRequestBody:
+        title: LfxV2CampaignServiceBriefsCreateMetaRuleRequestBody
+        type: object
+        properties:
+            conditions:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaRuleConditionInput'
+                description: 1-5 conditions, all of which must hold. A metric and operator can be used once.
+                example:
+                    - metric: spend
+                      operator: greater_than
+                      value: 500
+                minItems: 1
+                maxItems: 5
+            level:
+                type: string
+                description: 'What to pause, and what the conditions are measured on: the campaign, each ad set, or each ad'
+                example: campaign
+                enum:
+                    - campaign
+                    - ad_set
+                    - ad
+            name:
+                type: string
+                description: 'The rule''s name in Meta: 1-200 characters after trimming (this service''s cap)'
+                example: Stop at 500
+                minLength: 1
+            schedule:
+                type: string
+                description: 'How often Meta checks: every half hour, every hour, or daily at midnight in the ad account''s time zone'
+                example: half_hourly
+                enum:
+                    - half_hourly
+                    - hourly
+                    - daily
+            window:
+                type: string
+                description: The days the conditions look at. The day windows include today.
+                example: lifetime
+                enum:
+                    - today
+                    - last_3_days
+                    - last_7_days
+                    - last_14_days
+                    - last_30_days
+                    - lifetime
+        example:
+            conditions:
+                - metric: spend
+                  operator: greater_than
+                  value: 500
+            level: campaign
+            name: Stop at 500
+            schedule: half_hourly
+            window: lifetime
+        required:
+            - name
+            - level
+            - window
+            - schedule
+            - conditions
     LfxV2CampaignServiceBriefsCreateSendWorkflowRequestBody:
         title: LfxV2CampaignServiceBriefsCreateSendWorkflowRequestBody
         type: object
@@ -34560,6 +35017,21 @@ definitions:
             revision: sha256:5e1b7f0c2a9d4e3b8c6a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c
         required:
             - keywords
+    LfxV2CampaignServiceBriefsSetMetaRuleStatusRequestBody:
+        title: LfxV2CampaignServiceBriefsSetMetaRuleStatusRequestBody
+        type: object
+        properties:
+            status:
+                type: string
+                description: ENABLED or DISABLED
+                example: DISABLED
+                enum:
+                    - ENABLED
+                    - DISABLED
+        example:
+            status: DISABLED
+        required:
+            - status
     LfxV2CampaignServiceBriefsSetWizardSendListRequestBody:
         title: LfxV2CampaignServiceBriefsSetWizardSendListRequestBody
         type: object
@@ -40875,6 +41347,298 @@ definitions:
             - account_id
             - block_lists
             - block_list_count
+    MetaRule:
+        title: MetaRule
+        type: object
+        properties:
+            action:
+                type: string
+                description: What the rule does, in Meta's words. PAUSE for every rule made here.
+                example: PAUSE
+            conditions:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaRuleCondition'
+                description: Every condition must hold
+                example:
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+            id:
+                type: string
+                description: The rule's Meta id
+                example: "120211601088930006"
+            level:
+                type: string
+                description: 'What it acts on: campaign, ad_set or ad. Absent when Meta does not say.'
+                example: campaign
+            more_in_meta:
+                type: boolean
+                description: 'True when the rule holds something not shown here, such as a condition that is not a number or a custom schedule: read it in Meta Ads Manager'
+                example: false
+            name:
+                type: string
+                description: The rule's name
+                example: Stop at 500
+            schedule:
+                type: string
+                description: 'How often Meta checks it: half_hourly, hourly, daily, or Meta''s own word. Absent for a rule that runs on an event.'
+                example: half_hourly
+            status:
+                type: string
+                description: 'Meta''s status: ENABLED, DISABLED or HAS_ISSUES'
+                example: ENABLED
+            window:
+                type: string
+                description: The days its conditions look at, in create-meta-rule's words or Meta's own. Absent when Meta does not say.
+                example: lifetime
+        example:
+            action: PAUSE
+            conditions:
+                - metric: spend
+                  minor_units: false
+                  operator: greater_than
+                  value: "500.00"
+                - metric: spend
+                  minor_units: false
+                  operator: greater_than
+                  value: "500.00"
+                - metric: spend
+                  minor_units: false
+                  operator: greater_than
+                  value: "500.00"
+            id: "120211601088930006"
+            level: campaign
+            more_in_meta: false
+            name: Stop at 500
+            schedule: half_hourly
+            status: ENABLED
+            window: lifetime
+        required:
+            - id
+            - name
+            - status
+            - action
+            - conditions
+            - more_in_meta
+    MetaRuleChange:
+        title: MetaRuleChange
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            outcome:
+                type: string
+                description: CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent) or DELETED, each as Meta confirmed it
+                example: CREATED
+                enum:
+                    - CREATED
+                    - APPLIED
+                    - ALREADY_IN_STATE
+                    - DELETED
+            rule_id:
+                type: string
+                description: The rule's Meta id
+                example: "120211601088930006"
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            outcome: CREATED
+            rule_id: "120211601088930006"
+        required:
+            - campaign_id
+            - rule_id
+            - outcome
+    MetaRuleCondition:
+        title: MetaRuleCondition
+        type: object
+        properties:
+            metric:
+                type: string
+                description: The metric, in create-meta-rule's words, or Meta's own name for one it does not offer
+                example: spend
+            minor_units:
+                type: boolean
+                description: True when `value` is an amount in the currency's smallest unit, because this service has no scale for the currency
+                example: false
+            operator:
+                type: string
+                description: greater_than or less_than, or Meta's own name for another comparison
+                example: greater_than
+            value:
+                type: string
+                description: The number as text. An amount is in whole units of the ad account's currency, unless `minor_units` is true.
+                example: "500.00"
+        example:
+            metric: spend
+            minor_units: false
+            operator: greater_than
+            value: "500.00"
+        required:
+            - metric
+            - operator
+            - value
+            - minor_units
+    MetaRuleConditionInput:
+        title: MetaRuleConditionInput
+        type: object
+        properties:
+            metric:
+                type: string
+                description: What to compare. A cost or spend is in whole units of the ad account's currency.
+                example: spend
+                enum:
+                    - spend
+                    - impressions
+                    - reach
+                    - frequency
+                    - clicks
+                    - results
+                    - cost_per_result
+                    - cost_per_click
+                    - cost_per_1000_impressions
+            operator:
+                type: string
+                description: How to compare it with `value`
+                example: greater_than
+                enum:
+                    - greater_than
+                    - less_than
+            value:
+                type: number
+                description: The number to compare with, above 0. A whole number for impressions, reach, clicks and results.
+                example: 500
+                format: double
+                minimum: 1e-06
+                maximum: 9.99999999999999e+14
+        example:
+            metric: spend
+            operator: greater_than
+            value: 500
+        required:
+            - metric
+            - operator
+            - value
+    MetaRules:
+        title: MetaRules
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            platform_campaign_id:
+                type: string
+                description: The Meta campaign id the rules are limited to
+                example: "120210000000000777"
+            rules:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaRule'
+                description: The rules limited to this campaign, in Meta's order. Empty when there is none.
+                example:
+                    - action: PAUSE
+                      conditions:
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                      id: "120211601088930006"
+                      level: campaign
+                      more_in_meta: false
+                      name: Stop at 500
+                      schedule: half_hourly
+                      status: ENABLED
+                      window: lifetime
+                    - action: PAUSE
+                      conditions:
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                        - metric: spend
+                          minor_units: false
+                          operator: greater_than
+                          value: "500.00"
+                      id: "120211601088930006"
+                      level: campaign
+                      more_in_meta: false
+                      name: Stop at 500
+                      schedule: half_hourly
+                      status: ENABLED
+                      window: lifetime
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            platform_campaign_id: "120210000000000777"
+            rules:
+                - action: PAUSE
+                  conditions:
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                  id: "120211601088930006"
+                  level: campaign
+                  more_in_meta: false
+                  name: Stop at 500
+                  schedule: half_hourly
+                  status: ENABLED
+                  window: lifetime
+                - action: PAUSE
+                  conditions:
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                    - metric: spend
+                      minor_units: false
+                      operator: greater_than
+                      value: "500.00"
+                  id: "120211601088930006"
+                  level: campaign
+                  more_in_meta: false
+                  name: Stop at 500
+                  schedule: half_hourly
+                  status: ENABLED
+                  window: lifetime
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - rules
     MetaTargetingOption:
         title: MetaTargetingOption
         type: object

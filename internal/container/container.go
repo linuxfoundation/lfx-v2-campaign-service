@@ -92,6 +92,8 @@ type briefBackendSetter interface {
 	// SetEmailConfigBackend is here for the same reason: the email configuration's five routes
 	// answer 503 while its repository is nil, and a cold-started pod must not leave them dead.
 	SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences)
+	// SetPlatformActionRepo likewise: unbound, every action that must be recorded answers 503.
+	SetPlatformActionRepo(domain.PlatformActionRepository)
 
 	// SetEmailReferenceSource is on this interface for the same reason SetCreativeAssetRepo is:
 	// the reference lookup needs the connection repo, which is nil until the cold-start retry
@@ -1058,6 +1060,11 @@ func startArchivedAssetRetention(orch *service.Orchestrator, pool *postgres.Pool
 	orch.StartArchivedAssetRetentionSweeper()
 }
 
+// startPlatformActionRetention starts the sweeper that deletes old platform_action_log rows (#1209), for both live paths.
+func startPlatformActionRetention(orch *service.Orchestrator, pool *postgres.Pool) {
+	orch.StartPlatformActionRetentionSweeper(postgres.NewPlatformActionRepo(pool))
+}
+
 // logMissingDispatchers warns about providers that have no adapter yet — those channels
 // record jobs that finish "failed" with "no dispatcher registered".
 //
@@ -1137,6 +1144,7 @@ func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool
 	// The email configuration reads HubSpot through the wizard's resolver bound just above and
 	// the audience builder's explorer, which it fetches per call (it may bind after this).
 	bb.SetEmailConfigBackend(postgres.NewEmailConfigRepo(pool), explore)
+	bb.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
 }
 
 func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, cfg *config.Config) {
@@ -1205,6 +1213,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// creative_assets is never pruned by any request: delete the assets of briefs archived
 	// longer than domain.ArchivedBriefAssetRetention (#171), on the same sweeper lifetime.
 	startArchivedAssetRetention(orch, pool)
+	startPlatformActionRetention(orch, pool)
 
 	// Drain the index outbox: rows co-committed with their resource whose publish never
 	// landed. Without this a dropped message is lost, and a terminal write (archiving a
@@ -1300,6 +1309,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			orch.SetJobRetention(cfg.CampaignJobRetention)
 			orch.StartJobRetentionSweeper()
 			startArchivedAssetRetention(orch, pool)
+			startPlatformActionRetention(orch, pool)
 
 			// Same relay as the fast path (see wireLiveBackends). Written under c.mu: this runs
 			// on the init goroutine while Close may be reading the field concurrently.

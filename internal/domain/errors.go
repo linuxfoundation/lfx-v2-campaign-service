@@ -1067,6 +1067,16 @@ var (
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
 
+	// The automated rules of a Meta campaign (#1209): a platform without them, a malformed rule id, a rule
+	// not limited to the campaign, one that does more than pause, a name in use, and too many rules.
+	ErrMetaRulesUnsupported = errors.New("automated rules are supported for Meta campaigns only")
+	ErrMetaRuleInvalid      = errors.New("the meta rule id is not valid")
+	ErrMetaRuleNotOwned     = errors.New("the meta rule is not limited to this campaign")
+	ErrMetaRuleDeleted      = errors.New("the meta rule is already deleted")
+	ErrMetaRuleNotPausing   = errors.New("the meta rule does more than pause")
+	ErrMetaRuleNameTaken    = errors.New("the campaign already has a meta rule with this name")
+	ErrMetaRuleLimit        = errors.New("the campaign already has as many meta rules as this service adds")
+
 	// ErrMetaAdAddUnsupported indicates add-meta-ad (#1105) on a platform whose dispatcher cannot add
 	// an ad. Mapped to 400.
 	ErrMetaAdAddUnsupported = errors.New("adding an ad is supported for Meta campaigns only")

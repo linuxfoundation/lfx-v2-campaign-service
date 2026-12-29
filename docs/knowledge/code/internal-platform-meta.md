@@ -1880,6 +1880,25 @@ audience guides, never run live. No personal data is sent.
 - The POST is sent once and classified as the Instant Form create's is, with Meta's custom audience rate limit (80003)
   read as unconfirmed. Meta's text is withheld from the errors.
 
+## Automated rules (`ad_rules.go`, #1209)
+
+The rules of one campaign on `/act_<id>/adrules_library`, from Meta's Ad Rules guides. The LF account's two rules made
+in Ads Manager, read on 29 Dec 2026, fix what the guides leave open: a campaign rule is `entity_type` CAMPAIGN with a
+`campaign.id` filter, the lifetime window is `MAXIMUM`, and values come back as text. No rule has been written through
+this code.
+
+- `NormalizeRuleSpec` is the pure rule set the service, dispatcher and client run. At least one condition must be
+  `greater_than`, because a new campaign has no delivery and "below" alone would pause it at the first check.
+- `ruleCreateBody` always filters on the one campaign and sends `PAUSE` and `ENABLED`. Spend and cost values are in the
+  account currency's minor units, as Meta documents; a fraction of one is refused. `cost_per` is taken to be the cost
+  per result, which Meta does not document.
+- Click-through rate is not offered: Meta does not say whether it is a percentage or a fraction.
+- `decodeAdRule` sets `CampaignID` only when an exact `campaign.id` filter, or an `id` filter on `CAMPAIGN`, holds one
+  id. `ListCampaignRules` leaves every other rule out, and fails on a row of another account.
+- `CreateRule`, `UpdateRuleStatusOnce` and `DeleteRuleOnce` are sent once and classified by `ClassifyAdSetWrite`.
+  `confirmedOnce` is `postConfirmedOnce` for any method. Code 2703 is Meta's refusal of a cost condition on a rule that
+  turns ads off; its own guide has such a rule, so none is refused here.
+
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 
 `SearchTargeting(ctx, kind, query)` runs one Targeting Search for the metaConfig.targeting pickers:

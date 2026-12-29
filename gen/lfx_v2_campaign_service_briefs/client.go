@@ -55,6 +55,10 @@ type Client struct {
 	ToggleMetaAdSetStatusEndpoint            goa.Endpoint
 	ToggleMetaAdStatusEndpoint               goa.Endpoint
 	AddMetaAdEndpoint                        goa.Endpoint
+	ListMetaRulesEndpoint                    goa.Endpoint
+	CreateMetaRuleEndpoint                   goa.Endpoint
+	SetMetaRuleStatusEndpoint                goa.Endpoint
+	DeleteMetaRuleEndpoint                   goa.Endpoint
 	ListRedditCampaignEntitiesEndpoint       goa.Endpoint
 	ToggleRedditAdGroupStatusEndpoint        goa.Endpoint
 	ToggleRedditAdStatusEndpoint             goa.Endpoint
@@ -111,7 +115,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, getMetaAdPreview, previewMetaAdDraft, toggleMetaAdSetStatus, toggleMetaAdStatus, addMetaAd, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, toggleGoogleAdGroupStatus, addGoogleAdGroup, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getGoogleAdText, updateGoogleAdText, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, changeGoogleRecommendation, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, getMetaAdPreview, previewMetaAdDraft, toggleMetaAdSetStatus, toggleMetaAdStatus, addMetaAd, listMetaRules, createMetaRule, setMetaRuleStatus, deleteMetaRule, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, toggleGoogleAdGroupStatus, addGoogleAdGroup, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getGoogleAdText, updateGoogleAdText, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, changeGoogleRecommendation, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -153,6 +157,10 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ToggleMetaAdSetStatusEndpoint:            toggleMetaAdSetStatus,
 		ToggleMetaAdStatusEndpoint:               toggleMetaAdStatus,
 		AddMetaAdEndpoint:                        addMetaAd,
+		ListMetaRulesEndpoint:                    listMetaRules,
+		CreateMetaRuleEndpoint:                   createMetaRule,
+		SetMetaRuleStatusEndpoint:                setMetaRuleStatus,
+		DeleteMetaRuleEndpoint:                   deleteMetaRule,
 		ListRedditCampaignEntitiesEndpoint:       listRedditCampaignEntities,
 		ToggleRedditAdGroupStatusEndpoint:        toggleRedditAdGroupStatus,
 		ToggleRedditAdStatusEndpoint:             toggleRedditAdStatus,
@@ -1046,6 +1054,86 @@ func (c *Client) AddMetaAd(ctx context.Context, p *AddMetaAdPayload) (res *MetaA
 		return
 	}
 	return ires.(*MetaAdAdd), nil
+}
+
+// ListMetaRules calls the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ListMetaRules may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) ListMetaRules(ctx context.Context, p *ListMetaRulesPayload) (res *MetaRules, err error) {
+	var ires any
+	ires, err = c.ListMetaRulesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaRules), nil
+}
+
+// CreateMetaRule calls the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// CreateMetaRule may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) CreateMetaRule(ctx context.Context, p *CreateMetaRulePayload) (res *MetaRuleChange, err error) {
+	var ires any
+	ires, err = c.CreateMetaRuleEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaRuleChange), nil
+}
+
+// SetMetaRuleStatus calls the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// SetMetaRuleStatus may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) SetMetaRuleStatus(ctx context.Context, p *SetMetaRuleStatusPayload) (res *MetaRuleChange, err error) {
+	var ires any
+	ires, err = c.SetMetaRuleStatusEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaRuleChange), nil
+}
+
+// DeleteMetaRule calls the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// DeleteMetaRule may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) DeleteMetaRule(ctx context.Context, p *DeleteMetaRulePayload) (res *MetaRuleChange, err error) {
+	var ires any
+	ires, err = c.DeleteMetaRuleEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaRuleChange), nil
 }
 
 // ListRedditCampaignEntities calls the "list-reddit-campaign-entities"

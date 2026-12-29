@@ -1397,6 +1397,12 @@ const (
 	// flow has not run against a live ad account.
 	EnvMetaAdAddEnabled = "META_AD_ADD_ENABLED"
 
+	// EnvMetaAdRulesEnabled opts a deployment IN to creating, turning on or off and deleting the Meta
+	// automated rules of one campaign (#1209). Only the exact value "true" enables it; otherwise those three
+	// routes answer 400 before anything is read. Listing the rules is not gated. Off by default: no rule has
+	// been written against a live ad account.
+	EnvMetaAdRulesEnabled = "META_AD_RULES_ENABLED"
+
 	// EnvMetaAdDraftPreviewEnabled opts a deployment IN to preview-meta-ad-draft (#1185): Meta's preview
 	// of an ad that does not exist yet. It creates no ad, but uploads a stored image to the ad account's
 	// library. Only the exact value "true" enables it; otherwise it answers 400 before anything is read.

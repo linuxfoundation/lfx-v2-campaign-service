@@ -1440,7 +1440,7 @@ func TestContainer_BothStartupPathsInjectTheOrchestrator(t *testing.T) {
 }
 
 // TestContainer_BothStartupPathsStartArchivedAssetRetention pins the archived-asset prune's call
-// sites (#171): the sweeper's own tests drive a hand-built Orchestrator, so deleting the call from
+// sites (#171), and the platform action log's (#1209): the sweeper's own tests drive a hand-built Orchestrator, so deleting the call from
 // either live path would leave them green while that path prunes nothing. Asserted on the source
 // for the reason the test above gives: both paths need a live pool.
 func TestContainer_BothStartupPathsStartArchivedAssetRetention(t *testing.T) {
@@ -1458,10 +1458,13 @@ func TestContainer_BothStartupPathsStartArchivedAssetRetention(t *testing.T) {
 	for _, sig := range []string{"func (c *Container) wireLiveBackends(", "func (c *Container) retryDatabaseInit("} {
 		assert.Contains(t, body(sig), "startArchivedAssetRetention(orch, pool)",
 			"%s must start the archived-asset retention sweeper, or a pod on that path never prunes", sig)
+		assert.Contains(t, body(sig), "startPlatformActionRetention(orch, pool)",
+			"%s must start the platform action log sweeper, or usernames are kept for ever", sig)
 	}
 	helper := body("func startArchivedAssetRetention(")
 	assert.Contains(t, helper, "orch.SetArchivedAssetPruner(postgres.NewCreativeAssetRepo(pool))")
 	assert.Contains(t, helper, "orch.StartArchivedAssetRetentionSweeper()")
+	assert.Contains(t, body("func startPlatformActionRetention("), "orch.StartPlatformActionRetentionSweeper(postgres.NewPlatformActionRepo(pool))")
 }
 
 // TestEventFetcherNAT64PrefixesReachTheDialer closes the END of the config chain.
@@ -1679,6 +1682,8 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 
 	require.False(t, s.EmailConfigRepoIsSet(), "premise: unbound before wiring")
 
+	require.False(t, s.PlatformActionRepoIsSet(), "premise: unbound before wiring")
+
 	bindBriefLiveBackends(s, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		service.NewAudienceExploreService(nil))
 
@@ -1709,6 +1714,9 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 	// answer an indistinguishable 503 for the life of the pod.
 	assert.True(t, s.EmailConfigRepoIsSet(),
 		"the shared live-wiring helper must bind the email-configuration repository; without it BOTH startup paths serve every email-config route a 503 forever")
+
+	assert.True(t, s.PlatformActionRepoIsSet(),
+		"the shared live-wiring helper must bind the platform action log; without it BOTH startup paths refuse every recorded action with a 503 forever")
 }
 
 // TestSetCreativeAssetRepo_IgnoresNil guards the degraded path: a nil repo must leave the service
@@ -1877,6 +1885,10 @@ func (r *orderRecordingBriefSetter) SetEmailReferenceSource(*service.EmailRefere
 
 func (r *orderRecordingBriefSetter) SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences) {
 	r.calls = append(r.calls, "email-config")
+}
+
+func (r *orderRecordingBriefSetter) SetPlatformActionRepo(domain.PlatformActionRepository) {
+	r.calls = append(r.calls, "platform-actions")
 }
 
 func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
