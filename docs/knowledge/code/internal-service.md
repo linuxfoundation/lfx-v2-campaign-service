@@ -2697,6 +2697,10 @@ the row is loaded; the capability is checked before provisioning. Errors go thro
 `ListMetaAds`'s order and `classifyMetaAdSetError` verb `preview_ad`. The response is `no-store`: its
 `preview_url` may grant access to the preview. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
 
+`PreviewMetaAdDraft` (`meta_ad_draft_preview.go`, #1185) serves `preview-meta-ad-draft` through
+`MetaAdDraftPreviewer`, under `creativeAddCallTimeout` and behind `META_AD_DRAFT_PREVIEW_ENABLED`. It needs
+an approved brief and writes nothing to LFX.
+
 
 ## LinkedIn audience read (`connection_linkedin_audience.go`, LFXV2-2665)
 

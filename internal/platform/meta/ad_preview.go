@@ -78,24 +78,30 @@ func (c *Client) GetAdPreview(ctx context.Context, adID, format string) (*AdPrev
 	if err != nil {
 		return fail(withoutPreviewText(err))
 	}
-	page, err := decodePage(raw, path)
+	preview, err := adPreviewOf(raw, path)
 	if err != nil {
 		return fail(err)
 	}
+	return preview, nil
+}
+
+// adPreviewOf takes the one preview from a previews or generatepreviews answer. path is only named in
+// errors.
+func adPreviewOf(raw json.RawMessage, path string) (*AdPreview, error) {
+	page, err := decodePage(raw, path)
+	if err != nil {
+		return nil, err
+	}
 	if n := len(*page.Data); n != 1 || page.Paging.Next != "" {
-		return fail(&transportError{Method: http.MethodGet, Path: path, Err: fmt.Errorf("want exactly one preview, got %d row(s), more pages: %t", n, page.Paging.Next != "")})
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: fmt.Errorf("want exactly one preview, got %d row(s), more pages: %t", n, page.Paging.Next != "")}
 	}
 	var row struct {
 		Body *string `json:"body"`
 	}
 	if json.Unmarshal((*page.Data)[0], &row) != nil || row.Body == nil {
-		return fail(&transportError{Method: http.MethodGet, Path: path, Err: errors.New("the preview row has no body text")})
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: errors.New("the preview row has no body text")}
 	}
-	preview, err := parseAdPreview(*row.Body)
-	if err != nil {
-		return fail(err)
-	}
-	return preview, nil
+	return parseAdPreview(*row.Body)
 }
 
 // withoutPreviewText drops each text of a refusal that APIError.Error prints (message, type, trace id)

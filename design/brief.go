@@ -2565,6 +2565,19 @@ var MetaAdPreview = Type("meta-ad-preview", func() {
 	Required("campaign_id", "platform_campaign_id", "ad_set_id", "ad_id", "format", "preview_url", "read_at", "cache_control")
 })
 
+// MetaAdDraftPreview is Meta's preview of an ad that does not exist (preview-meta-ad-draft, #1185).
+var MetaAdDraftPreview = Type("meta-ad-draft-preview", func() {
+	Attribute("format", String, "The ad format previewed.", metaAdPreviewFormat)
+	Attribute("preview_url", String, "The address of Meta's preview page, to show in an iframe: always https on www.facebook.com. It may grant access to the preview, so do not store, cache or log it; ask again when it is needed. Meta documents it as valid for 24 hours and visible only to people with a role on the ad account.", func() {
+		Example("https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE")
+	})
+	Attribute("width", Int, "The iframe's width in pixels. Absent when Meta gave no usable one.", func() { Example(274) })
+	Attribute("height", Int, "The iframe's height in pixels. Absent when Meta gave no usable one.", func() { Example(213) })
+	Attribute("read_at", String, "When Meta was read (RFC3339, UTC).", func() { Format(FormatDateTime) })
+	Attribute("cache_control", String, "Cache-Control header value: always no-store.", func() { Example("no-store") })
+	Required("format", "preview_url", "read_at", "cache_control")
+})
+
 // MetaAdStatusChange is the outcome of toggle-meta-ad-status (#550).
 var MetaAdStatusChange = Type("meta-ad-status-change", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
@@ -5020,6 +5033,48 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview")
 			Header("bearer_token:Authorization")
 			Param("format")
+			Response(StatusOK, func() { Header("cache_control:Cache-Control") })
+			briefErrorResponses()
+		})
+	})
+
+	Method("preview-meta-ad-draft", func() {
+		Description("Read Meta's preview of an ad BEFORE it is created, in one ad format (#1185). NO campaign, ad set, creative or ad is created and nothing is stored in LFX, so there is no If-Match and no ETag. With `image_asset_id` the image is uploaded to the ad account's image library first, as the create does; the same image is stored there once. " +
+			"Refused with 400 before anything is read unless the deployment sets META_AD_DRAFT_PREVIEW_ENABLED to exactly \"true\" (off by default: it has not run against a live ad account). " +
+			"The ad is built as a create builds its first variant: the same copy limits, the brief's event name, the brief's registration URL with its tracking parameters, and the connection's Page. The brief must be approved (400), as for a create. Videos, carousels, dynamic creative, lead form ads, a separate Stories image, Advantage+ creative and a chosen Instagram account are not covered. " +
+			"400 also for copy over the create's limits, a stored image that is missing or is a video, `call_to_action` while META_CALL_TO_ACTION_ENABLED is off or outside the create's list, and a brief without an event name or a usable registration URL. " +
+			"Upstream: POST /act_{id}/adimages with an image, sent once, then GET /act_{id}/generatepreviews?ad_format=…&creative=…. Meta answers with an HTML snippet, which is never returned: as in get-meta-ad-preview only the checked iframe address and size are. Any other answer, or a refusal by Meta, is 503 saying no ad was created. " +
+			"`preview_url` may grant access to the preview: the response is sent with Cache-Control no-store and must not be cached, stored or logged. " +
+			"404 when the brief does not exist or the project has no Meta connection; an unusable connection, or one with no ad account or Page, is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			Attribute("primary_text", String, "The ad's primary text: required, at most 125 characters.", func() {
+				MinLength(1)
+				MaxLength(125)
+				Example("Join the cloud native community in Amsterdam.")
+			})
+			Attribute("headline", String, "The headline: required, at most 40 characters.", func() {
+				MinLength(1)
+				MaxLength(40)
+				Example("KubeCon + CloudNativeCon Europe")
+			})
+			Attribute("description", String, "Optional link description, at most 30 characters.", func() { MaxLength(30) })
+			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). Without it the ad is a link ad, as at create.", func() { Format(FormatUUID) })
+			Attribute("call_to_action", String, "Optional button, as metaConfig.callToAction at create. Without it, the create's default, LEARN_MORE.", func() {
+				// callToActionTypes of the Meta client (TestMetaAdDraftPreviewRequest_MatchesTheRuntimeButtons).
+				Enum("LEARN_MORE", "SIGN_UP", "BUY_TICKETS", "APPLY_NOW", "BOOK_NOW", "SUBSCRIBE", "DOWNLOAD", "WATCH_MORE", "CONTACT_US", "GET_OFFER", "GET_DETAILS", "FIND_OUT_MORE")
+				Example("SIGN_UP")
+			})
+			Attribute("format", String, "The placement to preview the ad in.", metaAdPreviewFormat)
+			Required("project_id", "brief_id", "primary_text", "headline", "format")
+		})
+		Result(MetaAdDraftPreview)
+		commonBriefErrors()
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/meta-ad-draft-preview")
+			Header("bearer_token:Authorization")
 			Response(StatusOK, func() { Header("cache_control:Cache-Control") })
 			briefErrorResponses()
 		})

@@ -2901,6 +2901,10 @@ under the connection's account (`ErrMetaAdSetNotInCampaign`, 409, nothing else r
 `GetAdState` must report the ad set, campaign and account (`ErrMetaAdNotInAdSet`) before
 `meta.Client.GetAdPreview` is called. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
 
+`PreviewMetaAdDraft` (`meta_ad_draft_preview.go`, #1185) implements `service.MetaAdDraftPreviewer`: the
+format, copy, button and brief, then the connection as for a create, then the stored image
+(`resolveVariantAssets`), then `meta.Client.PreviewDraftAd`.
+
 `noOwnConnection` (`creds.go`) now wraps `domain.ErrConnectionAbsent` alongside `ErrNotFound`, so
 a caller can answer "no connection" precisely; every existing `ErrNotFound` match is unaffected.
 

@@ -33,7 +33,20 @@ func IsMetaAdPreviewFormat(format string) bool {
 	return slices.Contains(MetaAdPreviewFormats(), format)
 }
 
-// MetaAdPreview is Meta's preview of one ad in one format, read live.
+// MetaAdDraft is an ad to preview before it exists (#1185): one variant of a create, without a video.
+type MetaAdDraft struct {
+	PrimaryText string
+	Headline    string
+	Description string
+	// ImageAssetID is an image stored for the brief, blank for none.
+	ImageAssetID string
+	// CallToAction is blank for the create's default button.
+	CallToAction string
+	Format       string
+}
+
+// MetaAdPreview is Meta's preview of one ad in one format, read live. The ids are blank for a
+// MetaAdDraft.
 type MetaAdPreview struct {
 	PlatformCampaignID string
 	AdSetID            string

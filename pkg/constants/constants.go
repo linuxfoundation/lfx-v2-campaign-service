@@ -1359,6 +1359,12 @@ const (
 	// flow has not run against a live ad account.
 	EnvMetaAdAddEnabled = "META_AD_ADD_ENABLED"
 
+	// EnvMetaAdDraftPreviewEnabled opts a deployment IN to preview-meta-ad-draft (#1185): Meta's preview
+	// of an ad that does not exist yet. It creates no ad, but uploads a stored image to the ad account's
+	// library. Only the exact value "true" enables it; otherwise it answers 400 before anything is read.
+	// Off by default: the preview has not run against a live ad account.
+	EnvMetaAdDraftPreviewEnabled = "META_AD_DRAFT_PREVIEW_ENABLED"
+
 	// EnvGoogleAdsPMaxAudienceSignalEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxAudienceSignal (#461): one existing Google Ads Audience
 	// attached to a Performance Max asset group as a signal. Only the exact value "true"

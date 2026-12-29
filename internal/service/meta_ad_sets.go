@@ -750,6 +750,10 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		// get-meta-ad-preview (#1132) shares this mapping, with the ad sentinels first.
 		opName = opReadMetaAdPreview
 		failed = "the ad's preview could not be read from Meta"
+	case "preview_draft":
+		// preview-meta-ad-draft (#1185) shares this mapping after its own cases (classifyMetaAdDraftPreviewError).
+		opName = opPreviewMetaAdDraft
+		failed = "Meta did not return a preview of the ad; no ad was created"
 	case "toggle_ad":
 		// toggle-meta-ad-status (#550, gap 14) shares this mapping, with its own ad sentinels first.
 		opName = "toggle_meta_ad_status"

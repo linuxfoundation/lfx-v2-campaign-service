@@ -51,6 +51,7 @@ type Client struct {
 	ListMetaAdSetsEndpoint                   goa.Endpoint
 	ListMetaAdsEndpoint                      goa.Endpoint
 	GetMetaAdPreviewEndpoint                 goa.Endpoint
+	PreviewMetaAdDraftEndpoint               goa.Endpoint
 	ToggleMetaAdSetStatusEndpoint            goa.Endpoint
 	ToggleMetaAdStatusEndpoint               goa.Endpoint
 	AddMetaAdEndpoint                        goa.Endpoint
@@ -110,7 +111,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, getMetaAdPreview, toggleMetaAdSetStatus, toggleMetaAdStatus, addMetaAd, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, toggleGoogleAdGroupStatus, addGoogleAdGroup, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getGoogleAdText, updateGoogleAdText, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, changeGoogleRecommendation, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, getMetaAdPreview, previewMetaAdDraft, toggleMetaAdSetStatus, toggleMetaAdStatus, addMetaAd, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, toggleGoogleAdGroupStatus, addGoogleAdGroup, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getGoogleAdText, updateGoogleAdText, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, changeGoogleRecommendation, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -148,6 +149,7 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ListMetaAdSetsEndpoint:                   listMetaAdSets,
 		ListMetaAdsEndpoint:                      listMetaAds,
 		GetMetaAdPreviewEndpoint:                 getMetaAdPreview,
+		PreviewMetaAdDraftEndpoint:               previewMetaAdDraft,
 		ToggleMetaAdSetStatusEndpoint:            toggleMetaAdSetStatus,
 		ToggleMetaAdStatusEndpoint:               toggleMetaAdStatus,
 		AddMetaAdEndpoint:                        addMetaAd,
@@ -958,6 +960,26 @@ func (c *Client) GetMetaAdPreview(ctx context.Context, p *GetMetaAdPreviewPayloa
 		return
 	}
 	return ires.(*MetaAdPreview), nil
+}
+
+// PreviewMetaAdDraft calls the "preview-meta-ad-draft" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// PreviewMetaAdDraft may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) PreviewMetaAdDraft(ctx context.Context, p *PreviewMetaAdDraftPayload) (res *MetaAdDraftPreview, err error) {
+	var ires any
+	ires, err = c.PreviewMetaAdDraftEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaAdDraftPreview), nil
 }
 
 // ToggleMetaAdSetStatus calls the "toggle-meta-ad-set-status" endpoint of the

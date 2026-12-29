@@ -1313,6 +1313,14 @@ app:
     META_AD_ADD_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to preview-meta-ad-draft (#1185): Meta's preview of
+    # an ad before it is created. It creates no ad, but uploads a stored image to
+    # the ad account's image library. Off, the endpoint answers 400. Set exactly
+    # "true" in lfx-v2-argocd once one preview is verified against a live ad
+    # account. Any value other than "true" is treated as off.
+    META_AD_DRAFT_PREVIEW_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.leadFormId (#550): an existing
     # Instant Form that turns the leads objective into an OUTCOME_LEADS lead ad
     # (LEAD_GENERATION ad set, the form on every creative). The form is read

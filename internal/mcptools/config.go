@@ -161,6 +161,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.ListMetaAdSets(),
 			brHTTP.ListMetaAds(),
 			brHTTP.GetMetaAdPreview(),
+			brHTTP.PreviewMetaAdDraft(),
 			brHTTP.ToggleMetaAdSetStatus(),
 			brHTTP.ToggleMetaAdStatus(),
 			brHTTP.AddMetaAd(),
