@@ -15,7 +15,7 @@ import (
 )
 
 // The display URL (#856): redditConfig.displayUrl, sent as the display_url of every content item
-// of the post this service authors for the ad (image, video or carousel). This file adds the
+// of the post this service authors for the ad (image, video, carousel or text). This file adds the
 // deployment gate and the raw-key check, and turns a refusal into the synchronous 400 shape
 // ("invalid campaign config: redditConfig.displayUrl: ..."). The match against the destination's
 // domain needs the brief's registration URL, which PreflightCreate does not have: Dispatch checks
@@ -53,7 +53,7 @@ func checkRedditDisplayURL(config json.RawMessage, cfg redditConfig) error {
 		return redditDisplayURLInvalid("disabled on this deployment (%s is not \"true\"); omit %s, or ask an operator to set %s to \"true\"", env, reddit.FieldDisplayURL, env)
 	}
 	if strings.TrimSpace(cfg.PostURL) != "" {
-		return redditDisplayURLInvalid("applies only to a post this service authors (imageUrl, imageAssetId, a video or a carousel); omit it with postUrl, whose post is not changed")
+		return redditDisplayURLInvalid("applies only to a post this service authors (imageUrl, imageAssetId, a video, a carousel or textBody); omit it with postUrl, whose post is not changed")
 	}
 	// No destinations here: this checks the URL's own shape only.
 	if err := reddit.ValidateDisplayURL(display, nil); err != nil {

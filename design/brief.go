@@ -517,7 +517,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"included), is refused with 400 \"invalid campaign config: redditConfig.<field>: ...\" before any job "+
 		"exists. "+
 		"REDDIT COMMENTS (#852): redditConfig.allowComments (boolean) is the allow_comments of the post the "+
-		"service authors for the ad (imageUrl, imageAssetId, a video or a carousel); omitted keeps false. "+
+		"service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody); omitted keeps false. "+
 		"It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is exactly \"true\". A value that is not a boolean "+
 		"(null reads as absent), the field set while the flag is off (false included), or the field beside "+
 		"postUrl is refused with 400 \"invalid campaign config: redditConfig.allowComments: ...\" before any "+
@@ -571,7 +571,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"\"true\"; a bad value, a cap with a lifetime campaign budget, null, a case variant of the key, or the field "+
 		"while the flag is off is refused with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
 		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
-		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
+		"of the post the service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody), which "+
 		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
 		"REDDIT_DISPLAY_URL_ENABLED is exactly \"true\". A value that is not a non-blank string, not an "+
 		"absolute http(s) URL, carries credentials, sits beside postUrl, uses a case variant of the key, or is "+
@@ -621,6 +621,14 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"type, a card count or field outside those limits, a non-UUID id or signed asset URLs not configured "+
 		"is refused synchronously with 400 \"invalid campaign config: redditConfig: ...\" before any job "+
 		"exists; a card asset missing for this brief, empty or not PNG/JPEG fails the job before any Reddit call. "+
+		"REDDIT TEXT AD (#1215): redditConfig.textBody is the plain text (1 to 40,000 characters after trimming; "+
+		"line breaks kept) of one TEXT post and one ad, with the first variant's headline, the callToAction "+
+		"button and the registration URL as for an image post. Never with postUrl, imageUrl, imageAssetId, "+
+		"videoAssetId, thumbnailAssetId or carouselCards, nor with objective video_views, nor with two or more "+
+		"variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless REDDIT_TEXT_ADS_ENABLED is exactly "+
+		"\"true\": the post shape is from Reddit's public schema and has not been sent live. The flag off, a "+
+		"wrong JSON type or a broken rule is refused synchronously with 400 \"invalid campaign config: "+
+		"redditConfig...: ...\" before any job exists. "+
 		"X TARGETING (#564): twitterConfig takes `geoTargets` (ISO 3166-1 alpha-2 country codes, at most 50, "+
 		"uppercased and de-duplicated) and `languages` (X language values such as en, at most 20, lowercased "+
 		"and de-duplicated). "+

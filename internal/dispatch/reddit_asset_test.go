@@ -76,6 +76,8 @@ type redditAssetHarness struct {
 	// thumbURL and postType are the authored post's thumbnail_url and type (#549 video posts).
 	thumbURL string
 	postType string
+	// postBody is a text post's body (#1215).
+	postBody string
 	// content is every authored content entry (#661 carousel posts carry one per card).
 	content []redditHarnessContent
 	// postsFail makes the post create answer 400 with a body echoing media_url, the shape that
@@ -106,12 +108,14 @@ func (h *redditAssetHarness) dispatcher(t *testing.T) *RedditDispatcher {
 			var req struct {
 				Data struct {
 					Type         string                 `json:"type"`
+					Body         string                 `json:"body"`
 					ThumbnailURL string                 `json:"thumbnail_url"`
 					Content      []redditHarnessContent `json:"content"`
 				} `json:"data"`
 			}
 			_ = json.Unmarshal(body, &req)
 			h.mu.Lock()
+			h.postBody = req.Data.Body
 			h.postType, h.thumbURL, h.content = req.Data.Type, req.Data.ThumbnailURL, req.Data.Content
 			if len(req.Data.Content) > 0 {
 				h.mediaURL = req.Data.Content[0].MediaURL

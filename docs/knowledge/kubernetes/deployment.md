@@ -690,6 +690,10 @@ else changes.
 `linkedInConfig.campaignGroupId` and the `linkedin-ads/campaign-groups` picker. Off, a create
 naming a group is refused with a 400 before a job exists and the picker answers 400.
 
+`REDDIT_TEXT_ADS_ENABLED` defaults to `"false"` (#1215) and gates `redditConfig.textBody`, one Reddit text (free-form) ad.
+The post shape has never been sent live, so a paused create comes first. Only exactly `"true"` enables it; off, a create
+naming it is refused with a 400 before a job exists. Not role-gated.
+
 `LINKEDIN_ADS_CAROUSEL_ENABLED` defaults to `"false"` (#665) and gates `linkedInConfig.format`
 `"carousel"` with `linkedInConfig.carouselCards` and `carouselIntroText`: a CAROUSEL campaign whose
 carousel dark post has not been exercised against a live LinkedIn account. Only exactly `"true"`

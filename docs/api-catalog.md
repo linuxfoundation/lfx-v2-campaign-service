@@ -1003,8 +1003,8 @@ expandTargeting?: boolean       — OPTIONAL (#549 gap 7), sent as `targeting.ex
                                   dispatch before any Reddit call. No live create has sent a
                                   non-default value yet.
 allowComments?: boolean         — OPTIONAL (#852), sent as the `allow_comments` of the post this
-                                  service authors for the ad (imageUrl, imageAssetId, a video or a
-                                  carousel). Omitted = false (comments off, as before). Refused with
+                                  service authors for the ad (imageUrl, imageAssetId, a video, a
+                                  carousel or textBody). Omitted = false (comments off, as before). Refused with
                                   postUrl (the existing post is not changed). A value that is not a
                                   boolean (null reads as absent), or the field set while
                                   REDDIT_ALLOW_COMMENTS_ENABLED is not "true" (false included), is a
@@ -1071,7 +1071,8 @@ spendCap?: number               — OPTIONAL (#902), the campaign's spend cap in
                                   job exists, re-checked at dispatch before any Reddit call.
 displayUrl?: string             — OPTIONAL (#856), sent as the `display_url` of every content item of
                                   the post this service authors for the ad (imageUrl, imageAssetId, a
-                                  video or a carousel); Reddit shows it in place of the destination URL.
+                                  video, a carousel or textBody); Reddit shows it in place of the
+                                  destination URL.
                                   Omitted = none (the destination URL shows, as before). It must be an
                                   absolute http(s) URL with no credentials, on the domain of the
                                   registration URL (or of every carousel card's destination; a leading
@@ -1223,6 +1224,23 @@ carouselCards?: [{imageAssetId: string, headline: string, destinationUrl: string
                                   brief, empty or not PNG/JPEG fails the job BEFORE any Reddit call
                                   (claim released). The snapshot keeps the ids, sanitizes headlines and
                                   reduces destinations to scheme+host, never a signed URL.
+textBody?: string               — OPTIONAL (#1215) the plain text of ONE promoted TEXT post (a free-form ad),
+                                  1 to 40,000 characters after trimming, line breaks kept. Authored before
+                                  the campaign on POST /profiles/{account}/posts:
+                                  {"type":"TEXT","headline":..,"body":..,"is_richtext":false,
+                                   "allow_comments":false,
+                                   "content":[{"call_to_action":..,"destination_url":..}]}
+                                  Headline, button, destination, comments and display URL as for an image
+                                  post. Outcomes as for a video post. One post and one ad: while
+                                  `REDDIT_AD_PER_VARIANT_ENABLED` is on, two or more variants are a **400**.
+                                  OFF unless `REDDIT_TEXT_ADS_ENABLED` is exactly `"true"`: the shape is from
+                                  Reddit's public OpenAPI document and has not been sent live. Synchronous
+                                  **400** for the flag off, a wrong JSON type, a blank or over-long text (an
+                                  explicit `""` included; only omitted or `null` is absent), a control
+                                  character other than a line break or tab, a mix with `postUrl` / `imageUrl`
+                                  / `imageAssetId` / `videoAssetId` / `thumbnailAssetId` / `carouselCards`,
+                                  or objective `video_views`; re-checked at dispatch. The snapshot
+                                  sanitizes any link in the text.
 callToAction?: string           — OPTIONAL button label for an AUTHORED post (see `imageUrl`).
                                   Case-insensitive, resolved to Reddit's exact title-case label (e.g.
                                   'Learn More', 'Sign Up', 'Buy Tickets'); an unknown value is rejected

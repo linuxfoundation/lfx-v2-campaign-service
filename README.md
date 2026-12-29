@@ -325,6 +325,14 @@ openssl rand -base64 32
   job exists. It names no account resource; it keeps a post shape no live
   create has sent off the shared ad account. The chart sets it to `"false"`
   (`app.environment.REDDIT_CAROUSEL_ENABLED.value`).
+- `REDDIT_TEXT_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.textBody` (#1215): one Reddit TEXT post, a free-form ad
+  with a headline and a plain text body (at most 40,000 characters) and no
+  media. Only the exact value `true` enables it; anything else fails closed,
+  and a create naming `textBody` is refused with a 400 before any job exists.
+  It names no account resource; it keeps a post shape no live create has sent
+  off the shared ad account. The chart sets it to `"false"`
+  (`app.environment.REDDIT_TEXT_ADS_ENABLED.value`).
 - `REDDIT_TARGETING_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `redditConfig.excludedSubreddits` and
   `redditConfig.excludedGeoTargets` (#549), sent at create time as the ad
@@ -375,8 +383,8 @@ openssl rand -base64 32
   create has sent a non-default value yet. The chart sets it to `"false"`.
 - `REDDIT_ALLOW_COMMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.allowComments` (#852), sent as the
-  `allow_comments` of the post the service authors for the ad (image, video
-  or carousel) in place of the fixed `false`. Only the exact value `true`
+  `allow_comments` of the post the service authors for the ad (image, video,
+  carousel or text) in place of the fixed `false`. Only the exact value `true`
   enables it; anything else fails closed, and a create naming the field
   (either value) is refused with a 400 before any job exists. It is refused
   with `postUrl` too, whose existing post is not changed. Not role-gated.
@@ -459,7 +467,7 @@ openssl rand -base64 32
   400 before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
-  post the service authors for the ad (image, video or carousel), which
+  post the service authors for the ad (image, video, carousel or text), which
   Reddit shows in place of the destination URL. It must be on the
   destination's domain. Only the exact value `true` enables it; anything
   else fails closed, and a create naming the field is refused with a 400
