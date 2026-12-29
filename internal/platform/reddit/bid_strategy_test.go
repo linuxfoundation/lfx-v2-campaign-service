@@ -61,7 +61,6 @@ func TestCreateCampaign_CampaignBidStrategyPayload(t *testing.T) {
 		amount                       float64
 		micros                       float64
 	}{
-		{"traffic", BidStrategyTargetCost, "CPC", 1.25, 1250000},
 		{"traffic", BidStrategyCostCap, "CPC", 2, 2000000},
 		{"awareness", BidStrategyTargetCost, "CPM", 6.5, 6500000},
 		{"conversions", BidStrategyCostCap, "CPM", 40, 40000000},
@@ -99,8 +98,10 @@ func TestCreateCampaign_CampaignBidStrategyRefusalsSendNoMutation(t *testing.T) 
 	}{
 		{"unknown strategy", "traffic", "MANUAL_BIDDING", "is not one of TARGET_CPX, MAXIMIZE_VOLUME", 1, 0},
 		{"amount without strategy", "traffic", "", "is not one of", 1, 0},
-		{"video objective", "video_views", BidStrategyTargetCost, "offered only with objective awareness, traffic, conversions", 1, 0},
+		{"target cost, video objective", "video_views", BidStrategyTargetCost, "a target cost is offered only with objective awareness, conversions;", 1, 0},
+		{"cost cap, video objective", "video_views", BidStrategyCostCap, "a cost cap is offered only with objective awareness, traffic, conversions;", 1, 0},
 		{"unknown objective", "reach", BidStrategyTargetCost, "unsupported Reddit objective", 1, 0},
+		{"target cost on traffic", "traffic", BidStrategyTargetCost, "does not support a target cost with objective traffic", 1, 0}, // #1192
 		{"zero amount", "traffic", BidStrategyCostCap, "greater than zero", 0, 0},
 		{"sub-micro amount", "traffic", BidStrategyCostCap, "not a whole number of micro-units", 1.0000001, 0},
 		{"with a manual bid", "traffic", BidStrategyTargetCost, "cannot both be set", 1, 0.5},

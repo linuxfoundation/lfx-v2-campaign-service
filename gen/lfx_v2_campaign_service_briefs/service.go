@@ -162,9 +162,9 @@ type Service interface {
 	// redditConfig.allowComments that is not a boolean, is sent with postUrl, or
 	// is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a
 	// redditConfig.bidding with strategy targetCost or costCap that has no
-	// bidAmount, has objective video_views, or is sent while
-	// REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
-	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
+	// bidAmount, has objective video_views, is targetCost with objective traffic
+	// (#1192), or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is
+	// a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
 	// (#854). So is a redditConfig.trafficGoal that is not CLICKS or
@@ -3919,39 +3919,40 @@ type CampaignCreateInput struct {
 	// adGroupBudgets uses, Reddit takes bidding on the campaign: the strategy and
 	// the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign
 	// and every ad group, split ones included, and bidAmount only as the
-	// campaign's bid_value. Objectives awareness, traffic and conversions only.
-	// Recorded as automatic, so update-campaign-bid answers 409. It is OFF unless
+	// campaign's bid_value. Objectives awareness, traffic and conversions only,
+	// and targetCost not with traffic, which Reddit refuses (#1192). Recorded as
+	// automatic, so update-campaign-bid answers 409. It is OFF unless
 	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
-	// flag is off, without bidAmount, with objective video_views, or an amount
-	// breaking the rules above is refused with 400 "invalid campaign config:
-	// redditConfig.bidding: ..." before any job exists. REDDIT LEAD GENERATION
-	// (#946): redditConfig.objective also takes "lead_generation", Reddit's
-	// LEAD_GENERATION objective as an offsite lead campaign (no lead form):
-	// optimization_goal LEAD on the account pixel, bid type CPM,
-	// view_through_conversion_type SEVEN_DAY_CLICKS_ONE_DAY_VIEW. It is OFF unless
-	// REDDIT_LEAD_GENERATION_ENABLED is exactly "true"; while off that objective
-	// is refused with 400 "invalid campaign config: redditConfig.objective: ..."
-	// before any job exists. REDDIT ATTRIBUTION WINDOW (#854):
-	// redditConfig.attributionWindow (string, objective "conversions" only) is
-	// "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive,
-	// sent as the campaign's view_through_conversion_type; omitted keeps
-	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change after publish.
-	// It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A
-	// value that is not one of the two (null and blank included), any other
-	// objective, a case variant of the key, or the field set while the flag is off
-	// (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.attributionWindow: ..." before any job exists. REDDIT TRAFFIC
-	// GOAL (#942): redditConfig.trafficGoal (string, objective "traffic" only) is
-	// "CLICKS" or "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's
-	// and the ad group's optimization_goal; omitted keeps CLICKS.
-	// LANDING_PAGE_VISIT bids CPM, so bidding "manual" (a cost per click) is
-	// refused with it. It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly
-	// "true". A value that is not one of the two (null and blank included), any
-	// other objective, a case variant of the key, or the field set while the flag
-	// is off (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.trafficGoal: ..." before any job exists. REDDIT AD-GROUP
-	// BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget
-	// optimization OFF: the campaign is created with
+	// flag is off, without bidAmount, with objective video_views, targetCost with
+	// objective traffic, or an amount breaking the rules above is refused with 400
+	// "invalid campaign config: redditConfig.bidding: ..." before any job exists.
+	// REDDIT LEAD GENERATION (#946): redditConfig.objective also takes
+	// "lead_generation", Reddit's LEAD_GENERATION objective as an offsite lead
+	// campaign (no lead form): optimization_goal LEAD on the account pixel, bid
+	// type CPM, view_through_conversion_type SEVEN_DAY_CLICKS_ONE_DAY_VIEW. It is
+	// OFF unless REDDIT_LEAD_GENERATION_ENABLED is exactly "true"; while off that
+	// objective is refused with 400 "invalid campaign config:
+	// redditConfig.objective: ..." before any job exists. REDDIT ATTRIBUTION
+	// WINDOW (#854): redditConfig.attributionWindow (string, objective
+	// "conversions" only) is "SEVEN_DAY_CLICKS" or
+	// "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive, sent as the campaign's
+	// view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
+	// Reddit does not let it change after publish. It is OFF unless
+	// REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A value that is not one
+	// of the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.attributionWindow: ..."
+	// before any job exists. REDDIT TRAFFIC GOAL (#942): redditConfig.trafficGoal
+	// (string, objective "traffic" only) is "CLICKS" or "LANDING_PAGE_VISIT",
+	// case-insensitive, sent as the campaign's and the ad group's
+	// optimization_goal; omitted keeps CLICKS. LANDING_PAGE_VISIT bids CPM, so
+	// bidding "manual" (a cost per click) is refused with it. It is OFF unless
+	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
+	// the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
+	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
+	// turns campaign budget optimization OFF: the campaign is created with
 	// is_campaign_budget_optimization false and no goal_type, goal_value,
 	// bid_strategy, bid_type, start_time, end_time, optimization_goal,
 	// conversion_pixel_id or view_through_conversion_type; each ad group carries
