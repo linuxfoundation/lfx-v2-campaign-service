@@ -53,7 +53,7 @@ func checkRedditDisplayURL(config json.RawMessage, cfg redditConfig) error {
 		return redditDisplayURLInvalid("disabled on this deployment (%s is not \"true\"); omit %s, or ask an operator to set %s to \"true\"", env, reddit.FieldDisplayURL, env)
 	}
 	if strings.TrimSpace(cfg.PostURL) != "" {
-		return redditDisplayURLInvalid("applies only to a post this service authors (imageUrl, imageAssetId, a video or a carousel); omit it with postUrl, whose post is not changed")
+		return redditDisplayURLInvalid("applies only to a post this service authors (imageUrl, imageAssetId, a video, a carousel or textBody); omit it with postUrl, whose post is not changed")
 	}
 	// No destinations here: this checks the URL's own shape only.
 	if err := reddit.ValidateDisplayURL(display, nil); err != nil {

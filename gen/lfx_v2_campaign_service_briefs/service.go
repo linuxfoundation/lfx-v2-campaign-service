@@ -4050,12 +4050,22 @@ type CampaignCreateInput struct {
 	// card count or field outside those limits, a non-UUID id or signed asset URLs
 	// not configured is refused synchronously with 400 "invalid campaign config:
 	// redditConfig: ..." before any job exists; a card asset missing for this
-	// brief, empty or not PNG/JPEG fails the job before any Reddit call. X
-	// TARGETING (#564): twitterConfig takes `geoTargets` (ISO 3166-1 alpha-2
-	// country codes, at most 50, uppercased and de-duplicated) and `languages` (X
-	// language values such as en, at most 20, lowercased and de-duplicated).
-	// Before anything is created each country is resolved with X's GET
-	// targeting_criteria/locations (location_type COUNTRIES, exactly one
+	// brief, empty or not PNG/JPEG fails the job before any Reddit call. REDDIT
+	// TEXT AD (#1215): redditConfig.textBody is the plain text (1 to 40,000
+	// characters after trimming; line breaks kept) of one TEXT post and one ad,
+	// with the first variant's headline, the callToAction button and the
+	// registration URL as for an image post. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId, thumbnailAssetId or carouselCards, nor with
+	// objective video_views, nor with two or more variants while
+	// REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless REDDIT_TEXT_ADS_ENABLED is
+	// exactly "true": the post shape is from Reddit's public schema and has not
+	// been sent live. The flag off, a wrong JSON type or a broken rule is refused
+	// synchronously with 400 "invalid campaign config: redditConfig...: ..."
+	// before any job exists. X TARGETING (#564): twitterConfig takes `geoTargets`
+	// (ISO 3166-1 alpha-2 country codes, at most 50, uppercased and de-duplicated)
+	// and `languages` (X language values such as en, at most 20, lowercased and
+	// de-duplicated). Before anything is created each country is resolved with X's
+	// GET targeting_criteria/locations (location_type COUNTRIES, exactly one
 	// country-level entry required) and the languages are checked against GET
 	// targeting_criteria/languages; the new line item then gets one LOCATION or
 	// LANGUAGE criterion (operator EQ) per value, after the line item and before

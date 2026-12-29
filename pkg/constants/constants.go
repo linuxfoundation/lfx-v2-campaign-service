@@ -533,6 +533,13 @@ const (
 	// account confirms it. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditCarouselEnabled = "REDDIT_CAROUSEL_ENABLED"
 
+	// EnvRedditTextAdsEnabled opts a deployment IN to redditConfig.textBody (#1215): one Reddit TEXT post, a free-form ad
+	// with a headline and a plain text body and no media. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create naming textBody is refused with a 400 before any job exists. It names no account
+	// resource. The post shape is from Reddit's published v3 OpenAPI schema and no live create has sent it; turn it on,
+	// in lfx-v2-argocd, only after a paused create passes.
+	EnvRedditTextAdsEnabled = "REDDIT_TEXT_ADS_ENABLED"
+
 	// EnvTwitterCreateTargetingEnabled opts a deployment IN to twitterConfig.geoTargets and
 	// twitterConfig.languages (#564): country and language targeting criteria added to the line
 	// item an X create makes (keywords, interestIds, conversationTopics, platforms, devices,

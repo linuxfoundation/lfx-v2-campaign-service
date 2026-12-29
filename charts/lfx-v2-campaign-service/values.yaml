@@ -723,6 +723,15 @@ app:
     REDDIT_CAROUSEL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.textBody (#1215): one Reddit TEXT
+    # post, a free-form ad with a headline and a plain text body and no media.
+    # Default off: the post shape is from Reddit's published v3 schema and no
+    # live create has sent it, so run a paused create first. While off, a create
+    # naming textBody is refused with a 400 before any job exists. Any value
+    # other than "true" is treated as off, so a typo fails closed.
+    REDDIT_TEXT_ADS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to twitterConfig.geoTargets, languages, keywords,
     # interestIds, conversationTopics, platforms, devices, ageBucket and gender
     # (#564), sent at create time as LOCATION, LANGUAGE, BROAD_KEYWORD, INTEREST,

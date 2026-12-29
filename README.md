@@ -325,6 +325,14 @@ openssl rand -base64 32
   job exists. It names no account resource; it keeps a post shape no live
   create has sent off the shared ad account. The chart sets it to `"false"`
   (`app.environment.REDDIT_CAROUSEL_ENABLED.value`).
+- `REDDIT_TEXT_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.textBody` (#1215): one Reddit TEXT post, a free-form ad
+  with a headline and a plain text body (at most 40,000 characters) and no
+  media. Only the exact value `true` enables it; anything else fails closed,
+  and a create naming `textBody` is refused with a 400 before any job exists.
+  It names no account resource; it keeps a post shape no live create has sent
+  off the shared ad account. The chart sets it to `"false"`
+  (`app.environment.REDDIT_TEXT_ADS_ENABLED.value`).
 - `REDDIT_TARGETING_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `redditConfig.excludedSubreddits` and
   `redditConfig.excludedGeoTargets` (#549), sent at create time as the ad

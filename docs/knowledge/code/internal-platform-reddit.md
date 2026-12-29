@@ -1722,6 +1722,21 @@ including the partial result after a campaign refusal; the success step reads "A
 carousel post". The dispatcher keeps it behind `REDDIT_CAROUSEL_ENABLED`: see
 [Reddit Carousel Posts](../architecture/reddit-carousel-posts.md).
 
+## Text posts (`CampaignInput.TextBody`, #1215)
+
+When `TextBody` is set and every other creative is empty, Step 1.5 authors a **TEXT** post (`text_post.go`), which Reddit
+calls a free-form ad: `"type":"TEXT"`, the text as `body`, `is_richtext` false, and one content entry with the
+`call_to_action` and the UTM'd `destination_url` but no `media_url`. `validateTextInput` checks, before any request, that
+it is the only creative, that the objective is not `video_views`, and the body (`NormalizeTextBody`: 1 to 40,000
+characters, no control characters other than line breaks and tabs). Outcomes are the video post's, including the partial
+result after a campaign refusal; the success step reads "Authored promoted text post".
+
+`checkRedditTextChoice` (`internal/dispatch/reddit_text_ads.go`) applies the same rules for the synchronous 400, behind
+`REDDIT_TEXT_ADS_ENABLED`, and refuses two or more variants while one ad per variant is on. Not offered: rich text, a
+thumbnail, one text ad per variant. From Reddit's public v3 post schema, never sent live. **Probe before the flag goes
+on:** one paused create, to learn whether Reddit takes a text post without a thumbnail and shows its button and
+destination.
+
 ## One ad group's or one ad's status (`entity_status.go`, cs#900)
 
 The per-entity pause/resume levers read before they write. `GetAdGroupStatus` and `GetAdStatus` read

@@ -93,9 +93,12 @@ type redditConfig struct {
 	// PNG/JPEG of THIS brief with a headline and a destination URL, authored as one CAROUSEL post
 	// (reddit_carousel.go). Never with imageUrl, imageAssetId, postUrl or a video. omitempty keeps
 	// every other campaign's persisted snapshot exactly as before.
-	CarouselCards     []redditCarouselCard `json:"carouselCards,omitempty"`
-	CallToAction      string               `json:"callToAction"`
-	ConversionPixelID string               `json:"conversionPixelId"`
+	CarouselCards []redditCarouselCard `json:"carouselCards,omitempty"`
+	// TextBody (#1215, behind REDDIT_TEXT_ADS_ENABLED) is the plain text of one TEXT post (reddit_text_ads.go). Never with
+	// another creative. A pointer, so a blank text is refused rather than read as absent.
+	TextBody          *string `json:"textBody,omitempty"`
+	CallToAction      string  `json:"callToAction"`
+	ConversionPixelID string  `json:"conversionPixelId"`
 	// ConversionEvent is the pixel event a conversions campaign optimizes toward (#549); empty
 	// keeps PURCHASE. Gated by REDDIT_CONVERSION_EVENT_ENABLED and validated, synchronously, by
 	// checkRedditConversionEvent (reddit_conversion_event.go).
@@ -413,6 +416,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditCarouselShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped textBody (#1215).
+	if err := checkRedditTextShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	// And a mistyped subCountryGeoTargets (#549 gap 11).
 	if err := checkRedditSubCountryGeoShape(config); err != nil {
 		return nil, notCreated(err)
@@ -612,6 +619,11 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// And the text ad (#1215).
+	textBody, err := checkRedditTextChoice(cfg)
+	if err != nil {
+		return nil, notCreated(err)
+	}
 	assetID, err := d.checkRedditAssetChoice(cfg)
 	if err != nil {
 		// Fixed, caller-safe texts (domain.ErrCreateConfigInvalid's contract), raised before any
@@ -699,6 +711,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		VideoURLSource:     videoURLSource,
 		ThumbnailURLSource: thumbURLSource,
 		CarouselCards:      carouselCards,
+		TextBody:           textBody,
 		CallToAction:       cfg.CallToAction,
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
@@ -1604,7 +1617,7 @@ func redditRunStatus(status string) (string, error) {
 // Every other caller string the client does not shape-check goes through
 // sanitizeSnapshotText — the helper X's tweetText and Microsoft's keywords use — which
 // reduces any link-shaped run to scheme+host and drops one carrying userinfo. The fields that
-// matter are Variants[].Headline and Body: operator-authored ad copy where a link gets pasted,
+// matter are Variants[].Headline and Body, and TextBody (#1215): operator-authored ad copy where a link gets pasted,
 // and a password-reset URL keeps its secret in the PATH as readily as in the query. Keywords
 // (caller-typed targeting terms, exactly as Microsoft's are) and each NegativeKeywords text, GeoTargets, SubCountryGeoTargets, ExcludedSubCountryGeoTargets, Subreddits,
 // Interests, ConversionPixelID, and CallToAction and VideoGoal (each validated only when it is
@@ -1664,6 +1677,10 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 				DestinationURL: sanitizeSnapshotURL(c.DestinationURL),
 			}
 		}
+	}
+	if cfg.TextBody != nil {
+		body := sanitizeSnapshotText(*cfg.TextBody)
+		snapshot.TextBody = &body
 	}
 	if cfg.Variants != nil {
 		snapshot.Variants = make([]reddit.AdVariant, len(cfg.Variants))
