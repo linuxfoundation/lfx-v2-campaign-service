@@ -46,6 +46,9 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	// An audience (#1207): a misspelled or null field would read as omitted and be refused for the wrong
 	// reason, or make an audience other than the one asked for.
 	{suffix: "/meta-ads/custom-audience-creations", noNulls: true},
+	// Conversion events (#1211): a plain "email" must be refused, not dropped, so the caller learns that this
+	// route takes hashes only; a null limited_data_use must not read as not asked for.
+	{suffix: "/meta-ads/conversion-events", noNulls: true},
 }
 
 type strictBodyRoute struct {

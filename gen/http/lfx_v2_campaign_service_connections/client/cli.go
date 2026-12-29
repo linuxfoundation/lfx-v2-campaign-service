@@ -3315,6 +3315,83 @@ func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCrea
 	return v, nil
 }
 
+// BuildSendMetaAdsConversionEventsPayload builds the payload for the
+// lfx-v2-campaign-service-connections send-meta-ads-conversion-events endpoint
+// from CLI flags.
+func BuildSendMetaAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody *string, lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID *string, lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken *string) (*lfxv2campaignserviceconnections.SendMetaAdsConversionEventsPayload, error) {
+	var err error
+	var body SendMetaAdsConversionEventsRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consent_confirmed\": true,\n      \"events\": [\n         {\n            \"client_user_agent\": \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)\",\n            \"currency\": \"USD\",\n            \"event_id\": \"registration-48213\",\n            \"event_name\": \"CompleteRegistration\",\n            \"event_source_url\": \"https://events.linuxfoundation.org/kubecon/register/thanks\",\n            \"event_time\": \"2026-12-29T10:15:00Z\",\n            \"fbp\": \"fb.1.1558571054389.1098115397\",\n            \"value\": 599\n         }\n      ],\n      \"pixel_id\": \"1234567890123456\",\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.Events == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("events", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", body.PixelID, "^[0-9]+$"))
+		if body.TestEventCode != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.test_event_code", *body.TestEventCode, "^[A-Za-z0-9_-]+$"))
+			if utf8.RuneCountInString(*body.TestEventCode) > 50 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.test_event_code", *body.TestEventCode, utf8.RuneCountInString(*body.TestEventCode), 50, false))
+			}
+		}
+		if len(body.Events) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 1, true))
+		}
+		if len(body.Events) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 200, false))
+		}
+		for _, e := range body.Events {
+			if e != nil {
+				if err2 := validateMetaAdsConversionEventRequestBody(e, "body.events[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SendMetaAdsConversionEventsPayload{
+		PixelID:          body.PixelID,
+		ConsentConfirmed: body.ConsentConfirmed,
+		TestEventCode:    body.TestEventCode,
+	}
+	if body.Events != nil {
+		v.Events = make([]*lfxv2campaignserviceconnections.MetaAdsConversionEvent, len(body.Events))
+		for i, val := range body.Events {
+			if val == nil {
+				v.Events[i] = nil
+				continue
+			}
+			v.Events[i] = marshalMetaAdsConversionEventRequestBodyToLfxv2campaignserviceconnectionsMetaAdsConversionEvent(val)
+		}
+	} else {
+		v.Events = []*lfxv2campaignserviceconnections.MetaAdsConversionEvent{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

@@ -197,6 +197,56 @@ func TestMetaAudienceCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
 	}
 }
 
+// Sending Meta conversion events (#1211) is gated the same way.
+func TestMetaConversionEventsGatedBeforeDecodeByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(body string) (int, string) {
+		req := httptest.NewRequest(http.MethodPost, "/projects/cncf/meta-ads/conversion-events", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var resp struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+		return rec.Code, resp.Message
+	}
+	notSupported := connErrMessageOf(service.MetaConversionEventsDisabledError())
+	bodies := []string{"", "{}", `{"pixel_id":"55","consent_confirmed":true,"events":[]}`}
+	for _, flag := range []string{"", "TRUE"} {
+		t.Setenv(constants.EnvMetaConversionEventsEnabled, flag)
+		for _, body := range bodies {
+			if status, msg := do(body); status != http.StatusBadRequest || msg != notSupported {
+				t.Errorf("flag %q, body %q: %d %q, want the typed 400 %q", flag, body, status, msg, notSupported)
+			}
+		}
+	}
+	t.Setenv(constants.EnvMetaConversionEventsEnabled, "true")
+	for _, body := range bodies[1:] {
+		if status, msg := do(body); status != http.StatusBadRequest || msg == notSupported {
+			t.Errorf("flag on, body %q: %d %q, want the decoder's validation 400", body, status, msg)
+		}
+	}
+	// A plain email address, as a value or as a key, is refused without being repeated in the answer.
+	for _, extra := range []string{`"hashed_emails":["canary@example.org"]`, `"canary@example.org":1`, `"client_ip_address":"canary@example.org"`} {
+		body := `{"pixel_id":"55","consent_confirmed":true,"events":[{"event_name":"Lead","event_id":"1","event_time":"2026-12-29T10:15:00Z",` +
+			`"event_source_url":"https://example.org/","client_user_agent":"UA",` + extra + `}]}`
+		if status, msg := do(body); status != http.StatusBadRequest || msg == "" || strings.Contains(msg, "canary") {
+			t.Errorf("%s: %d %q, want a 400 that does not repeat the address", extra, status, msg)
+		}
+	}
+}
+
 // TestLinkedInConversionCreateGatedBeforeDecodeByTheRealMux pins the same gate for the
 // conversion rule create (#1073).
 func TestLinkedInConversionCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {

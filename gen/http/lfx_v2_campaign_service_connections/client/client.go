@@ -338,6 +338,10 @@ type Client struct {
 	// the create-meta-ads-custom-audience endpoint.
 	CreateMetaAdsCustomAudienceDoer goahttp.Doer
 
+	// SendMetaAdsConversionEvents Doer is the HTTP client used to make requests to
+	// the send-meta-ads-conversion-events endpoint.
+	SendMetaAdsConversionEventsDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -551,6 +555,7 @@ func NewClient(
 		EstimateMetaAdsAudienceDoer:                 doer,
 		CreateMetaAdsLeadFormDoer:                   doer,
 		CreateMetaAdsCustomAudienceDoer:             doer,
+		SendMetaAdsConversionEventsDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2531,6 +2536,31 @@ func (c *Client) CreateMetaAdsCustomAudience() goa.Endpoint {
 		resp, err := c.CreateMetaAdsCustomAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-custom-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SendMetaAdsConversionEvents returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// send-meta-ads-conversion-events server.
+func (c *Client) SendMetaAdsConversionEvents() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSendMetaAdsConversionEventsRequest(c.encoder)
+		decodeResponse = DecodeSendMetaAdsConversionEventsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSendMetaAdsConversionEventsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SendMetaAdsConversionEventsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-meta-ads-conversion-events", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -504,6 +504,13 @@ func (d upstreamCapableDispatcher) CreateMetaCustomAudience(context.Context, str
 	return &model.MetaCustomAudienceCreated{ID: "1"}, true, nil
 }
 
+func (d upstreamCapableDispatcher) SendMetaConversionEvents(context.Context, string, model.Provider, meta.ConversionEventsSpec) (*model.MetaConversionEventsSent, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaConversionEventsSent{Sent: 1, Received: 1}, true, nil
+}
+
 func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1388,6 +1395,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateMetaCustomAudience,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateMetaCustomAudience(ctx, "p1", platform, meta.CustomAudienceSpec{})
+				return err
+			},
+		},
+		{
+			name: "send meta conversion events",
+			op:   opSendMetaConversionEvents,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SendMetaConversionEvents(ctx, "p1", platform, meta.ConversionEventsSpec{})
 				return err
 			},
 		},
