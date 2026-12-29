@@ -49,11 +49,11 @@ func (d *MetaDispatcher) PreviewMetaAdDraft(ctx context.Context, projectID strin
 		CallToAction:    draft.CallToAction,
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, false, metaAdDraftErr(err)
 	}
 	variant := meta.AdVariant{PrimaryText: draft.PrimaryText, Headline: draft.Headline, Description: draft.Description}
 	if err := meta.ValidateAdAddVariant(variant, 1, in.EventName); err != nil {
-		return nil, false, err
+		return nil, false, metaAdDraftErr(err)
 	}
 
 	res, creds, err := d.resolveMetaCredentials(ctx, projectID, platform, d.creds.resolve)
@@ -81,7 +81,7 @@ func (d *MetaDispatcher) PreviewMetaAdDraft(ctx context.Context, projectID strin
 		if errors.As(err, &busy) {
 			return nil, false, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrMetaAdAddBusy, err))
 		}
-		return nil, false, fmt.Errorf("%s: %w", op, err)
+		return nil, false, fmt.Errorf("%s: %w", op, metaAdDraftErr(err))
 	}
 	// Not cachedMetaClient, whose client carries no Page. A client option from d.opts still wins.
 	client := meta.NewClient(meta.Credentials{AccessToken: creds.AccessToken},
@@ -93,4 +93,13 @@ func (d *MetaDispatcher) PreviewMetaAdDraft(ctx context.Context, projectID strin
 	}
 	return &model.MetaAdPreview{Format: draft.Format, URL: preview.URL, Width: preview.Width, Height: preview.Height,
 		ReadAt: settingsNow(d.settingsNow)}, true, nil
+}
+
+// metaAdDraftErr puts a refusal of the create's checks in this endpoint's words. Any other error is
+// returned as it is.
+func metaAdDraftErr(err error) error {
+	if _, ok := domain.AsPreflightRefusal(err); !ok {
+		return err
+	}
+	return domain.PreflightRefusalf("%s", strings.ReplaceAll(metaAdAddText(err), "metaConfig.callToAction", "call_to_action"))
 }

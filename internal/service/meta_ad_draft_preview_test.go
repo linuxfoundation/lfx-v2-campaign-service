@@ -111,7 +111,7 @@ func TestPreviewMetaAdDraft_StatusMapping(t *testing.T) {
 		{"format", domain.ErrMetaAdPreviewFormatInvalid, 400, "format must be one of"},
 		{"no connection", errors.Join(domain.ErrNotFound, domain.ErrConnectionAbsent), 404, "no Meta connection"},
 		{"unusable connection", domain.ErrConnectionNotUsable, 409, "not usable"},
-		{"no memory", domain.ErrMetaAdAddBusy, 503, "busy"},
+		{"no memory", errors.Join(domain.ErrMetaAdAddBusy, domain.PreflightRefusalf("x")), 503, "busy"},
 		{"decryption", domain.ErrCredentialDecryptionFailed, 500, "no ad was created"},
 		{"any upstream failure", errors.New("failed (400)"), 503, "no ad was created"},
 	} {

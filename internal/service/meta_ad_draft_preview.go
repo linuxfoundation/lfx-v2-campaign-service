@@ -99,6 +99,12 @@ func (s *BriefService) PreviewMetaAdDraft(ctx context.Context, p *briefs.Preview
 // classifyMetaAdDraftPreviewError maps a failed draft preview. Its own cases come first; the rest are
 // the ad-set levers' (classifyMetaAdSetError). Upstream text is logged, never returned.
 func (s *BriefService) classifyMetaAdDraftPreviewError(ctx context.Context, projectID, briefID string, perr error) error {
+	// Before the refusal check: the dispatcher's busy error also carries a refusal.
+	if errors.Is(perr, domain.ErrMetaAdAddBusy) {
+		slog.WarnContext(ctx, "meta ad draft preview refused: no asset memory was available",
+			"project_id", projectID, "brief_id", briefID, "op", opPreviewMetaAdDraft, "error", safeErrSummary(perr))
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this service is busy with other images and videos; retry in a few minutes"}
+	}
 	if msg, ok := domain.AsPreflightRefusal(perr); ok {
 		return &briefs.BadRequestError{Code: "400", Message: msg}
 	}
@@ -109,10 +115,6 @@ func (s *BriefService) classifyMetaAdDraftPreviewError(ctx context.Context, proj
 		return &briefs.BadRequestError{Code: "400", Message: "previewing a Meta ad is not available on this deployment"}
 	case errors.Is(perr, domain.ErrConnectionAbsent):
 		return &briefs.NotFoundError{Code: "404", Message: "this project has no Meta connection; connect Meta before previewing an ad"}
-	case errors.Is(perr, domain.ErrMetaAdAddBusy):
-		slog.WarnContext(ctx, "meta ad draft preview refused: no asset memory was available",
-			"project_id", projectID, "brief_id", briefID, "op", opPreviewMetaAdDraft, "error", safeErrSummary(perr))
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this service is busy with other images and videos; retry in a few minutes"}
 	}
 	return s.classifyMetaAdSetError(ctx, "preview_draft", projectID, briefID, "", model.ProviderMetaAds, perr)
 }

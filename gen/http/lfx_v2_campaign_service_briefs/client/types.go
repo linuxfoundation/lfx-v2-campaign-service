@@ -234,8 +234,8 @@ type PreviewMetaAdDraftRequestBody struct {
 	// Optional image stored for THIS brief (upload-creative-asset). Without it the
 	// ad is a link ad, as at create.
 	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
-	// Optional button, a value metaConfig.callToAction takes. Without it, the
-	// create's default.
+	// Optional button, as metaConfig.callToAction at create. Without it, the
+	// create's default, LEARN_MORE.
 	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
 	// The placement to preview the ad in.
 	Format string `form:"format" json:"format" xml:"format"`

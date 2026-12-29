@@ -8008,8 +8008,8 @@ type PreviewMetaAdDraftPayload struct {
 	// Optional image stored for THIS brief (upload-creative-asset). Without it the
 	// ad is a link ad, as at create.
 	ImageAssetID *string
-	// Optional button, a value metaConfig.callToAction takes. Without it, the
-	// create's default.
+	// Optional button, as metaConfig.callToAction at create. Without it, the
+	// create's default, LEARN_MORE.
 	CallToAction *string
 	// The placement to preview the ad in.
 	Format string

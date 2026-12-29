@@ -234,8 +234,8 @@ type PreviewMetaAdDraftRequestBody struct {
 	// Optional image stored for THIS brief (upload-creative-asset). Without it the
 	// ad is a link ad, as at create.
 	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
-	// Optional button, a value metaConfig.callToAction takes. Without it, the
-	// create's default.
+	// Optional button, as metaConfig.callToAction at create. Without it, the
+	// create's default, LEARN_MORE.
 	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
 	// The placement to preview the ad in.
 	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
@@ -26669,8 +26669,8 @@ func ValidatePreviewMetaAdDraftRequestBody(body *PreviewMetaAdDraftRequestBody) 
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
 	}
 	if body.CallToAction != nil {
-		if utf8.RuneCountInString(*body.CallToAction) > 64 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.call_to_action", *body.CallToAction, utf8.RuneCountInString(*body.CallToAction), 64, false))
+		if !(*body.CallToAction == "LEARN_MORE" || *body.CallToAction == "SIGN_UP" || *body.CallToAction == "BUY_TICKETS" || *body.CallToAction == "APPLY_NOW" || *body.CallToAction == "BOOK_NOW" || *body.CallToAction == "SUBSCRIBE" || *body.CallToAction == "DOWNLOAD" || *body.CallToAction == "WATCH_MORE" || *body.CallToAction == "CONTACT_US" || *body.CallToAction == "GET_OFFER" || *body.CallToAction == "GET_DETAILS" || *body.CallToAction == "FIND_OUT_MORE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.call_to_action", *body.CallToAction, []any{"LEARN_MORE", "SIGN_UP", "BUY_TICKETS", "APPLY_NOW", "BOOK_NOW", "SUBSCRIBE", "DOWNLOAD", "WATCH_MORE", "CONTACT_US", "GET_OFFER", "GET_DETAILS", "FIND_OUT_MORE"}))
 		}
 	}
 	if body.Format != nil {

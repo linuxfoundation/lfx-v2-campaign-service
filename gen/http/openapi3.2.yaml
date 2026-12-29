@@ -51003,9 +51003,21 @@ components:
             properties:
                 call_to_action:
                     type: string
-                    description: Optional button, a value metaConfig.callToAction takes. Without it, the create's default.
+                    description: Optional button, as metaConfig.callToAction at create. Without it, the create's default, LEARN_MORE.
                     example: SIGN_UP
-                    maxLength: 64
+                    enum:
+                        - LEARN_MORE
+                        - SIGN_UP
+                        - BUY_TICKETS
+                        - APPLY_NOW
+                        - BOOK_NOW
+                        - SUBSCRIBE
+                        - DOWNLOAD
+                        - WATCH_MORE
+                        - CONTACT_US
+                        - GET_OFFER
+                        - GET_DETAILS
+                        - FIND_OUT_MORE
                 description:
                     type: string
                     description: Optional link description, at most 30 characters.

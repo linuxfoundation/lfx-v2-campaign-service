@@ -5062,8 +5062,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			})
 			Attribute("description", String, "Optional link description, at most 30 characters.", func() { MaxLength(30) })
 			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). Without it the ad is a link ad, as at create.", func() { Format(FormatUUID) })
-			Attribute("call_to_action", String, "Optional button, a value metaConfig.callToAction takes. Without it, the create's default.", func() {
-				MaxLength(64)
+			Attribute("call_to_action", String, "Optional button, as metaConfig.callToAction at create. Without it, the create's default, LEARN_MORE.", func() {
+				// callToActionTypes of the Meta client (TestMetaAdDraftPreviewRequest_MatchesTheRuntimeButtons).
+				Enum("LEARN_MORE", "SIGN_UP", "BUY_TICKETS", "APPLY_NOW", "BOOK_NOW", "SUBSCRIBE", "DOWNLOAD", "WATCH_MORE", "CONTACT_US", "GET_OFFER", "GET_DETAILS", "FIND_OUT_MORE")
 				Example("SIGN_UP")
 			})
 			Attribute("format", String, "The placement to preview the ad in.", metaAdPreviewFormat)

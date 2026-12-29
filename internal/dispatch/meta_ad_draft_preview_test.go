@@ -44,6 +44,21 @@ func TestMeta_PreviewMetaAdDraft_UploadsTheImageThenReadsThePreview(t *testing.T
 	}
 }
 
+// The create's checks name metaConfig fields and numbered variants, which this request does not have.
+func TestMeta_PreviewMetaAdDraft_RefusalsNameTheRequestsFields(t *testing.T) {
+	t.Setenv(constants.EnvMetaCallToActionEnabled, "true")
+	for want, mut := range map[string]func(*model.MetaAdDraft){
+		"call_to_action": func(d *model.MetaAdDraft) { d.CallToAction = "NOPE" },
+		"the new ad":     func(d *model.MetaAdDraft) { d.PrimaryText = " " },
+	} {
+		_, _, _, err := runMetaDraft(t, activeMetaConn(goodMetaCreds), metaAddBrief(), metaAddImage, mut)
+		msg, ok := domain.AsPreflightRefusal(err)
+		if !ok || !strings.Contains(msg, want) || strings.Contains(msg, "metaConfig") || strings.Contains(msg, "variant") {
+			t.Errorf("refusal = %q, want one naming %q", msg, want)
+		}
+	}
+}
+
 func TestMeta_PreviewMetaAdDraft_RefusalsSendNothing(t *testing.T) {
 	noPage := activeMetaConn(goodMetaCreds)
 	noPage.ProviderConfig = map[string]string{"page_id": "x"}
