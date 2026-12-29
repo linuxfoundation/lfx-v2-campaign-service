@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -164,6 +165,67 @@ func TestRedditAdsCustomerLists_ErrorMapping(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every write records who asked before Reddit is called, then how it ended. A write that cannot be recorded is not made.
+func TestRedditAdsCustomerLists_RecordWhoAsked(t *testing.T) {
+	t.Setenv(constants.EnvRedditCustomerListsEnabled, "true")
+	writes := map[string]func(*ConnectionService) error{
+		opCreateRedditCustomerList: func(s *ConnectionService) error {
+			_, err := s.CreateRedditAdsCustomerList(opsActor, &conn.CreateRedditAdsCustomerListPayload{ProjectID: "cncf", Name: "KubeCon"})
+			return err
+		},
+		"add_to_reddit_customer_list": func(s *ConnectionService) error {
+			_, err := s.ChangeRedditAdsCustomerList(opsActor, redditCustomerListChange())
+			return err
+		},
+		"remove_from_reddit_customer_list": func(s *ConnectionService) error {
+			p := redditCustomerListChange()
+			p.Action = "REMOVE"
+			_, err := s.ChangeRedditAdsCustomerList(opsActor, p)
+			return err
+		},
+	}
+	for name, tc := range map[string]struct {
+		err            error
+		create, change model.PlatformActionOutcome
+	}{
+		"done":          {nil, model.PlatformActionDone, model.PlatformActionDone},
+		"unconfirmed":   {audienceUnconfirmedErr{}, model.PlatformActionUnconfirmed, model.PlatformActionUnconfirmed},
+		"refused":       {upstreamRefusal{status: 400}, model.PlatformActionFailed, model.PlatformActionUnconfirmed},
+		"no permission": {upstreamRefusal{status: 403}, model.PlatformActionFailed, model.PlatformActionFailed},
+		"not changed":   {&reddit.CustomerListNotChangedError{}, model.PlatformActionFailed, model.PlatformActionFailed},
+	} {
+		for action, write := range writes {
+			d := &mockRedditCustomerLists{res: &model.RedditRetargetingAudience{ID: "ca.9"}, err: tc.err}
+			svc := redditConversionService(d, &fakeMarketingOps{allow: true})
+			f := &fakePlatformActions{onBegin: func() {
+				if d.calls != 0 {
+					t.Errorf("%s, %s: Reddit was called before the write was recorded", name, action)
+				}
+			}}
+			svc.SetPlatformActionRepo(f)
+			err := write(svc)
+			want, outcome, made := model.PlatformAction{ProjectID: "cncf", Platform: model.ProviderRedditAds, Action: action, TargetID: "ca.5", ActorUsername: "ops"}, tc.change, ""
+			if action == opCreateRedditCustomerList {
+				want.TargetID, outcome = "", tc.create
+				if tc.err == nil {
+					made = "ca.9"
+				}
+			}
+			if (err == nil) != (tc.err == nil) || !reflect.DeepEqual(f.begun, []model.PlatformAction{want}) || !reflect.DeepEqual(f.finished, []string{fmt.Sprintf("row-1 %s %q <nil>", outcome, made)}) {
+				t.Errorf("%s, %s: %v, begun %+v, finished %v", name, action, err, f.begun, f.finished)
+			}
+		}
+	}
+	for action, write := range writes {
+		d := &mockRedditCustomerLists{}
+		svc := redditConversionService(d, &fakeMarketingOps{allow: true})
+		svc.SetPlatformActionRepo(&fakePlatformActions{beginErr: errors.New("x")})
+		if err := write(svc); errCode(err) != "503" || !strings.Contains(connErrMessage(err), "could not be recorded") || d.calls != 0 {
+			t.Errorf("%s, unrecorded: %v, %d calls", action, err, d.calls)
+		}
 	}
 }
 

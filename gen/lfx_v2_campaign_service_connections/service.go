@@ -882,7 +882,8 @@ type Service interface {
 	// Add people to a Reddit customer list, or remove them (#1214): PATCH
 	// /custom_audiences/{audience_id}/users. People are named only by the SHA-256
 	// hash of their email, which the caller makes; a plain email is a 400, and so
-	// is an unknown, repeated or null field. No hash is stored or logged; only the
+	// is an unknown, repeated or null field. No hash is stored or logged, and who
+	// asked is recorded before Reddit is called (503 when it cannot be); only the
 	// project, the ad account, the list, the action and the count are logged.
 	// Adding needs `consent_confirmed` true: the caller states that every person
 	// agreed to this use, or that the law does not require it. Removing does not.

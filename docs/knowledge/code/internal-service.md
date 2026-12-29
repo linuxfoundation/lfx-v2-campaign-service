@@ -3391,7 +3391,9 @@ unless Reddit says it processed every event.
 `POST .../reddit-ads/customer-list-changes`, through the `RedditCustomerListManager` dispatcher capability (45 s each,
 recorded as `create_reddit_customer_list` and `change_reddit_customer_list`). Both check, in this order: the reserved
 scope, the `REDDIT_CUSTOMER_LISTS_ENABLED` gate, the `global_marketing_ops` role, then the input. `ADD` also needs
-`consent_confirmed`, checked before the hashes; `REMOVE` does not, so a person who withdraws can always be taken off. A
+`consent_confirmed`, checked before the hashes; `REMOVE` does not, so a person who withdraws can always be taken off.
+Last before Reddit, `platform_action_log` records who asked, an add and a removal as separate actions (503 when it cannot
+be written). A refused change is `unconfirmed` there, a refused create or a 401 or 403 is `failed`. A
 refusal by Reddit is a 400 with its status and, when it gave one, the identifier-shaped reason; a 401 or 403 names the
 `adsedit` permission instead. The log lines hold the project, account, list, action and count, never a hash or a list name.
 

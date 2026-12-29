@@ -33,6 +33,10 @@ const (
 	opCreateRedditCustomerList = "create_reddit_customer_list"
 	opChangeRedditCustomerList = "change_reddit_customer_list"
 
+	// What platform_action_log calls a change. Adding is the one for which the caller confirms consent.
+	actionAddToRedditCustomerList      = "add_to_reddit_customer_list"
+	actionRemoveFromRedditCustomerList = "remove_from_reddit_customer_list"
+
 	// redditCustomerListCallTimeout bounds either call: a change is one read (at most 10 s of it) and one PATCH.
 	redditCustomerListCallTimeout = 45 * time.Second
 )
@@ -141,10 +145,17 @@ func (s *ConnectionService) CreateRedditAdsCustomerList(ctx context.Context, p *
 	if err != nil {
 		return nil, err
 	}
+	finish, err := s.beginPlatformAction(ctx, model.PlatformAction{ProjectID: p.ProjectID, Platform: model.ProviderRedditAds,
+		Action: opCreateRedditCustomerList}, "no list was made")
+	if err != nil {
+		return nil, err
+	}
 	res, rerr := orch.CreateRedditCustomerList(ctx, p.ProjectID, model.ProviderRedditAds, name)
 	if rerr != nil {
+		finish(redditCustomerListCreateOutcome(rerr), "")
 		return nil, s.classifyRedditCustomerListError(ctx, p.ProjectID, rerr, retargetingAudienceMayExist, "")
 	}
+	finish(model.PlatformActionDone, res.ID)
 	out := &conn.RedditAdsCustomerList{AccountID: res.AccountID, ID: res.ID, Name: res.Name}
 	if res.Status != "" {
 		out.Status = &res.Status
@@ -171,13 +182,32 @@ func (s *ConnectionService) ChangeRedditAdsCustomerList(ctx context.Context, p *
 	if err != nil {
 		return nil, err
 	}
+	action := actionAddToRedditCustomerList
+	if change.Action == reddit.CustomerListRemove {
+		action = actionRemoveFromRedditCustomerList
+	}
+	finish, err := s.beginPlatformAction(ctx, model.PlatformAction{ProjectID: p.ProjectID, Platform: model.ProviderRedditAds,
+		Action: action, TargetID: change.AudienceID}, "the list was not changed")
+	if err != nil {
+		return nil, err
+	}
 	accountID, rerr := orch.ChangeRedditCustomerList(ctx, p.ProjectID, model.ProviderRedditAds, change)
+	finish(redditPartialWriteOutcome(rerr), "")
 	if rerr != nil {
 		return nil, s.classifyRedditCustomerListError(ctx, p.ProjectID, rerr, "the reddit customer list change could not be confirmed. "+redditCustomerListResend, redditCustomerListResend)
 	}
 	slog.InfoContext(ctx, "changed a reddit customer list", "project_id", p.ProjectID, "account_id", accountID,
 		"audience_id", change.AudienceID, "action", change.Action, "people", len(change.HashedEmails))
 	return &conn.RedditAdsCustomerListChanged{AccountID: accountID, AudienceID: change.AudienceID, Action: change.Action, HashesSent: len(change.HashedEmails)}, nil
+}
+
+// redditCustomerListCreateOutcome is the outcome recorded for a create that failed with err. A refused create made
+// nothing.
+func redditCustomerListCreateOutcome(err error) model.PlatformActionOutcome {
+	if errors.Is(err, reddit.ErrRetargetingAudienceUnconfirmed) || reddit.IsOutcomeUnconfirmed(err) {
+		return model.PlatformActionUnconfirmed
+	}
+	return model.PlatformActionFailed
 }
 
 // redditCustomerListInvalidMessage is the 400 for input the rules refuse. The platform's text never holds a caller
