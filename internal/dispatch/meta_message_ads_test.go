@@ -153,3 +153,15 @@ func TestMeta_DispatchCreatesMessageAds(t *testing.T) {
 		t.Errorf("ad set = %s\ncreative = %s", bodies["adsets"], bodies["adcreatives"])
 	}
 }
+
+// A replaced snapshot can keep the app and lose its Instagram account: the ad is refused before any request.
+func TestMeta_AddMetaAd_InstagramChatNeedsTheAccount(t *testing.T) {
+	metaAddFlags(t)
+	t.Setenv(constants.EnvMetaMessageAdsEnabled, "true")
+	row, api := messageRow("instagram"), &metaAddAPI{}
+	row.ConfigSnapshot = []byte(`{"objective":"engagement","messageApp":"instagram","variants":[{"Headline":"H"}]}`)
+	_, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(func(a *model.MetaAdAdd) { a.ImageAssetID = "11111111-1111-4111-8111-111111111111" }), nil)
+	if !errors.Is(err, domain.ErrMetaAdAddUnfit) || !strings.Contains(err.Error(), "needs instagramUserId") || len(api.requests()) != 0 {
+		t.Errorf("AddMetaAd = %v after %v; want a refusal naming instagramUserId before any request", err, api.requests())
+	}
+}
