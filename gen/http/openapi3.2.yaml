@@ -37992,7 +37992,7 @@ components:
                     items:
                         type: string
                         example: Cumque aut vitae molestias aspernatur corrupti.
-                    description: 'lookalike: 1-25 two-letter country codes to find people in (the number is this service''s cap)'
+                    description: 'lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the number is this service''s cap). GB, not UK; a country this service never targets with Meta ads, such as CU or RU, is a 400.'
                     example:
                         - US
                         - CA
@@ -38042,6 +38042,7 @@ components:
                     type: string
                     description: 'The audience''s name in Meta: 1-200 characters after trimming (this service''s cap)'
                     example: KubeCon site visitors, 90 days
+                    minLength: 1
                 origin_audience_id:
                     type: string
                     description: 'lookalike: the custom audience to resemble (see list-meta-custom-audiences)'

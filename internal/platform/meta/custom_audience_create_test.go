@@ -49,6 +49,8 @@ func TestNormalizeCustomAudienceSpec(t *testing.T) {
 		"a blank text":             {with(website(), func(s *CustomAudienceSpec) { s.URLContains = []string{"a", " "} }), "url_contains[1] must be 1 to 500"},
 		"website with an event":    {with(website(), func(s *CustomAudienceSpec) { s.Event = "page_engaged" }), "event does not apply to a website audience"},
 		"website with countries":   {with(website(), func(s *CustomAudienceSpec) { s.Countries = []string{"US"} }), "countries does not apply"},
+		"website, empty countries": {with(website(), func(s *CustomAudienceSpec) { s.Countries = []string{} }), "countries does not apply"},
+		"website, empty texts":     {with(website(), func(s *CustomAudienceSpec) { s.URLContains = []string{} }), "url_contains must hold 1 to 10"},
 		"no name":                  {with(website(), func(s *CustomAudienceSpec) { s.Name = " " }), "name must be 1 to 200"},
 		"long name":                {with(website(), func(s *CustomAudienceSpec) { s.Name = strings.Repeat("é", 201) }), "name must be 1 to 200"},
 		"control character":        {with(website(), func(s *CustomAudienceSpec) { s.Name = "a\nb" }), "name must not contain control"},
@@ -71,7 +73,9 @@ func TestNormalizeCustomAudienceSpec(t *testing.T) {
 		"negative start":           {with(look(), func(s *CustomAudienceSpec) { s.StartingRatioPercent = -1 }), "starting_ratio_percent must be"},
 		"no origin":                {with(look(), func(s *CustomAudienceSpec) { s.OriginAudienceID = "" }), "origin_audience_id must be"},
 		"no countries":             {with(look(), func(s *CustomAudienceSpec) { s.Countries = nil }), "countries must hold 1 to 25"},
-		"a country name":           {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"USA"} }), "countries[0] must be a two-letter"},
+		"a country name":           {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"USA"} }), "countries[0] must be an ISO 3166-1"},
+		"UK":                       {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"US", "UK"} }), "countries[1] must be an ISO 3166-1"},
+		"an excluded country":      {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"cu"} }), "countries[0] is a country Meta ads cannot target"},
 		"a country twice":          {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"us", "US"} }), "countries[1] is listed twice"},
 		"lookalike with days":      {with(look(), func(s *CustomAudienceSpec) { s.RetentionDays = 30 }), "retention_days does not apply"},
 	} {
@@ -120,11 +124,12 @@ func TestCreateCustomAudience_Requests(t *testing.T) {
 			if tc.get != "" {
 				urls = append([]string{tc.get}, urls...)
 			}
-			if strings.Join(s.urls, " | ") != strings.Join(urls, " | ") {
-				t.Errorf("requests = %v, want %v", s.urls, urls)
+			gotURLs, body := s.sent()
+			if strings.Join(gotURLs, " | ") != strings.Join(urls, " | ") {
+				t.Errorf("requests = %v, want %v", gotURLs, urls)
 			}
 			var sent map[string]any
-			if err := json.Unmarshal([]byte(s.body), &sent); err != nil {
+			if err := json.Unmarshal([]byte(body), &sent); err != nil {
 				t.Fatal(err)
 			}
 			a, _ := json.Marshal(sent)

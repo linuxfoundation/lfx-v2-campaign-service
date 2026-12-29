@@ -1871,7 +1871,8 @@ audience guides, never run live. No personal data is sent.
   takes a retention of 0 and no other event.
 - `rule` and `lookalike_spec` are sent as JSON text, as Meta types them. A website filter is an `or` of `url`
   `i_contains`; Meta documents no rule for every visitor, so the caller gives the site's domain. `prefill` is sent as
-  true, its default. `subtype` is sent for a lookalike only. The countries go in `location_spec`, which Graph v26.0 and
+  true, its default. `subtype` is sent for a lookalike only. A lookalike country outside `iso3166Alpha2`, or in
+  `metaIneligibleCountries`, is refused rather than dropped. The countries go in `location_spec`, which Graph v26.0 and
   earlier need and v27.0 drops, so raising the client's version (v25.0) changes this call.
 - `checkAudienceSource` first reads a lookalike's origin (a custom audience of the account) or a lead form (on the
   connection's Page, active or not). Something else's is a `PreflightRefusal`; a failed read is a

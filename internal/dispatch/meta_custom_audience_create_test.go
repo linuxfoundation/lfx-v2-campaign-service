@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -19,10 +20,21 @@ import (
 
 // The audience is made in the connection's ad account and, for a Page audience, about the connection's Page.
 func TestMetaDispatcher_CreateMetaCustomAudience(t *testing.T) {
+	var mu sync.Mutex
 	var path, body string
+	// take returns the last request and forgets it.
+	take := func() (string, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		p, b := path, body
+		path, body = "", ""
+		return p, b
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		path, body = r.Method+" "+r.URL.Path, string(raw)
+		mu.Unlock()
 		_, _ = io.WriteString(w, `{"id":"23851"}`)
 	}))
 	defer srv.Close()
@@ -33,8 +45,8 @@ func TestMetaDispatcher_CreateMetaCustomAudience(t *testing.T) {
 	if err != nil || !called || *res != (model.MetaCustomAudienceCreated{AccountID: "act_777", ID: "23851", Name: "P"}) {
 		t.Fatalf("created %+v, %v, %v", res, called, err)
 	}
-	if path != "POST /act_777/customaudiences" || !strings.Contains(body, `\"id\":\"987654321\",\"type\":\"page\"`) {
-		t.Errorf("sent %s %s", path, body)
+	if p, b := take(); p != "POST /act_777/customaudiences" || !strings.Contains(b, `\"id\":\"987654321\",\"type\":\"page\"`) {
+		t.Errorf("sent %s %s", p, b)
 	}
 
 	noPage := activeMetaConn(goodMetaCreds)
@@ -52,10 +64,10 @@ func TestMetaDispatcher_CreateMetaCustomAudience(t *testing.T) {
 		"a Page audience without a Page": {fakeConnReader{conn: noPage}, pageKind, domain.ErrProviderConfigInvalid},
 		"a site audience without a Page": {fakeConnReader{conn: noPage}, website, nil},
 	} {
-		path = ""
 		_, called, err := NewMetaDispatcher(tc.conn, identityEncryptor{}, meta.WithBaseURL(srv.URL)).CreateMetaCustomAudience(context.Background(), "cncf", model.ProviderMetaAds, tc.spec)
-		if !errors.Is(err, tc.want) || called != (tc.want == nil) || (path != "") != called {
-			t.Errorf("%s: called %v, sent %q, err %v", name, called, path, err)
+		p, _ := take()
+		if !errors.Is(err, tc.want) || called != (tc.want == nil) || (p != "") != called {
+			t.Errorf("%s: called %v, sent %q, err %v", name, called, p, err)
 		}
 	}
 }

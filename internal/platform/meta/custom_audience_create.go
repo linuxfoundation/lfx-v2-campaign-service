@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -138,8 +137,6 @@ func audienceID(raw, field string) (string, error) {
 	return s, nil
 }
 
-var countryCodeRE = regexp.MustCompile(`^[A-Z]{2}$`)
-
 // NormalizeCustomAudienceSpec checks in against every rule and returns it trimmed. Nothing is defaulted.
 func NormalizeCustomAudienceSpec(in CustomAudienceSpec) (CustomAudienceSpec, error) {
 	out := CustomAudienceSpec{Kind: in.Kind}
@@ -159,12 +156,12 @@ func NormalizeCustomAudienceSpec(in CustomAudienceSpec) (CustomAudienceSpec, err
 		kinds []string
 	}{
 		{"pixel_id", in.PixelID != "", []string{AudienceKindWebsite}},
-		{"url_contains", len(in.URLContains) > 0, []string{AudienceKindWebsite}},
+		{"url_contains", in.URLContains != nil, []string{AudienceKindWebsite}},
 		{"event", in.Event != "", []string{AudienceKindPage, AudienceKindInstagram, AudienceKindLeadForm}},
 		{"instagram_user_id", in.InstagramUserID != "", []string{AudienceKindInstagram}},
 		{"lead_form_id", in.LeadFormID != "", []string{AudienceKindLeadForm}},
 		{"origin_audience_id", in.OriginAudienceID != "", []string{AudienceKindLookalike}},
-		{"countries", len(in.Countries) > 0, []string{AudienceKindLookalike}},
+		{"countries", in.Countries != nil, []string{AudienceKindLookalike}},
 		{"ratio_percent", in.RatioPercent != 0, []string{AudienceKindLookalike}},
 		{"starting_ratio_percent", in.StartingRatioPercent != 0, []string{AudienceKindLookalike}},
 		{"retention_days", in.RetentionDays != 0, []string{AudienceKindWebsite, AudienceKindPage, AudienceKindInstagram, AudienceKindLeadForm}},
@@ -224,8 +221,11 @@ func normalizeLookalike(in, out CustomAudienceSpec) (CustomAudienceSpec, error) 
 	}
 	for i, raw := range in.Countries {
 		cc := strings.ToUpper(strings.TrimSpace(raw))
-		if !countryCodeRE.MatchString(cc) {
-			return out, audienceInvalid("countries[%d] must be a two-letter country code", i)
+		if _, ok := iso3166Alpha2[cc]; !ok {
+			return out, audienceInvalid("countries[%d] must be an ISO 3166-1 alpha-2 country code, such as GB (not UK)", i)
+		}
+		if metaIneligibleCountries[cc] {
+			return out, audienceInvalid("countries[%d] is a country Meta ads cannot target", i)
 		}
 		if slices.Contains(out.Countries, cc) {
 			return out, audienceInvalid("countries[%d] is listed twice", i)

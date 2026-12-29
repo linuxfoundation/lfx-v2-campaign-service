@@ -58,4 +58,7 @@ func TestMetaAudienceDecoder(t *testing.T) {
 			t.Errorf("%s: the decoder accepted it", name)
 		}
 	}
+	if err := decodeMetaAudience(t, `{"name":"","kind":"page"}`); err == nil {
+		t.Error("an empty name: the decoder accepted it")
+	}
 }

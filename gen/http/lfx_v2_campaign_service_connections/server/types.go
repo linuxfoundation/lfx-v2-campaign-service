@@ -282,8 +282,9 @@ type CreateMetaAdsCustomAudienceRequestBody struct {
 	LeadFormID *string `form:"lead_form_id,omitempty" json:"lead_form_id,omitempty" xml:"lead_form_id,omitempty"`
 	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
 	OriginAudienceID *string `form:"origin_audience_id,omitempty" json:"origin_audience_id,omitempty" xml:"origin_audience_id,omitempty"`
-	// lookalike: 1-25 two-letter country codes to find people in (the number is
-	// this service's cap)
+	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
+	// number is this service's cap). GB, not UK; a country this service never
+	// targets with Meta ads, such as CU or RU, is a 400.
 	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
 	// lookalike: how much of those countries' population to take, closest first
 	RatioPercent *int `form:"ratio_percent,omitempty" json:"ratio_percent,omitempty" xml:"ratio_percent,omitempty"`
@@ -22687,6 +22688,11 @@ func ValidateCreateMetaAdsCustomAudienceRequestBody(body *CreateMetaAdsCustomAud
 	}
 	if body.Kind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
 	}
 	if body.Kind != nil {
 		if !(*body.Kind == "website" || *body.Kind == "page" || *body.Kind == "instagram" || *body.Kind == "lead_form" || *body.Kind == "lookalike") {

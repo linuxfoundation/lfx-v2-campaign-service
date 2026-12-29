@@ -3226,6 +3226,9 @@ func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCrea
 		if err != nil {
 			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"kind\": \"website\",\n      \"name\": \"KubeCon site visitors, 90 days\",\n      \"pixel_id\": \"1234567890123456\",\n      \"project_id\": \"cncf\",\n      \"retention_days\": 90,\n      \"url_contains\": [\n         \"events.linuxfoundation.org/kubecon\"\n      ]\n   }'")
 		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
 		if !(body.Kind == "website" || body.Kind == "page" || body.Kind == "instagram" || body.Kind == "lead_form" || body.Kind == "lookalike") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", body.Kind, []any{"website", "page", "instagram", "lead_form", "lookalike"}))
 		}

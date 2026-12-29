@@ -161,6 +161,13 @@ func (s *leadFormCreateServer) counts() (gets, posts int) {
 	return s.gets, s.posts
 }
 
+// sent is every request line so far and the last body.
+func (s *leadFormCreateServer) sent() (urls []string, body string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.urls...), string(s.body)
+}
+
 func (s *leadFormCreateServer) client(opts ...Option) *Client {
 	return NewClient(Credentials{AccessToken: leadFormUserToken}, AccountConfig{AccountID: "act_1", PageID: leadFormPageID},
 		append([]Option{WithBaseURL(s.URL), withRetryBaseDelay(time.Millisecond)}, opts...)...)

@@ -52,6 +52,7 @@ func metaAdsCustomAudienceCreateMethod() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("name", String, "The audience's name in Meta: 1-200 characters after trimming (this service's cap)", func() {
+				MinLength(1)
 				Example("KubeCon site visitors, 90 days")
 			})
 			Attribute("description", String, "A note shown in Meta: up to 500 characters (this service's cap)", func() { Example("Made in LFX for KubeCon NA") })
@@ -66,6 +67,7 @@ func metaAdsCustomAudienceCreateMethod() {
 			})
 			Attribute("pixel_id", String, "website: the Meta pixel on the site (see list-meta-pixels)", func() { Example("1234567890123456") })
 			Attribute("url_contains", ArrayOf(String), "website: people who opened a page whose address contains any of these texts, ignoring case. 1-10 texts of 1-500 characters (this service's caps). For the whole site, give its domain.", func() {
+				// No MinLength: Goa would apply it to an absent list too. The service refuses an empty one.
 				MaxLength(10)
 				Example([]string{"events.linuxfoundation.org/kubecon"})
 			})
@@ -76,7 +78,7 @@ func metaAdsCustomAudienceCreateMethod() {
 			Attribute("instagram_user_id", String, "instagram: the Instagram business account (see list-meta-instagram-accounts)", func() { Example("17841400000000000") })
 			Attribute("lead_form_id", String, "lead_form: the Instant Form (see list-meta-lead-forms)", func() { Example("1234567890123456") })
 			Attribute("origin_audience_id", String, "lookalike: the custom audience to resemble (see list-meta-custom-audiences)", func() { Example("23851234567890123") })
-			Attribute("countries", ArrayOf(String), "lookalike: 1-25 two-letter country codes to find people in (the number is this service's cap)", func() {
+			Attribute("countries", ArrayOf(String), "lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the number is this service's cap). GB, not UK; a country this service never targets with Meta ads, such as CU or RU, is a 400.", func() {
 				MaxLength(25)
 				Example([]string{"US", "CA"})
 			})

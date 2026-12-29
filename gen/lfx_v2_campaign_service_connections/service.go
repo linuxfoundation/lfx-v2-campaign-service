@@ -1977,8 +1977,9 @@ type CreateMetaAdsCustomAudiencePayload struct {
 	LeadFormID *string
 	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
 	OriginAudienceID *string
-	// lookalike: 1-25 two-letter country codes to find people in (the number is
-	// this service's cap)
+	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
+	// number is this service's cap). GB, not UK; a country this service never
+	// targets with Meta ads, such as CU or RU, is a 400.
 	Countries []string
 	// lookalike: how much of those countries' population to take, closest first
 	RatioPercent *int
