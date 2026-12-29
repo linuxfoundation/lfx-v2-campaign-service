@@ -50,7 +50,7 @@ func TestSafeErrorReason(t *testing.T) {
 			"reddit error code 400; refused fields: optimization_goal; optimization_goal: SIGN_UP is not supported for CBO campaigns"},
 		{"non-enum field message dropped", `{"error":{"fields":[{"field":"click_url","message":"bad value s3cret-token"}]}}`,
 			"refused fields: click_url"},
-		{"enum field message reduced to its words", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/?token=s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
+		{"enum field message reduced to its words", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
 			"refused fields: objective, bid_strategy; objective: see ...; bid_strategy: value X invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,9 +66,11 @@ func TestSafeErrorReason(t *testing.T) {
 		{"plain message untouched", "SIGN_UP is not supported for CBO campaigns.", "SIGN_UP is not supported for CBO campaigns."},
 		{"quotes and brackets", `"SIGN_UP" can't be used (pixel hasn’t fired it); use ['PURCHASE', 'LEAD'].`,
 			"SIGN_UP cant be used pixel hasnt fired it use PURCHASE LEAD"},
-		{"url, pair, id and address dropped", `Goal 'SIGN_UP' for t2_gv9wtbfa: token=s3cret see https://e.example/?t=s3cret or a@e.example now`,
+		{"url, id and address dropped", `Goal 'SIGN_UP' for t2_gv9wtbfa: see https://e.example/s3cret or a@e.example now`,
 			"Goal SIGN_UP for ... see ... or ... now"},
-		{"nothing readable", `{"token":"s3cret"}`, ""},
+		{"key and value apart", `Goal 'SIGN_UP' refused, token = "hunter"`, ""},
+		{"json object", `Goal refused: {"token": "hunter"}`, ""},
+		{"nothing readable", `'t2_gv9wtbfa' (400)`, ""},
 		{"empty", "  ", ""},
 	} {
 		if got := enumFieldMessage(tc.message); got != tc.want {

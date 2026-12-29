@@ -1529,12 +1529,16 @@ const redditErrorOmitted = "..."
 // A message in redditErrorMessageRe's shape is kept as it is. Any other is reduced to its plain
 // words, without the quotes, brackets and punctuation around them; one quote used to drop the whole
 // message, and with it the only reason Reddit gives. A piece that is not a plain word, such as a
-// URL, a key=value pair or an id, is dropped whole and marked with redditErrorOmitted. It answers ""
-// when no word is left.
+// URL or an id, is dropped whole and marked with redditErrorOmitted. A message holding '=' or '{' is
+// dropped whole, since a value can stand apart from its key ("token = abc"). It answers "" when no
+// word is left.
 func enumFieldMessage(message string) string {
 	message = strings.TrimSpace(message)
 	if redditErrorMessageRe.MatchString(message) {
 		return message
+	}
+	if strings.ContainsAny(message, "={") {
+		return ""
 	}
 	var b strings.Builder
 	kept, omitted := false, false
