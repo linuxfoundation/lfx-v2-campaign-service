@@ -1226,9 +1226,9 @@ openssl rand -base64 32
   to `metaConfig.format: "boost"` (#1136): one Meta ad that promotes
   `metaConfig.boostPost`, an existing post of the connection's Page, instead
   of new copy. Only the exact value `true` enables it; anything else fails
-  closed, and a create carrying either is refused with a 400 before any job
-  exists. The chart sets it to `"false"`; enable it per-environment in the
-  ArgoCD overlay.
+  closed, and a create with a `boostPost`, or with that format and no
+  `boostInstagramMedia`, is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_BOOST_INSTAGRAM_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.boostInstagramMedia` with `format: "boost"` (#1202): one
   Meta ad that promotes an existing Instagram post of the account in

@@ -46,10 +46,13 @@ func TestCreateCampaign_BoostPromotesTheInstagramPost(t *testing.T) {
 	if want := []string{"GET act_777", boostMediaRequest, "POST campaigns", "POST adsets", "POST adcreatives", "GET 120300000000789", "POST ads"}; !slices.Equal(reqs, want) {
 		t.Errorf("requests = %v, want %v", reqs, want)
 	}
+	s.asked(t, boostMediaRequest, "id,owner,media_product_type,boost_eligibility_info")
+	s.asked(t, "GET 120300000000789", "id,source_instagram_media_id,url_tags")
 	page, pc := startBoostServer(t, boostReplies())
 	if _, err := pc.CreateCampaign(context.Background(), boostInput()); err != nil {
 		t.Fatalf("CreateCampaign of a Page post: %v", err)
 	}
+	page.asked(t, "GET 120300000000789", "id,object_story_id,url_tags")
 	_, want := page.sent()
 	want[2] = `{"instagram_user_id":"17840000000000001","name":"KubeCon - Boost 18000000000000555","object_id":"987654321","source_instagram_media_id":"18000000000000555","url_tags":"` + strings.ReplaceAll(boostTestTags, "&", `\u0026`) + `"}`
 	if !slices.Equal(bodies, want) {
@@ -187,10 +190,11 @@ func TestCreateCampaign_BoostInstagramCreativeReadBack(t *testing.T) {
 // TestFindBoostAd_Instagram: a reused ad set's ad counts only when its creative names this Instagram post.
 func TestFindBoostAd_Instagram(t *testing.T) {
 	for media, want := range map[string]error{boostTestMedia: nil, "18000000000000556": errLookupConflict} {
-		_, c := startBoostServer(t, map[string]reply{"GET ads": {body: `{"data":[{"id":"120400000000321","status":"PAUSED","creative":{"id":"120300000000789","source_instagram_media_id":"` + media + `"}}]}`}})
+		s, c := startBoostServer(t, map[string]reply{"GET ads": {body: `{"data":[{"id":"120400000000321","status":"PAUSED","creative":{"id":"120300000000789","source_instagram_media_id":"` + media + `"}}]}`}})
 		ad, err := c.findBoostAd(context.Background(), "120200000000456", boostRefOf(boostInstagramInput()))
 		if !errors.Is(err, want) || (ad != nil) != (want == nil) {
 			t.Errorf("media %s: findBoostAd = %+v, %v; want error %v", media, ad, err, want)
 		}
+		s.asked(t, "GET ads", "id,status,creative{id,source_instagram_media_id}")
 	}
 }

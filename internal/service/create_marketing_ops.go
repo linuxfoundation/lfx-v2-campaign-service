@@ -390,7 +390,8 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // boostPost (#1136) is not gated, as LinkedIn's is not, although the Page can be the shared LF one. Every
 // caller of this create may already publish ads of any copy as that Page. The client refuses, before
 // anything is created, a post that is not published there, so naming one reaches only what is public. boostInstagramMedia (#1202)
-// is not gated either: instagramUserId is not, and the client refuses a post that account did not publish.
+// is not gated either, as instagramUserId is not. The client refuses a post that account did not publish, but
+// not an account of another foundation: docs/knowledge/architecture/meta-boost-ads.md, Role.
 //
 // leadFormId, customConversionId, and pixelId where it is gated, count when they hold any value but
 // null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.

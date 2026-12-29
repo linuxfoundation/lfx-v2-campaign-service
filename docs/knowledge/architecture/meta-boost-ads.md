@@ -75,6 +75,11 @@ needs nor judges the format. The ad preview works by ad id.
 caller may already publish ads of any copy as that Page. LinkedIn's `boostPost` is not gated either. On the
 shared LF Page this lets a project promote another foundation's public post.
 
+`boostInstagramMedia` is not gated either, and its check is weaker: the post's owner is compared with
+`instagramUserId`, which comes from the same request, not with anything the connection records. It proves that the two
+ids agree, not that the account is this project's, so on the shared connection it reaches any foundation's Instagram
+posts that the token can read and Meta accepts.
+
 ## Instagram posts (#1202)
 
 `metaConfig.boostInstagramMedia` (a numeric IG Media id) replaces `boostPost`, behind
@@ -97,6 +102,8 @@ Not live-verified, and a blocker for its flag:
 - Whether the connection's token can read the post (Meta lists `instagram_basic` and `pages_read_engagement`), and
   whether `owner` is returned to it: Meta returns it only when the app user created the post.
 - Whether `url_tags` apply to an Instagram post, and whether the creative reads them back.
+- Whether Meta refuses an Instagram account that is not linked to the ad account, and whether `boostInstagramMedia`
+  should need `global_marketing_ops` on the shared connection (see Role). Decide this before the flag goes on.
 - Whether Facebook placements accept such a creative, and which of the three objectives do.
 
 ## Not live-verified (blocker for META_BOOST_POST_ENABLED)

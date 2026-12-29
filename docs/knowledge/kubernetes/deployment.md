@@ -276,7 +276,8 @@ refused with a 400 before any job exists.
 
 `META_BOOST_POST_ENABLED` is the same kind of gate, defaulting to `"false"` (#1136): it opts a cluster
 in to `metaConfig.format: "boost"` with `boostPost`, one ad promoting an existing post of the connection's
-Page. Off, a create carrying either is refused with a 400 before any job exists. See
+Page. Off, a create with a `boostPost`, or with that format and no `boostInstagramMedia`, is refused with a 400
+before any job exists. See
 [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
 `META_BOOST_INSTAGRAM_ENABLED` is the same kind of gate, defaulting to `"false"` (#1202): it opts a cluster in to

@@ -5376,16 +5376,24 @@ format?: string                 — OPTIONAL creative format (#550 gap 10), case
                                   `single` (default — one ad per variant, as before) or
                                   `carousel` — ONE ad whose cards are the variants, in order
                                   (`object_story_spec.link_data.child_attachments`) — or
-                                  `boost` — ONE ad promoting `boostPost`. Anything
+                                  `boost` — ONE ad promoting `boostPost` or
+                                  `boostInstagramMedia`. Anything
                                   else is a synchronous 400; a non-string is a 400. While
                                   META_CAROUSEL_ENABLED is not exactly "true", every value but
                                   `single` and `boost` is refused with a 400 naming the flag. See "Meta carousel" below the AdVariant block.
 boostPost?: string              — the existing post a `boost` promotes (#1136), as
                                   `<page id>_<post id>`, both numeric, of the connection's own
-                                  Page. Required with format `boost`, a 400 with any other. While
-                                  META_BOOST_POST_ENABLED is not exactly "true", format `boost` or
-                                  a boostPost is a 400 naming the flag. See "Meta boost" below the
-                                  AdVariant block.
+                                  Page. Required with format `boost` unless `boostInstagramMedia`
+                                  is sent, a 400 with any other format. While
+                                  META_BOOST_POST_ENABLED is not exactly "true", a boostPost, or
+                                  format `boost` without a boostInstagramMedia, is a 400 naming the
+                                  flag. See "Meta boost" below the AdVariant block.
+boostInstagramMedia?: string    — the existing Instagram post a `boost` promotes instead (#1202), its
+                                  numeric id. Needs `instagramUserId`, the account that published it,
+                                  and a placement on Instagram. A 400 beside boostPost or with any
+                                  other format, and, while META_BOOST_INSTAGRAM_ENABLED is not exactly
+                                  "true", a 400 naming that flag. See "Meta boost" below the AdVariant
+                                  block.
 dynamicCreative?: object        — ONE ad of several images and texts, from which Meta picks the
                                   combination (#1154), in place of `variants`. A 400 naming the flag
                                   while META_DYNAMIC_CREATIVE_ENABLED is not exactly "true". Null is
@@ -5721,7 +5729,7 @@ the campaign                    — objective conversions, or leads with a conve
                                   customConversionId. The one button is `callToAction`, the one link
                                   the registration page with `utm_content=variant-1`.
 refused beside it               — variants (so also video), a format other than `single`, boostPost,
-                                  leadFormId, advantageCreative true, an optimizationGoal.
+                                  boostInstagramMedia, leadFormId, advantageCreative true, an optimizationGoal.
 ```
 
 A blank or repeated value, a value of the wrong type and everything above are synchronous 400s. Two stored
