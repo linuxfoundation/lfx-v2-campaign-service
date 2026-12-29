@@ -25,13 +25,14 @@ objective->parameter mapping (awareness/traffic/engagement/leads/conversions),
 placement/promoted-object building, and UTM URL construction that preserves any
 URL fragment.
 
-The `leads` objective has three paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
+The `leads` objective has four paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
 #550 gap 8, `lead_forms.go`) it is a real lead ad: OUTCOME_LEADS, a LEAD_GENERATION ad set with
 destination ON_AD and a page_id promoted object, and every creative's button opens the form — see
 `CampaignInput.LeadFormID` under "Delivery options" below. With `CampaignInput.ConversionEvent` and
 `PixelID` (#1134, `website_leads.go`) it is a website leads campaign: OUTCOME_LEADS, an
 OFFSITE_CONVERSIONS ad set with destination WEBSITE and a pixel promoted object — see "Website leads"
-below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With
+`CampaignInput.CallPhoneNumber` (#1226, `call_ads.go`) its ads call a number — see "Phone call ads" below. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
 contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
 which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
 optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.

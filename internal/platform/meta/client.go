@@ -2888,7 +2888,7 @@ type CampaignInput struct {
 	// not build an on-Facebook instant lead form; with LeadFormID it attaches an
 	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
 	// PixelID, or with CustomConversionID, it optimizes for that conversion on the website
-	// (OUTCOME_LEADS, #1134, #1139).
+	// (OUTCOME_LEADS, #1134, #1139). With CallPhoneNumber its ads call that number (OUTCOME_LEADS, #1226).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.

@@ -755,7 +755,7 @@ be changed later; `automatic` is refused there (409) until an operator switches 
 | Platform | automatic (default) | manual | extra manual rules |
 | --- | --- | --- | --- |
 | Microsoft | campaign `BiddingScheme` `MaxClicks`, ad group without `CpcBid` | campaign `BiddingScheme` `EnhancedCpc`, ad group `CpcBid` = bid (Microsoft silently converts `ManualCpc` to `EnhancedCpc` on Search campaigns) | 0.01–1,000 (the bid lever's bounds); at most two decimals (a zero-decimal account currency is Microsoft's to judge — the currency is not known before dispatch) |
-| Meta | ad set `LOWEST_COST_WITHOUT_CAP` (`COST_CAP` with `metaConfig.costCap`, `LOWEST_COST_WITH_MIN_ROAS` with `metaConfig.minRoas`), `billing_event` `IMPRESSIONS` | ad set `LOWEST_COST_WITH_BID_CAP`, `billing_event` `LINK_CLICKS`, `bid_amount` in minor units | objective `traffic` or `leads` (without `leadFormId`, `conversionEvent` or `customConversionId`) only; at most two decimals; a whole minor unit of the account currency (checked against the currency Meta reports, at dispatch, before anything is created); a DAILY budget of at least 5 × the bid (Meta's Ad Set reference: "Clicks/Actions: 5x the bid_amount"), compared in the account currency's ENCODED minor units at dispatch, before anything is created (in JPY a 4.6 budget encodes to 5 and satisfies 5 × 1) |
+| Meta | ad set `LOWEST_COST_WITHOUT_CAP` (`COST_CAP` with `metaConfig.costCap`, `LOWEST_COST_WITH_MIN_ROAS` with `metaConfig.minRoas`), `billing_event` `IMPRESSIONS` | ad set `LOWEST_COST_WITH_BID_CAP`, `billing_event` `LINK_CLICKS`, `bid_amount` in minor units | objective `traffic` or `leads` (without `leadFormId`, `callPhoneNumber`, `conversionEvent` or `customConversionId`) only; at most two decimals; a whole minor unit of the account currency (checked against the currency Meta reports, at dispatch, before anything is created); a DAILY budget of at least 5 × the bid (Meta's Ad Set reference: "Clicks/Actions: 5x the bid_amount"), compared in the account currency's ENCODED minor units at dispatch, before anything is created (in JPY a 4.6 budget encodes to 5 and satisfies 5 × 1) |
 | Reddit | campaign and ad group `BIDLESS` (unchanged) | ad group `MANUAL_BIDDING`, `bid_type` `CPC` and `bid_value` in micro-units; the campaign carries no bidding | needs `adGroupBudgets` (#881); objective `traffic` (CPC); with `REDDIT_MANUAL_CPM_CPV_ENABLED` also `awareness` (CPM, 3.50–100) and `video_views` + `VIDEO_VIEW_15S` (CPV15), recorded `manual` with no `max_cpc_bid` and not re-biddable (#943); `targetCost` / `costCap` (#880): see above |
 | X | line item `bid_strategy` `AUTO` (unchanged), named `… \| AUTO` | line item `bid_strategy` `MAX`, `pay_by` `LINK_CLICK`, `bid_amount_local_micro`, named `… \| MAX` | the bid may not exceed the daily `budgetAmount` (X: a line item's bid "should not exceed daily_budget_amount_local_micro … of the parent campaign"), compared in micro-units |
 | LinkedIn | `objectiveType` `WEBSITE_VISIT`, `optimizationTargetType` `MAX_CLICK`, `costType` `CPM`, no `unitCost`; name segment `Traffic` | `objectiveType` `WEBSITE_CONVERSION`, `costType` `CPC`, `optimizationTargetType` `NONE`, `unitCost` = bid (USD); name segment `Conversions` | whole cents; the OBJECTIVE follows the strategy (see below) unless `linkedInConfig.objective` names one: `conversions` with automatic is `WEBSITE_CONVERSION` / `MAX_CONVERSION` / `CPM`, named `Conversions`, and requires `conversions` (#582); `traffic` with manual is `WEBSITE_VISIT` / `CPC` / `NONE` / `unitCost` = bid, named `Traffic`, behind `LINKEDIN_ADS_TRAFFIC_MANUAL_BID_ENABLED` (#675; LinkedInConfig objective) |
@@ -5061,14 +5061,16 @@ adSets?: object[]               — OPTIONAL several ad sets (#1161) in place of
                                   400 unless META_AD_SETS_ENABLED is exactly "true".
 objective?: string              — awareness | traffic | engagement | leads | conversions.
                                   Omitted or blank → defaults to `traffic`.
-                                  NOTE: `leads` WITHOUT `leadFormId`, `conversionEvent` or
-                                  `customConversionId` is INTERIM — it runs a
+                                  NOTE: `leads` WITHOUT `leadFormId`, `callPhoneNumber`,
+                                  `conversionEvent` or `customConversionId` is INTERIM — it runs a
                                   website-traffic campaign (OUTCOME_TRAFFIC optimizing for
                                   LINK_CLICKS to the registration URL). With `leadFormId` (below)
                                   it is a real Instant Form lead ad (OUTCOME_LEADS). A campaign
                                   create never creates a form. With `conversionEvent` and `pixelId` it is a
                                   website leads campaign (OUTCOME_LEADS, #1134; see conversionEvent),
-                                  and so it is with `customConversionId` (#1139; see there).
+                                  and so it is with `customConversionId` (#1139; see there). With
+                                  `callPhoneNumber` it is a phone call campaign (OUTCOME_LEADS,
+                                  #1226; see there).
 geoTargets?: string[]           — ISO country codes, e.g. ['US', 'JP']. Optional: omitted or an
                                   empty list defaults to ['US'] (unless targeting.regions or
                                   targeting.cities is set; see there). Supplied entries are uppercased,

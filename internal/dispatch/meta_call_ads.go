@@ -42,10 +42,16 @@ func checkMetaCallAd(cfg metaConfig, targeting *meta.AudienceTargeting, adSets [
 }
 
 // checkMetaCallTargetingUpdate refuses to change a phone call campaign's locations, since the number
-// must be from the one country the ad set targets. The number is the one the create recorded; update-campaign can replace the snapshot.
+// must be from the one country the ad set targets. A number in either the create's result or the config
+// snapshot is enough: update-campaign can replace the snapshot, and a create that reused an ad set or
+// stopped early records no number in its result.
 func checkMetaCallTargetingUpdate(campaign *model.Campaign, change *model.MetaTargetingChange) error {
 	var result meta.CampaignResult
-	if len(campaign.Result) == 0 || json.Unmarshal(campaign.Result, &result) != nil || result.CallPhoneNumber == "" {
+	var snap metaConfig
+	// Best effort: what does not decode names no number.
+	_ = json.Unmarshal(campaign.Result, &result)
+	_ = json.Unmarshal(campaign.ConfigSnapshot, &snap)
+	if strings.TrimSpace(result.CallPhoneNumber+snap.CallPhoneNumber) == "" {
 		return nil
 	}
 	if change.Countries != nil || change.Regions != nil || change.Cities != nil {

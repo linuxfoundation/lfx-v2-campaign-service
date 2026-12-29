@@ -105,26 +105,28 @@ func TestMeta_AddMetaAd_PhoneCallRefusals(t *testing.T) {
 // A phone call campaign keeps its country; its other targeting can change.
 func TestMeta_WriteTargeting_PhoneCallCampaign(t *testing.T) {
 	for name, tc := range map[string]struct {
-		change model.MetaTargetingChange
-		want   string
+		change     model.MetaTargetingChange
+		inSnapshot bool
+		want       string
 	}{
-		"country": {model.MetaTargetingChange{Countries: []string{"CA"}}, "its locations cannot be changed here"},
-		"region":  {model.MetaTargetingChange{Regions: []string{"3847"}}, "its locations cannot be changed here"},
-		"city":    {model.MetaTargetingChange{Cities: []string{"1"}}, "its locations cannot be changed here"},
-		"adults":  {model.MetaTargetingChange{AgeMin: metaAge30()}, ""},
+		"country":                              {model.MetaTargetingChange{Countries: []string{"CA"}}, false, "its locations cannot be changed here"},
+		"region":                               {model.MetaTargetingChange{Regions: []string{"3847"}}, false, "its locations cannot be changed here"},
+		"city":                                 {model.MetaTargetingChange{Cities: []string{"1"}}, false, "its locations cannot be changed here"},
+		"country, number only in the snapshot": {model.MetaTargetingChange{Countries: []string{"CA"}}, true, "its locations cannot be changed here"},
+		"adults":                               {model.MetaTargetingChange{AgeMin: metaAge30()}, false, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, c := newMetaTargetingStub(t, metaTargetingAnswers{}), metaTargetingCampaign()
-			var result map[string]any
-			if len(c.Result) > 0 {
-				if err := json.Unmarshal(c.Result, &result); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				result = map[string]any{}
+			blob := &c.Result
+			if tc.inSnapshot {
+				blob = &c.ConfigSnapshot
 			}
-			result["CallPhoneNumber"] = "+14155550100"
-			c.Result, _ = json.Marshal(result)
+			fields := map[string]any{}
+			if err := json.Unmarshal(*blob, &fields); err != nil {
+				t.Fatal(err)
+			}
+			fields[map[bool]string{false: "CallPhoneNumber", true: "callPhoneNumber"}[tc.inSnapshot]] = "+14155550100"
+			*blob, _ = json.Marshal(fields)
 			err := s.write(c, &tc.change)
 			if tc.want == "" {
 				if err != nil {
