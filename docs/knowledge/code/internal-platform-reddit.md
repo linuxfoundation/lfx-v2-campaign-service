@@ -1628,7 +1628,8 @@ public v3 OpenAPI document (copy of 2026-12-29), never run live.
 - `event_time` goes out in epoch **milliseconds**, `event_id` as `metadata.conversion_id`, and `action_source` is always
   `WEBSITE`. Limited Data Use is `modes: ["LDU"]`, with the country and region the caller gave.
 - `checkConversionPixel` first lists the ad account's pixels. A pixel that is not there is a `PreflightRefusal`; a
-  failed read, or a list too long to read whole, is a `ConversionEventsNotSentError`, which never unwraps.
+  failed read, or a list too long to read whole, is a `ConversionEventsNotSentError`, which never unwraps. A
+  refused token refresh is one too, definite, naming the credential or this service's request.
 - The POST is sent once (`requestNoThrottleRetry`). Reddit answers with a sentence, not a count: the number in the
   documented sentence is returned, and any other sentence is nil, not an error. A 2xx without a message is unconfirmed.
 - Reddit's description says a repeated `conversion_id` is not processed twice, so sending again is safe. It holds within one channel, so

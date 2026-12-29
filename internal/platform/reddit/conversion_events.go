@@ -286,8 +286,20 @@ func conversionEventsBody(s ConversionEventsSpec) map[string]any {
 	return map[string]any{"data": data}
 }
 
+// tokenRefusal is the operator-safe sentence for a token refresh Reddit refused, or "" for any other error. Both are
+// permanent: a retry re-sends the same refusal.
+func tokenRefusal(err error) string {
+	switch {
+	case errors.Is(err, ErrCredentialRejected):
+		return "Reddit refused the connection's stored credential; reconnect the reddit ads connection"
+	case errors.Is(err, ErrTokenRequestRejected):
+		return "Reddit refused the token request this service made; report it to the service's maintainers"
+	}
+	return ""
+}
+
 // ConversionEventsNotSentError reports a request that stopped before any event was sent. Definite is a failure a
-// retry repeats. It has no Unwrap, so a failed READ is never taken for events Reddit may hold.
+// retry repeats; its text then names the remedy. It has no Unwrap, so a failed READ is never taken for events Reddit may hold.
 type ConversionEventsNotSentError struct {
 	Definite bool
 	msg      string
@@ -311,9 +323,15 @@ func (c *Client) checkConversionPixel(ctx context.Context, pixelID string) error
 	pixels, truncated, err := c.ListPixels(readCtx)
 	if err != nil {
 		notSent := &ConversionEventsNotSentError{msg: "the ad account's pixels could not be read, so no event was sent"}
+		if refused := tokenRefusal(err); refused != "" {
+			return &ConversionEventsNotSentError{Definite: true, msg: "no event was sent: " + refused}
+		}
 		if status, ok := domain.UpstreamStatus(err); ok {
 			notSent.msg += " (HTTP " + strconv.Itoa(status) + ")"
-			notSent.Definite = status >= 400 && status < 500 && status != http.StatusTooManyRequests && status != http.StatusRequestTimeout
+			if status >= 400 && status < 500 && status != http.StatusTooManyRequests && status != http.StatusRequestTimeout {
+				notSent.Definite = true
+				notSent.msg += "; check the connection's access to the ad account"
+			}
 		}
 		return notSent
 	}
@@ -341,6 +359,9 @@ func (c *Client) SendConversionEvents(ctx context.Context, spec ConversionEvents
 	}
 	resp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/pixels/"+s.PixelID+"/conversion_events", conversionEventsBody(s))
 	if err != nil {
+		if refused := tokenRefusal(err); refused != "" {
+			return nil, &ConversionEventsNotSentError{Definite: true, msg: "no event was sent: " + refused}
+		}
 		if _, answered := domain.UpstreamStatus(err); !answered && !IsOutcomeUnconfirmed(err) {
 			return nil, &ConversionEventsNotSentError{msg: "the events could not be sent to Reddit"}
 		}

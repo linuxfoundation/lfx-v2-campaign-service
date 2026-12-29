@@ -14,6 +14,13 @@ import (
 // redditConversionTrackingTypes mirrors reddit.ConversionTrackingTypes; an apivalidation test pins the agreement.
 var redditConversionTrackingTypes = append(append([]any{}, redditRetargetingConversionEvents...), "CUSTOM")
 
+// redditConversionEventExample is an event the rules between fields accept; Goa's generated one breaks several.
+var redditConversionEventExample = Val{
+	"tracking_type": "SIGN_UP", "event_id": "registration-48213", "event_time": "2026-12-29T10:15:00Z",
+	"event_source_url": "https://events.linuxfoundation.org/kubecon/register/thanks",
+	"click_id":         "3184742045291813272", "value": 599.0, "currency": "USD", "item_count": 1,
+}
+
 // RedditAdsConversionEvent is one website conversion to send.
 var RedditAdsConversionEvent = Type("reddit-ads-conversion-event", func() {
 	Attribute("tracking_type", String, "Reddit's event type. The same as the browser pixel's for the same action.", func() {
@@ -83,6 +90,7 @@ var RedditAdsConversionEvent = Type("reddit-ads-conversion-event", func() {
 		Example("US-CA")
 	})
 	Required("tracking_type", "event_id", "event_time", "event_source_url")
+	Example(redditConversionEventExample)
 })
 
 // RedditAdsConversionEventsSent is the outcome of the send.
@@ -127,13 +135,10 @@ func redditAdsConversionEventsMethod() {
 			Attribute("events", ArrayOf(RedditAdsConversionEvent), "1-200 events (this service's cap)", func() {
 				MinLength(1)
 				MaxLength(200)
+				Example([]Val{redditConversionEventExample})
 			})
 			Required("project_id", "pixel_id", "consent_confirmed", "events")
-			Example(Val{"project_id": "cncf", "pixel_id": "t2_123456", "consent_confirmed": true, "events": []Val{{
-				"tracking_type": "SIGN_UP", "event_id": "registration-48213", "event_time": "2026-12-29T10:15:00Z",
-				"event_source_url": "https://events.linuxfoundation.org/kubecon/register/thanks",
-				"click_id":         "3184742045291813272", "value": 599.0, "currency": "USD", "item_count": 1,
-			}}})
+			Example(Val{"project_id": "cncf", "pixel_id": "t2_123456", "consent_confirmed": true, "events": []Val{redditConversionEventExample}})
 		})
 		Result(RedditAdsConversionEventsSent)
 		Error("NotFound", NotFoundError, "Resource not found")

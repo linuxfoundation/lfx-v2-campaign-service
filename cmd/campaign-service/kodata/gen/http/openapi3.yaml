@@ -53805,21 +53805,11 @@ components:
                     minimum: 0
             example:
                 click_id: "3184742045291813272"
-                client_ip_address: 203.0.113.7
-                client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
                 currency: USD
-                custom_event_name: CfpSubmitted
-                data_use_country: US
-                data_use_region: US-CA
                 event_id: registration-48213
                 event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
                 event_time: "2026-12-29T10:15:00Z"
-                hashed_email: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                hashed_external_id: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                hashed_phone: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
                 item_count: 1
-                limited_data_use: false
-                rdt_uuid: 1684189007728.7c73f2ae-a433-4d7b-9838-f467da98f48e
                 tracking_type: SIGN_UP
                 value: 599
             required:
@@ -55026,57 +55016,11 @@ components:
                     description: 1-200 events (this service's cap)
                     example:
                         - click_id: "3184742045291813272"
-                          client_ip_address: 203.0.113.7
-                          client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
                           currency: USD
-                          custom_event_name: CfpSubmitted
-                          data_use_country: US
-                          data_use_region: US-CA
                           event_id: registration-48213
                           event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
                           event_time: "2026-12-29T10:15:00Z"
-                          hashed_email: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_external_id: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_phone: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
                           item_count: 1
-                          limited_data_use: false
-                          rdt_uuid: 1684189007728.7c73f2ae-a433-4d7b-9838-f467da98f48e
-                          tracking_type: SIGN_UP
-                          value: 599
-                        - click_id: "3184742045291813272"
-                          client_ip_address: 203.0.113.7
-                          client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
-                          currency: USD
-                          custom_event_name: CfpSubmitted
-                          data_use_country: US
-                          data_use_region: US-CA
-                          event_id: registration-48213
-                          event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
-                          event_time: "2026-12-29T10:15:00Z"
-                          hashed_email: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_external_id: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_phone: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          item_count: 1
-                          limited_data_use: false
-                          rdt_uuid: 1684189007728.7c73f2ae-a433-4d7b-9838-f467da98f48e
-                          tracking_type: SIGN_UP
-                          value: 599
-                        - click_id: "3184742045291813272"
-                          client_ip_address: 203.0.113.7
-                          client_user_agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
-                          currency: USD
-                          custom_event_name: CfpSubmitted
-                          data_use_country: US
-                          data_use_region: US-CA
-                          event_id: registration-48213
-                          event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
-                          event_time: "2026-12-29T10:15:00Z"
-                          hashed_email: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_external_id: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          hashed_phone: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
-                          item_count: 1
-                          limited_data_use: false
-                          rdt_uuid: 1684189007728.7c73f2ae-a433-4d7b-9838-f467da98f48e
                           tracking_type: SIGN_UP
                           value: 599
                     minItems: 1

@@ -86,6 +86,7 @@ func TestSendRedditAdsConversionEvents_RefusedBeforeTheDispatcher(t *testing.T) 
 	allow := &fakeMarketingOps{allow: true}
 	type payload = conn.SendRedditAdsConversionEventsPayload
 	noConsent := func(p *payload) { p.ConsentConfirmed = false }
+	// Each refused case would also fail the next check, so the order is what decides its answer.
 	for name, tc := range map[string]struct {
 		flag string
 		ops  MarketingOpsChecker
@@ -94,12 +95,12 @@ func TestSendRedditAdsConversionEvents_RefusedBeforeTheDispatcher(t *testing.T) 
 		want string
 		msg  string
 	}{
-		"flag off":     {flag: "", ops: allow, ctx: opsActor, want: "400", msg: "disabled on this deployment"},
-		"flag typo":    {flag: "TRUE", ops: allow, ctx: opsActor, want: "400", msg: "disabled on this deployment"},
+		"flag off":     {flag: "", ops: &fakeMarketingOps{}, ctx: opsActor, want: "400", msg: "disabled on this deployment"},
+		"flag typo":    {flag: "TRUE", ops: &fakeMarketingOps{}, ctx: opsActor, want: "400", msg: "disabled on this deployment"},
 		"not ops":      {flag: "true", ops: &fakeMarketingOps{}, ctx: opsActor, mut: noConsent, want: "403"},
 		"check failed": {flag: "true", ops: &fakeMarketingOps{err: errors.New("nats down")}, ctx: opsActor, want: "503"},
 		"no checker":   {flag: "true", ctx: opsActor, want: "503"},
-		"no consent":   {flag: "true", ops: allow, ctx: opsActor, mut: noConsent, want: "400", msg: "consent_confirmed must be true"},
+		"no consent":   {flag: "true", ops: allow, ctx: opsActor, mut: func(p *payload) { p.ConsentConfirmed, p.Events[0].ClickID = false, nil }, want: "400", msg: "consent_confirmed must be true"},
 		"no match":     {flag: "true", ops: allow, ctx: opsActor, mut: func(p *payload) { p.Events[0].ClickID = nil }, want: "400", msg: "events are not valid: events[0].click_id"},
 		"not a time":   {flag: "true", ops: allow, ctx: opsActor, mut: func(p *payload) { p.Events[0].EventTime = "secret" }, want: "400", msg: "events[0].event_time must be an RFC 3339"},
 		"no event":     {flag: "true", ops: allow, ctx: opsActor, mut: func(p *payload) { p.Events[0] = nil }, want: "400", msg: "events[0] must be an event"},
@@ -137,7 +138,7 @@ func TestSendRedditAdsConversionEvents_ErrorMapping(t *testing.T) {
 		"unsafe reason":   {upstreamRefusal{status: 400, reason: "secret=1"}, "400", "(HTTP 400). Reddit may"},
 		"no permission":   {upstreamRefusal{status: 403}, "400", "needs Reddit's adsconversions permission"},
 		"another pixel":   {domain.PreflightRefusalf("not that pixel"), "400", "not that pixel"},
-		"check refused":   {&reddit.ConversionEventsNotSentError{Definite: true}, "400", "check the connection's access"},
+		"check refused":   {&reddit.ConversionEventsNotSentError{Definite: true}, "400", ""},
 		"check failed":    {&reddit.ConversionEventsNotSentError{}, "503", "retry"},
 		"too old by then": {reddit.ErrConversionEventsInvalid, "400", "the conversion events are not valid"},
 		"no connection":   {domain.ErrNotFound, "404", "no reddit ads connection"},

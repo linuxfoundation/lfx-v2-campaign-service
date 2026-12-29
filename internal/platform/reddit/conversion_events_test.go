@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -110,7 +111,7 @@ func TestNormalizeConversionEvents(t *testing.T) {
 
 // conversionServer answers the pixel list with listStatus and pixels and the POST with status and reply, and records
 // the POSTs.
-func conversionServer(t *testing.T, listStatus int, pixels string, status int, reply string) (*Client, func() []string) {
+func conversionServer(t *testing.T, listStatus int, pixels string, status int, reply string, opts ...Option) (*Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var posts []string
@@ -130,7 +131,7 @@ func conversionServer(t *testing.T, listStatus int, pixels string, status int, r
 	t.Cleanup(api.Close)
 	tok := httptest.NewServer(tokenHandlerReturning("tok"))
 	t.Cleanup(tok.Close)
-	return NewClient(testCreds, pixelAccount, WithBaseURL(api.URL+"/api/v3"), WithTokenURL(tok.URL), withRetryBaseDelay(tinyBackoff)),
+	return NewClient(testCreds, pixelAccount, append([]Option{WithBaseURL(api.URL + "/api/v3"), WithTokenURL(tok.URL), withRetryBaseDelay(tinyBackoff)}, opts...)...),
 		func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), posts...) }
 }
 
@@ -201,6 +202,36 @@ func TestSendConversionEvents_ChecksThePixel(t *testing.T) {
 				t.Errorf("sent %v, err %v", posts(), err)
 			}
 		})
+	}
+}
+
+// A refused token refresh is permanent, before the pixel check and between it and the send.
+func TestSendConversionEvents_RefusedCredential(t *testing.T) {
+	for name, tc := range map[string]struct {
+		reply, want string
+	}{
+		"the credential": {`{"error":"invalid_grant"}`, "Reddit refused the connection's stored credential"},
+		"the request":    {`{"error":"invalid_request"}`, "Reddit refused the token request this service made"},
+	} {
+		for _, lists := range []bool{false, true} {
+			// The first token works only when lists is set, and it expires at once.
+			var calls atomic.Int32
+			tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if lists && calls.Add(1) == 1 {
+					_, _ = io.WriteString(w, `{"access_token":"tok","expires_in":1}`)
+					return
+				}
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, tc.reply)
+			}))
+			t.Cleanup(tok.Close)
+			c, posts := conversionServer(t, 200, oneConversionPixel, 200, oneProcessed, WithTokenURL(tok.URL))
+			_, err := c.SendConversionEvents(context.Background(), ConversionEventsSpec{PixelID: "t2_5", Events: []ConversionEvent{conversionEvent(time.Now())}})
+			var ns *ConversionEventsNotSentError
+			if !errors.As(err, &ns) || !ns.Definite || !strings.Contains(err.Error(), tc.want) || len(posts()) != 0 {
+				t.Errorf("%s, lists %v: err = %v, %d POSTs", name, lists, err, len(posts()))
+			}
+		}
 	}
 }
 
