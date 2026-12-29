@@ -19,6 +19,12 @@ import (
 	"strings"
 )
 
+const header = `# Copyright The Linux Foundation and each contributor to LFX.
+# SPDX-License-Identifier: MIT
+#
+# Written by country_outlines_gen.go from Natural Earth's public domain data. Do not edit.
+`
+
 // tolerance is, in degrees, how far a dropped vertex may lie from the simplified line.
 const tolerance = 0.02
 
@@ -73,7 +79,7 @@ func main() {
 		log.Fatalf("found %d of the %d sanctioned provinces", sanctioned, len(sanctionedProvinces))
 	}
 	sort.Strings(lines)
-	if err := os.WriteFile("country_outlines.txt", []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+	if err := os.WriteFile("country_outlines.txt", []byte(header+strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(len(lines), "rings")

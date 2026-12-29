@@ -12,7 +12,7 @@ import (
 )
 
 // countryOutlinesText holds the outline of every country, one ring per line: the ISO code, a space and
-// an encoded polyline (country_outlines_gen.go, which writes it from Natural Earth's public domain
+// an encoded polyline, after a header of lines that start with # (country_outlines_gen.go, which writes it from Natural Earth's public domain
 // 1:10m polygons). A vertex is within about 3 km of the source line. Overseas parts the source draws as
 // their state's carry the state's code: Réunion is FR. Crimea is RU, and Donetsk and Luhansk, sanctioned
 // on their own, are "??" as well as UA.
@@ -43,6 +43,9 @@ type countryRing struct {
 var countryRings = sync.OnceValue(func() []countryRing {
 	var out []countryRing
 	for line := range strings.Lines(countryOutlinesText) {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
 		code, encoded, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		out = append(out, countryRing{code, decodeOutline(encoded)})
 	}

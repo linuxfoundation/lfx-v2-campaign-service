@@ -1,3 +1,7 @@
+# Copyright The Linux Foundation and each contributor to LFX.
+# SPDX-License-Identifier: MIT
+#
+# Written by country_outlines_gen.go from Natural Earth's public domain data. Do not edit.
 ?? _sFcjHh@@R`@L?RHn@FJR?RLPS@ADRLCPNJD@CGJE`B@RHZ^TKd@JDISGBEEETGHMRIOCBQU@GAGMMBGUP@d@WHBPKH@DKEAHCHSL?@OFCSEHI?UQAa@JIGBSKEDSPE?OGC@III?GLABHH?GMJAFa@Y@MEYFBECCMEQ@GMQEBIOMo@STEIIk@DQEMDFBABMDSCDNGLLFg@FCLI@CJDHG?JJAXIB?LQ@ONLFAD]@ERi@L@HGDe@BEPBJ
 ?? _sUsbA
 ?? apU__A
