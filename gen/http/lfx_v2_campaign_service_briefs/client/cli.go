@@ -2814,6 +2814,374 @@ func BuildAddMetaAdPayload(lfxV2CampaignServiceBriefsAddMetaAdBody *string, lfxV
 	return v, nil
 }
 
+// BuildListMetaRulesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs list-meta-rules endpoint from CLI flags.
+func BuildListMetaRulesPayload(lfxV2CampaignServiceBriefsListMetaRulesProjectID *string, lfxV2CampaignServiceBriefsListMetaRulesBriefID *string, lfxV2CampaignServiceBriefsListMetaRulesCampaignID *string, lfxV2CampaignServiceBriefsListMetaRulesBearerToken *string) (*lfxv2campaignservicebriefs.ListMetaRulesPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaRulesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsListMetaRulesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaRulesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsListMetaRulesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaRulesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsListMetaRulesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaRulesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsListMetaRulesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ListMetaRulesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildCreateMetaRulePayload builds the payload for the
+// lfx-v2-campaign-service-briefs create-meta-rule endpoint from CLI flags.
+func BuildCreateMetaRulePayload(lfxV2CampaignServiceBriefsCreateMetaRuleBody *string, lfxV2CampaignServiceBriefsCreateMetaRuleProjectID *string, lfxV2CampaignServiceBriefsCreateMetaRuleBriefID *string, lfxV2CampaignServiceBriefsCreateMetaRuleCampaignID *string, lfxV2CampaignServiceBriefsCreateMetaRuleBearerToken *string) (*lfxv2campaignservicebriefs.CreateMetaRulePayload, error) {
+	var err error
+	var body CreateMetaRuleRequestBody
+	{
+		if lfxV2CampaignServiceBriefsCreateMetaRuleBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsCreateMetaRuleBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"conditions\": [\n         {\n            \"metric\": \"spend\",\n            \"operator\": \"greater_than\",\n            \"value\": 500\n         }\n      ],\n      \"level\": \"campaign\",\n      \"name\": \"Stop at 500\",\n      \"schedule\": \"half_hourly\",\n      \"window\": \"lifetime\"\n   }'")
+		}
+		if body.Conditions == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("conditions", "body"))
+		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
+		if !(body.Level == "campaign" || body.Level == "ad_set" || body.Level == "ad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", body.Level, []any{"campaign", "ad_set", "ad"}))
+		}
+		if !(body.Window == "today" || body.Window == "last_3_days" || body.Window == "last_7_days" || body.Window == "last_14_days" || body.Window == "last_30_days" || body.Window == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.window", body.Window, []any{"today", "last_3_days", "last_7_days", "last_14_days", "last_30_days", "lifetime"}))
+		}
+		if !(body.Schedule == "half_hourly" || body.Schedule == "hourly" || body.Schedule == "daily") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.schedule", body.Schedule, []any{"half_hourly", "hourly", "daily"}))
+		}
+		if len(body.Conditions) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.conditions", body.Conditions, len(body.Conditions), 1, true))
+		}
+		if len(body.Conditions) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.conditions", body.Conditions, len(body.Conditions), 5, false))
+		}
+		for _, e := range body.Conditions {
+			if e != nil {
+				if err2 := validateMetaRuleConditionInputRequestBody(e, "body.conditions[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsCreateMetaRuleProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsCreateMetaRuleProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsCreateMetaRuleBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsCreateMetaRuleBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsCreateMetaRuleCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsCreateMetaRuleCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsCreateMetaRuleBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsCreateMetaRuleBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.CreateMetaRulePayload{
+		Name:     body.Name,
+		Level:    body.Level,
+		Window:   body.Window,
+		Schedule: body.Schedule,
+	}
+	if body.Conditions != nil {
+		v.Conditions = make([]*lfxv2campaignservicebriefs.MetaRuleConditionInput, len(body.Conditions))
+		for i, val := range body.Conditions {
+			if val == nil {
+				v.Conditions[i] = nil
+				continue
+			}
+			v.Conditions[i] = marshalMetaRuleConditionInputRequestBodyToLfxv2campaignservicebriefsMetaRuleConditionInput(val)
+		}
+	} else {
+		v.Conditions = []*lfxv2campaignservicebriefs.MetaRuleConditionInput{}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildSetMetaRuleStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs set-meta-rule-status endpoint from CLI flags.
+func BuildSetMetaRuleStatusPayload(lfxV2CampaignServiceBriefsSetMetaRuleStatusBody *string, lfxV2CampaignServiceBriefsSetMetaRuleStatusProjectID *string, lfxV2CampaignServiceBriefsSetMetaRuleStatusBriefID *string, lfxV2CampaignServiceBriefsSetMetaRuleStatusCampaignID *string, lfxV2CampaignServiceBriefsSetMetaRuleStatusRuleID *string, lfxV2CampaignServiceBriefsSetMetaRuleStatusBearerToken *string) (*lfxv2campaignservicebriefs.SetMetaRuleStatusPayload, error) {
+	var err error
+	var body SetMetaRuleStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsSetMetaRuleStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"DISABLED\"\n   }'")
+		}
+		if !(body.Status == "ENABLED" || body.Status == "DISABLED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ENABLED", "DISABLED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsSetMetaRuleStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsSetMetaRuleStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsSetMetaRuleStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var ruleID string
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusRuleID == nil {
+			return nil, fmt.Errorf("missing required flag --rule-id")
+		}
+		ruleID = *lfxV2CampaignServiceBriefsSetMetaRuleStatusRuleID
+		err = goa.MergeErrors(err, goa.ValidatePattern("rule_id", ruleID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(ruleID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("rule_id", ruleID, utf8.RuneCountInString(ruleID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsSetMetaRuleStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsSetMetaRuleStatusBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.SetMetaRuleStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.RuleID = ruleID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildDeleteMetaRulePayload builds the payload for the
+// lfx-v2-campaign-service-briefs delete-meta-rule endpoint from CLI flags.
+func BuildDeleteMetaRulePayload(lfxV2CampaignServiceBriefsDeleteMetaRuleProjectID *string, lfxV2CampaignServiceBriefsDeleteMetaRuleBriefID *string, lfxV2CampaignServiceBriefsDeleteMetaRuleCampaignID *string, lfxV2CampaignServiceBriefsDeleteMetaRuleRuleID *string, lfxV2CampaignServiceBriefsDeleteMetaRuleBearerToken *string) (*lfxv2campaignservicebriefs.DeleteMetaRulePayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsDeleteMetaRuleProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsDeleteMetaRuleProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsDeleteMetaRuleBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsDeleteMetaRuleBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsDeleteMetaRuleCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsDeleteMetaRuleCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var ruleID string
+	{
+		if lfxV2CampaignServiceBriefsDeleteMetaRuleRuleID == nil {
+			return nil, fmt.Errorf("missing required flag --rule-id")
+		}
+		ruleID = *lfxV2CampaignServiceBriefsDeleteMetaRuleRuleID
+		err = goa.MergeErrors(err, goa.ValidatePattern("rule_id", ruleID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(ruleID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("rule_id", ruleID, utf8.RuneCountInString(ruleID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsDeleteMetaRuleBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsDeleteMetaRuleBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.DeleteMetaRulePayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.RuleID = ruleID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildListMetaLeadsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs list-meta-leads endpoint from CLI flags.
+func BuildListMetaLeadsPayload(lfxV2CampaignServiceBriefsListMetaLeadsProjectID *string, lfxV2CampaignServiceBriefsListMetaLeadsBriefID *string, lfxV2CampaignServiceBriefsListMetaLeadsCampaignID *string, lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom *string, lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore *string, lfxV2CampaignServiceBriefsListMetaLeadsBearerToken *string) (*lfxv2campaignservicebriefs.ListMetaLeadsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsListMetaLeadsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsListMetaLeadsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsListMetaLeadsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var createdFrom *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom != nil {
+			createdFrom = lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_from", *lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom, goa.FormatDateTime))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var createdBefore *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore != nil {
+			createdBefore = lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_before", *lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore, goa.FormatDateTime))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsListMetaLeadsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ListMetaLeadsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.CreatedFrom = createdFrom
+	v.CreatedBefore = createdBefore
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditCampaignEntitiesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs list-reddit-campaign-entities endpoint from
 // CLI flags.

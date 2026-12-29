@@ -417,19 +417,20 @@ type Service interface {
 	// and ENGAGEMENT_RETARGETING, people who engaged (`tracking_types`) with the
 	// listed campaigns (`campaign_ids`, 1-500 of this ad account's campaigns,
 	// which Reddit checks) within `lookback_window_days` (1-180). Customer lists
-	// are not offered: they upload personal data. Every input is checked before
-	// Reddit is contacted, and a request that fails a check sends nothing.
-	// Credentials resolve as for a create: the project's own Reddit connection, or
-	// the LF system account when the deployment forces it. The ad account is
-	// shared by every foundation, so like list-reddit-ads-custom-audiences it is
-	// gated on global_marketing_ops of {project_id}, not campaign_manager.
-	// Disabled (400 not supported) unless REDDIT_AUDIENCE_CREATE_ENABLED is
-	// "true": the create is built from Reddit's public OpenAPI document and has
-	// not been exercised against a live ad account. Not idempotent and never
-	// retried: a 503 says whether the audience may have been created, and the
-	// caller should then check list-reddit-ads-custom-audiences before trying
-	// again. A definite refusal by Reddit is a 400 naming only Reddit's error code
-	// and refused fields. Nothing is persisted in this service.
+	// have their own method, create-reddit-ads-customer-list. Every input is
+	// checked before Reddit is contacted, and a request that fails a check sends
+	// nothing. Credentials resolve as for a create: the project's own Reddit
+	// connection, or the LF system account when the deployment forces it. The ad
+	// account is shared by every foundation, so like
+	// list-reddit-ads-custom-audiences it is gated on global_marketing_ops of
+	// {project_id}, not campaign_manager. Disabled (400 not supported) unless
+	// REDDIT_AUDIENCE_CREATE_ENABLED is "true": the create is built from Reddit's
+	// public OpenAPI document and has not been exercised against a live ad
+	// account. Not idempotent and never retried: a 503 says whether the audience
+	// may have been created, and the caller should then check
+	// list-reddit-ads-custom-audiences before trying again. A definite refusal by
+	// Reddit is a 400 naming only Reddit's error code and refused fields. Nothing
+	// is persisted in this service.
 	CreateRedditAdsRetargetingAudience(context.Context, *CreateRedditAdsRetargetingAudiencePayload) (res *RedditAdsRetargetingAudience, err error)
 	// Search Reddit's targeting taxonomy for the Reddit create form (#870), so a
 	// picker offers Reddit locations and interests by name instead of making an
@@ -763,14 +764,16 @@ type Service interface {
 	// locations, custom audiences, block lists and the lead form run first. Only
 	// the fields that decide the audience are used: geoTargets, targeting,
 	// placements, advantagePlacements, objective, optimizationGoal, pixelId,
-	// conversionEvent, customConversionId, leadFormId, specialAdCategories,
-	// specialAdCategoryCountries and brandSafety. The EU DSA disclosures are not
-	// required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated
-	// on campaign_manager of {project_id}, like the create;
-	// targeting.customAudiences, targeting.excludedCustomAudiences, leadFormId,
-	// customConversionId, brandSafety.excludedPublisherListIds and the pixelId of
-	// a leads objective with a conversionEvent (and of the conversions objective
-	// while META_CONVERSIONS_PIXEL_ROLE_ENABLED is "true", #1171) also need
+	// conversionEvent, customConversionId, leadFormId, callPhoneNumber,
+	// messageApp, specialAdCategories, specialAdCategoryCountries and brandSafety.
+	// The EU DSA disclosures are not required. Off (400) unless
+	// META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated on campaign_manager of
+	// {project_id}, like the create; targeting.customAudiences,
+	// targeting.excludedCustomAudiences, leadFormId, customConversionId,
+	// boostInstagramMedia, partnerPageId, partnerInstagramUserId,
+	// brandSafety.excludedPublisherListIds and the pixelId of a leads objective
+	// with a conversionEvent (and of the conversions objective while
+	// META_CONVERSIONS_PIXEL_ROLE_ENABLED is "true", #1171) also need
 	// global_marketing_ops, as on the create (403 without it, 503 when the role
 	// cannot be checked). Credentials resolve as for a create. 503 when Meta's
 	// answer is not usable. POST only because the targeting is a nested body: a
@@ -801,6 +804,100 @@ type Service interface {
 	// codes. Built from Meta's documentation and never run live. Nothing is
 	// persisted in this service.
 	CreateMetaAdsLeadForm(context.Context, *CreateMetaAdsLeadFormPayload) (res *MetaAdsLeadFormCreated, err error)
+	// Make a Meta custom audience in the ad account a Meta create for this project
+	// uses (#1207), with Meta POST /act_{id}/customaudiences, so its id can go
+	// into metaConfig.targeting.customAudiences without opening Meta. `kind`
+	// decides the other fields, and one that does not apply is a 400. website:
+	// `pixel_id`, `url_contains` and `retention_days` (1-180). page: `event`
+	// (page_*) and `retention_days` (1-730), for the connection's Facebook Page.
+	// instagram: `instagram_user_id`, `event` (ig_*) and `retention_days` (1-730).
+	// lead_form: `lead_form_id` of a form on the connection's Page, active or not,
+	// `event` (lead_generation_*) and `retention_days` (1-90). lookalike:
+	// `origin_audience_id` of an audience in the same ad account and
+	// `ratio_percent`, with an optional `starting_ratio_percent`; it names no
+	// country, as Meta finds the people in the locations of the ad set that uses
+	// it. People who already matched are included. Meta fills the audience after
+	// the create, a lookalike within hours, and needs at least 100 people in a
+	// lookalike's origin. No personal data is sent. global_marketing_ops only: the
+	// shared LF ad account holds every foundation's pixels and audiences. Behind
+	// META_AUDIENCE_CREATE_ENABLED, a 400 unless exactly "true". Not idempotent
+	// and never retried: an unclear result is a 503 saying the audience may have
+	// been created; check list-meta-custom-audiences before trying again. A
+	// definite refusal by Meta is a 400 naming only Meta's status and codes; one
+	// cause is an ad account that has not accepted Meta's Custom Audience terms.
+	// Built from Meta's documentation and never run live. Nothing is persisted in
+	// this service.
+	CreateMetaAdsCustomAudience(context.Context, *CreateMetaAdsCustomAudiencePayload) (res *MetaAdsCustomAudienceCreated, err error)
+	// Send website conversions to a Meta pixel from a server (#1211), with Meta's
+	// Conversions API (POST /{pixel_id}/events), so conversions a browser pixel
+	// misses still count. The pixel must be one the ad account of a Meta create
+	// for this project uses (see list-meta-pixels). People's contact details are
+	// taken only as SHA-256 hashes the caller made; a plain value in one of those
+	// fields is a 400, and so is an @ in an event name, an event id or a page
+	// address. The browser user agent, IP address and Meta's two cookie values are
+	// sent as they are, as Meta requires. Each event needs client_ip_address, fbc,
+	// fbp or a hashed email, phone or external id. Nothing from an event is stored
+	// or logged; only the project, the pixel and the counts are logged. Who asked
+	// is recorded before Meta is called, a 503 when it cannot be.
+	// `consent_confirmed` must be true: the caller states that every person agreed
+	// to this use, or that the law does not require it. global_marketing_ops only:
+	// the shared LF ad account holds every foundation's pixels. Behind
+	// META_CONVERSION_EVENTS_ENABLED, a 400 unless exactly "true". Sent once,
+	// never retried here. After a 503 or a refusal by Meta (a 400 naming only
+	// Meta's status and codes) some events may have been taken: send the same
+	// events again with the same event_id values within 48 hours, and Meta counts
+	// each once. An unknown, repeated or null field is a 400. Built from Meta's
+	// documentation and never run live.
+	SendMetaAdsConversionEvents(context.Context, *SendMetaAdsConversionEventsPayload) (res *MetaAdsConversionEventsSent, err error)
+	// Send website conversions to a Reddit pixel from a server (#1213), with
+	// Reddit's Conversions API (POST /pixels/{pixel_id}/conversion_events), so
+	// conversions a browser pixel misses still count. The pixel must be one the ad
+	// account of a Reddit create for this project uses (see
+	// list-reddit-ads-pixels). People's contact details are taken only as SHA-256
+	// hashes the caller made; a plain value in one of those fields is a 400, and
+	// so is an @ in an event name, an event id or a page address. The IP address,
+	// the browser user agent, the click id and Reddit's cookie value are sent as
+	// they are. Each event needs click_id, rdt_uuid, client_ip_address or a hashed
+	// email, phone or external id. Nothing from an event is stored or logged, and
+	// who asked is recorded before Reddit is called (503 when it cannot be); only
+	// the project, the ad account, the pixel and the counts are logged.
+	// `consent_confirmed` must be true: the caller states that every person agreed
+	// to this use, or that the law does not require it. global_marketing_ops only:
+	// the shared LF ad account holds every foundation's pixels. Behind
+	// REDDIT_CONVERSION_EVENTS_ENABLED, a 400 unless exactly "true". Sent once,
+	// never retried here. After a 503 or a refusal by Reddit (a 400 naming only
+	// Reddit's status, code and field names) some events may have been taken: send
+	// the same events again with the same event_id values, and Reddit counts each
+	// once. An unknown, repeated or null field is a 400. Built from Reddit's API
+	// description and never run live.
+	SendRedditAdsConversionEvents(context.Context, *SendRedditAdsConversionEventsPayload) (res *RedditAdsConversionEventsSent, err error)
+	// Create an EMPTY customer list audience on the Reddit ad account a create for
+	// this project uses (#1214): POST
+	// /ad_accounts/{ad_account_id}/custom_audiences with type CUSTOMER_LIST. Add
+	// people with change-reddit-ads-customer-list, then target or exclude the list
+	// with redditConfig.customAudienceIds or excludedCustomAudienceIds.
+	// global_marketing_ops only: the LF ad account is shared by every foundation.
+	// Behind REDDIT_CUSTOMER_LISTS_ENABLED, a 400 unless exactly "true". Sent
+	// once, never retried here: a 503 that cannot confirm the create means the
+	// list may exist, so check list-reddit-ads-custom-audiences first. Built from
+	// Reddit's API description and never run live.
+	CreateRedditAdsCustomerList(context.Context, *CreateRedditAdsCustomerListPayload) (res *RedditAdsCustomerList, err error)
+	// Add people to a Reddit customer list, or remove them (#1214): PATCH
+	// /custom_audiences/{audience_id}/users. People are named only by the SHA-256
+	// hash of their email, which the caller makes; a plain email is a 400, and so
+	// is an unknown, repeated or null field. No hash is stored or logged, and who
+	// asked is recorded before Reddit is called (503 when it cannot be); only the
+	// project, the ad account, the list, the action and the count are logged.
+	// Adding needs `consent_confirmed` true: the caller states that every person
+	// agreed to this use, or that the law does not require it. Removing does not.
+	// The list must be a customer list of the ad account a Reddit create for this
+	// project uses, read from Reddit first; otherwise a 400 and nothing is
+	// changed. global_marketing_ops only. Behind REDDIT_CUSTOMER_LISTS_ENABLED, a
+	// 400 unless exactly "true". Never retried here: after a 503 or a refusal by
+	// Reddit (a 400 naming only its status, code and field names) some of the
+	// change may have been made, so send it again. Built from Reddit's API
+	// description and never run live.
+	ChangeRedditAdsCustomerList(context.Context, *ChangeRedditAdsCustomerListPayload) (res *RedditAdsCustomerListChanged, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
 	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
@@ -1413,7 +1510,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [107]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [112]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-meta-ads-custom-audience", "send-meta-ads-conversion-events", "send-reddit-ads-conversion-events", "create-reddit-ads-customer-list", "change-reddit-ads-customer-list", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1765,6 +1862,27 @@ type CampaignRef struct {
 	BriefID string
 }
 
+// ChangeRedditAdsCustomerListPayload is the payload type of the
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// method.
+type ChangeRedditAdsCustomerListPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The customer list to change (see list-reddit-ads-custom-audiences, type
+	// CUSTOMER_LIST)
+	AudienceID string
+	// ADD puts the people on the list, REMOVE takes them off
+	Action string
+	// Must be true for ADD: every person agreed to their data being sent to Reddit
+	// for advertising, or the law does not require it. Not needed for REMOVE.
+	ConsentConfirmed *bool
+	// 1-2,500 different SHA-256 hashes (Reddit's limit), each 64 lower-case hex
+	// characters. Before hashing: trim and lower-case the email.
+	HashedEmails []string
+}
+
 type ConflictError struct {
 	// HTTP status code
 	Code string
@@ -1920,6 +2038,47 @@ type CreateLinkedinAdsPayload struct {
 	Credentials *LinkedinAdsCredentials
 }
 
+// CreateMetaAdsCustomAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-custom-audience
+// method.
+type CreateMetaAdsCustomAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The audience's name in Meta: 1-200 characters after trimming (this service's
+	// cap)
+	Name string
+	// A note shown in Meta: up to 500 characters (this service's cap)
+	Description *string
+	// Who the audience holds
+	Kind string
+	// How many days someone stays in the audience after they last matched.
+	// Required for every kind but lookalike.
+	RetentionDays *int
+	// website: the Meta pixel on the site (see list-meta-pixels)
+	PixelID *string
+	// website: people who opened a page whose address contains any of these texts,
+	// ignoring case. 1-10 texts of 1-500 characters (this service's caps). For the
+	// whole site, give its domain.
+	URLContains []string
+	// page, instagram and lead_form: what the person did, as Meta names it.
+	// page_engaged and ig_business_profile_all are any interaction;
+	// lead_generation_dropoff opened the form without submitting it.
+	Event *string
+	// instagram: the Instagram business account (see list-meta-instagram-accounts)
+	InstagramUserID *string
+	// lead_form: the Instant Form (see list-meta-lead-forms)
+	LeadFormID *string
+	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
+	OriginAudienceID *string
+	// lookalike: how much of a country's population to take, closest first
+	RatioPercent *int
+	// lookalike: leave out the closest part up to this percentage, which must be
+	// below ratio_percent. Omit to start from the closest.
+	StartingRatioPercent *int
+}
+
 // CreateMetaAdsLeadFormPayload is the payload type of the
 // lfx-v2-campaign-service-connections service create-meta-ads-lead-form method.
 type CreateMetaAdsLeadFormPayload struct {
@@ -1972,6 +2131,20 @@ type CreateMicrosoftAdsPayload struct {
 	ProjectID   string
 	Config      *MicrosoftAdsConnectionConfig
 	Credentials *MicrosoftAdsCredentials
+}
+
+// CreateRedditAdsCustomerListPayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// method.
+type CreateRedditAdsCustomerListPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The list's name, 3-100 characters after trimming (Reddit's minimum, this
+	// service's maximum). No control characters, and no @: a name must not hold an
+	// email address.
+	Name string
 }
 
 // CreateRedditAdsPayload is the payload type of the
@@ -4094,12 +4267,108 @@ type MetaAdsConnectionConfig struct {
 	AppID *string
 }
 
+type MetaAdsConversionEvent struct {
+	// Meta's standard event name, such as Purchase, Lead or CompleteRegistration,
+	// or a custom one. The same as the browser pixel's for the same action. An @
+	// is a 400.
+	EventName string
+	// The caller's own id for this action, up to 200 characters (this service's
+	// cap). Meta keeps one copy of an event_name and event_id, so give the browser
+	// pixel the same id and repeat it when sending again. Never an email address
+	// or another personal detail; an @ is a 400.
+	EventID string
+	// When it happened, RFC 3339: less than 7 days ago and not in the future
+	EventTime string
+	// The page it happened on: http or https, up to 2,000 characters (this
+	// service's cap), without a query, a fragment, a login or an @, which can hold
+	// personal details
+	EventSourceURL string
+	// The visitor's browser user agent, which Meta requires for a website event.
+	// Up to 1,000 characters (this service's cap).
+	ClientUserAgent string
+	// The visitor's public IPv4 or IPv6 address, never this caller's own. Not
+	// hashed, as Meta requires.
+	ClientIPAddress *string
+	// The value of Meta's _fbc cookie (the ad click). Not hashed.
+	Fbc *string
+	// The value of Meta's _fbp cookie (the browser). Not hashed.
+	Fbp *string
+	// SHA-256 hashes of the person's email addresses, up to 5 (this service's
+	// cap), each 64 lower-case hex characters. Before hashing: trim and lower-case.
+	HashedEmails []string
+	// SHA-256 hashes of the person's phone numbers, up to 5 (this service's cap),
+	// each 64 lower-case hex characters. Before hashing: digits only, with the
+	// country code and no leading zeros.
+	HashedPhones []string
+	// SHA-256 hashes of the caller's own ids for the person, up to 5 (this
+	// service's cap), each 64 lower-case hex characters. Before hashing: nothing,
+	// but always the same way.
+	HashedExternalIds []string
+	// SHA-256 hash of the person's first name, as 64 lower-case hex characters.
+	// Before hashing: lower-case, no punctuation.
+	HashedFirstName *string
+	// SHA-256 hash of the person's last name, as 64 lower-case hex characters.
+	// Before hashing: lower-case, no punctuation.
+	HashedLastName *string
+	// SHA-256 hash of the city, as 64 lower-case hex characters. Before hashing:
+	// lower-case, no punctuation or spaces.
+	HashedCity *string
+	// SHA-256 hash of the state, as 64 lower-case hex characters. Before hashing:
+	// the two-letter code in lower case in the US; elsewhere lower-case, no
+	// punctuation or spaces.
+	HashedState *string
+	// SHA-256 hash of the postal code, as 64 lower-case hex characters. Before
+	// hashing: lower-case, no spaces or dash; the first five digits in the US.
+	HashedZip *string
+	// SHA-256 hash of the country, as 64 lower-case hex characters. Before
+	// hashing: the two-letter ISO 3166-1 code in lower case.
+	HashedCountry *string
+	// What the action was worth, 0 or more, in currency. Needs currency. Required
+	// for a Purchase.
+	Value *float64
+	// The three-letter ISO 4217 code of value, in capitals. Needs value.
+	Currency *string
+	// Ask Meta to apply Limited Data Use, its setting for US state privacy laws.
+	// Needs client_ip_address, from which Meta takes the state.
+	LimitedDataUse *bool
+}
+
+// MetaAdsConversionEventsSent is the result type of the
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// method.
+type MetaAdsConversionEventsSent struct {
+	// The Meta ad account the pixel belongs to: the account a Meta create for this
+	// project uses
+	AccountID string
+	// The pixel the events went to
+	PixelID string
+	// How many events were sent
+	EventsSent int
+	// How many Meta says it received. Fewer than events_sent means Meta left some
+	// out; it does not say which here.
+	EventsReceived int
+}
+
 // Meta Ads credential. Write-only; never returned.
 type MetaAdsCredentials struct {
 	// Meta access token
 	AccessToken string
 	// Meta app secret
 	AppSecret string
+}
+
+// MetaAdsCustomAudienceCreated is the result type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-custom-audience
+// method.
+type MetaAdsCustomAudienceCreated struct {
+	// The Meta ad account the audience is in: the account a Meta create for this
+	// project uses
+	AccountID string
+	// The new audience's id, exactly what metaConfig.targeting.customAudiences and
+	// excludedCustomAudiences take
+	ID string
+	// The audience's name as sent, trimmed
+	Name string
 }
 
 type MetaAdsLeadFormConsent struct {
@@ -4911,6 +5180,76 @@ type RedditAdsConnectionConfig struct {
 	ConversionPixelID *string
 }
 
+type RedditAdsConversionEvent struct {
+	// Reddit's event type. The same as the browser pixel's for the same action.
+	TrackingType string
+	// The event's own name, up to 64 characters. Required for CUSTOM and refused
+	// otherwise. An @ is a 400.
+	CustomEventName *string
+	// The caller's own id for this action, up to 200 characters (this service's
+	// cap), unique in the request. Sent as Reddit's conversion_id, which Reddit
+	// counts once, so give the browser pixel the same id and repeat it when
+	// sending again. Never an email address or another personal detail; an @ is a
+	// 400.
+	EventID string
+	// When it happened, RFC 3339: less than 7 days ago (this service's cap) and
+	// not in the future
+	EventTime string
+	// The page it happened on: http or https, up to 2,000 characters (this
+	// service's cap), without a query, a fragment, a login or an @, which can hold
+	// personal details. Put the click id in click_id.
+	EventSourceURL string
+	// The rdt_cid Reddit put on the landing page address (the ad click). Not
+	// hashed.
+	ClickID *string
+	// The value of the pixel's _rdt_uuid cookie (the browser). Not hashed.
+	RdtUUID *string
+	// The visitor's public IPv4 or IPv6 address, never this caller's own. Not
+	// hashed.
+	ClientIPAddress *string
+	// The visitor's browser user agent, up to 1,000 characters (this service's cap)
+	ClientUserAgent *string
+	// SHA-256 hash of the person's email address, as 64 lower-case hex characters.
+	// Before hashing: trim and lower-case.
+	HashedEmail *string
+	// SHA-256 hash of the person's phone number, as 64 lower-case hex characters.
+	// Before hashing: E.164, such as +15554441234.
+	HashedPhone *string
+	// SHA-256 hash of the caller's own id for the person, as 64 lower-case hex
+	// characters. Before hashing: nothing, but always the same way.
+	HashedExternalID *string
+	// What the action was worth, 0 or more, in currency. Needs currency.
+	Value *float64
+	// The three-letter ISO 4217 code of value, in capitals. Needs value.
+	Currency *string
+	// How many items the action covered
+	ItemCount *int
+	// Ask Reddit to apply Limited Data Use, its setting for US state privacy laws
+	LimitedDataUse *bool
+	// The person's ISO 3166-1 country code. Needs limited_data_use.
+	DataUseCountry *string
+	// The person's ISO 3166-2 region code, with or without the country. Needs
+	// data_use_country.
+	DataUseRegion *string
+}
+
+// RedditAdsConversionEventsSent is the result type of the
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events method.
+type RedditAdsConversionEventsSent struct {
+	// The Reddit ad account the pixel belongs to: the account a Reddit create for
+	// this project uses
+	AccountID string
+	// The pixel the events went to
+	PixelID string
+	// How many events were sent
+	EventsSent int
+	// How many Reddit says it processed. Absent when its answer gave no count this
+	// service can read. Fewer than events_sent means Reddit left some out; it does
+	// not say which here.
+	EventsProcessed *int
+}
+
 // Reddit Ads OAuth credential. Write-only; never returned.
 type RedditAdsCredentials struct {
 	// OAuth client id
@@ -4957,6 +5296,38 @@ type RedditAdsCustomAudiences struct {
 	// True when Reddit still had more pages after the 10 this read follows; the
 	// list is then incomplete
 	Truncated bool
+}
+
+// RedditAdsCustomerList is the result type of the
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// method.
+type RedditAdsCustomerList struct {
+	// The Reddit ad account the list was created on: the account a Reddit create
+	// for this project uses
+	AccountID string
+	// The new list's id, in the form audience_id, redditConfig.customAudienceIds
+	// and excludedCustomAudienceIds accept. Send it as-is.
+	ID string
+	// The list's name as Reddit reported it, or as sent when Reddit echoed none
+	Name string
+	// Reddit's processing status, verbatim; absent when Reddit sent none. A list
+	// needs about 1,000 matched people before Reddit can use it.
+	Status *string
+}
+
+// RedditAdsCustomerListChanged is the result type of the
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// method.
+type RedditAdsCustomerListChanged struct {
+	// The Reddit ad account the list is on
+	AccountID string
+	// The list that was changed
+	AudienceID string
+	// What was done
+	Action string
+	// How many hashes were sent. Reddit does not say how many it matched to a
+	// person; the size range in list-reddit-ads-custom-audiences shows that later.
+	HashesSent int
 }
 
 type RedditAdsKeyword struct {
@@ -5263,6 +5634,49 @@ type SearchRedditAdsTargetingPayload struct {
 	Query *string
 	// Most options to return (1-100). Defaults to 25 when omitted.
 	Limit *int
+}
+
+// SendMetaAdsConversionEventsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service send-meta-ads-conversion-events
+// method.
+type SendMetaAdsConversionEventsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The pixel to send to (see list-meta-pixels)
+	PixelID string
+	// Must be true: every person in events agreed to their data being sent to Meta
+	// for advertising, or the law does not require it
+	ConsentConfirmed bool
+	// Show the events in the pixel's Test events page in Meta Events Manager, with
+	// the code from that page. Not a dry run: Meta still uses these events for
+	// targeting and measurement. Leave out for real conversions.
+	TestEventCode *string
+	// 1-200 events (this service's cap)
+	Events []*MetaAdsConversionEvent
+}
+
+// SendRedditAdsConversionEventsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events method.
+type SendRedditAdsConversionEventsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The pixel to send to (see list-reddit-ads-pixels)
+	PixelID string
+	// Must be true: every person in events agreed to their data being sent to
+	// Reddit for advertising, or the law does not require it
+	ConsentConfirmed bool
+	// Show the events on the Events Testing page of Reddit's Events Manager, with
+	// the id from that page. Reddit's API description does not say whether they
+	// still count, so do not take this for a dry run. Leave out for real
+	// conversions.
+	TestID *string
+	// 1-200 events (this service's cap)
+	Events []*RedditAdsConversionEvent
 }
 
 // SetCredentialGoogleAdsPayload is the payload type of the

@@ -76,6 +76,9 @@ type ConnectionService struct {
 	// targeting (#985), as BriefService checks it for the create's. Nil refuses those inputs with
 	// 503; guarded by mu like the other injected values.
 	marketingOps MarketingOpsChecker
+	// platformActions records who asked for a sensitive platform action (#1211). Nil refuses those actions with
+	// 503; guarded by mu like the other injected values.
+	platformActions domain.PlatformActionRepository
 }
 
 var (

@@ -2068,6 +2068,16 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	metaAdsAudienceEstimateMethod()
 	// The Meta Instant Form create (#1149) is declared in design/meta_lead_form_create.go.
 	metaAdsLeadFormCreateMethod()
+	// The Meta custom audience create (#1207) is declared in design/meta_custom_audience_create.go.
+	metaAdsCustomAudienceCreateMethod()
+	// Sending conversion events to Meta (#1211) is declared in design/meta_conversion_events.go.
+	metaAdsConversionEventsMethod()
+
+	// Sending conversion events to Reddit (#1213) is declared in design/reddit_conversion_events.go.
+	redditAdsConversionEventsMethod()
+
+	// Making and changing Reddit customer lists (#1214) is declared in design/reddit_customer_lists.go.
+	redditAdsCustomerListMethods()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 

@@ -189,7 +189,7 @@ never complete.
 
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
 It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`:
-`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
+`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations`, `meta-ads/custom-audience-creations`, `meta-ads/conversion-events`, `reddit-ads/conversion-events`, `reddit-ads/customer-lists` and `reddit-ads/customer-list-changes` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
 so only its top level is checked for unknown keys). Such a body is decoded with `DisallowUnknownFields` and must
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
@@ -209,7 +209,13 @@ each of its keys (#1005), so a null `objective` is refused as the create refuses
 
 `meta-ads/lead-form-creations` (#1149) is strict too, with `noNulls`: a null at any depth is refused. A Meta
 form is live at once and can never be edited, so a misspelled `disclaimer`, or a consent whose `required`
-is null, must not publish a form without its consent text.
+is null, must not publish a form without its consent text. `meta-ads/custom-audience-creations` (#1207) is
+decoded the same way, so a misspelled or null field never makes another audience than the one asked for.
+`meta-ads/conversion-events` (#1211), `reddit-ads/conversion-events` (#1213) and both Reddit customer list routes (#1214) are too, so a plain `email` is refused rather than dropped.
+
+Three of them also set `maxItems`: a body whose lists hold more items in total than the design allows is refused before
+Goa validates it. Goa checks every item of a list it already found too long, and copies all earlier errors for each bad
+one, so a few MiB of bad items would otherwise hold a CPU for hours before the caller is authenticated.
 
 ## Repeated JSON keys (`duplicate_keys.go`, cs#850)
 

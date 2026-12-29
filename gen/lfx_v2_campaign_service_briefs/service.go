@@ -257,20 +257,21 @@ type Service interface {
 	// synchronous 400 when the objective does not accept it: traffic takes
 	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
 	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
-	// LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and VALUE
-	// (#1187: the highest total purchase value); no other objective takes one. So
-	// is any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or
-	// AD_RECALL_LIFT with frequencyCap, REACH or IMPRESSIONS with costCap,
-	// THRUPLAY with a variant that is not a video or a format other than single,
-	// AD_RECALL_LIFT with images and videos mixed, LINK_CLICKS or
-	// LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is not "true", VALUE
-	// with customConversionId, a conversionEvent other than PURCHASE or costCap,
-	// or while META_VALUE_BIDDING_ENABLED is not "true", and any other goal
-	// (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true".
-	// metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each with
-	// its own name, budget, geoTargets and targeting, all running the same ads:
-	// one ad per variant in each. It takes the place of budget, geoTargets and
-	// targeting, which are a synchronous 400 beside it. So is an unknown or
+	// LEAD_GENERATION and QUALITY_LEAD; engagement with messageApp CONVERSATIONS
+	// and LINK_CLICKS, which META_MESSAGE_ADS_ENABLED alone gates; conversions
+	// OFFSITE_CONVERSIONS and VALUE (#1187: the highest total purchase value); no
+	// other objective takes one. So is any goal but LINK_CLICKS with manual
+	// bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or
+	// IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a
+	// format other than single, AD_RECALL_LIFT with images and videos mixed,
+	// LINK_CLICKS or LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is
+	// not "true", VALUE with customConversionId, a conversionEvent other than
+	// PURCHASE or costCap, or while META_VALUE_BIDDING_ENABLED is not "true", and
+	// any other goal (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not
+	// "true". metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each
+	// with its own name, budget, geoTargets and targeting, all running the same
+	// ads: one ad per variant in each. It takes the place of budget, geoTargets
+	// and targeting, which are a synchronous 400 beside it. So is an unknown or
 	// wrong-typed field, a blank, long or repeated name, a carousel, boost or
 	// dynamic creative, whatever a check of the campaign-level fields refuses in
 	// any entry (the message names it: "metaConfig.adSets entry 2: …"), and the
@@ -342,29 +343,40 @@ type Service interface {
 	// FacebookNotification, InstagramExplore, InstagramExploreHome,
 	// InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed
 	// (#1145) are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not
-	// "true"; so is one true without the feed Meta needs beside it (ThreadsFeed
-	// needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and
-	// Notification need FacebookFeed; both feeds are on by default),
-	// FacebookRightColumn on awareness, engagement or a lead form, or as the only
-	// placement of a video ad, and FacebookInstreamVideo on conversions. So is a
-	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
-	// than leads, that is not a numeric id, with manual bidding, with a
-	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
-	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
-	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). A video variant or a carousel beside it (#1166) is a
-	// 400 while META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it
-	// takes only image cards, without a linkUrl. So is a metaConfig.format boost
-	// (#1136: one ad promoting boostPost, an existing post of the connection's
-	// Page as <page id>_<post id>) without a valid boostPost or
-	// boostInstagramMedia, with variants, leadFormId, callToAction,
-	// conversionEvent, customConversionId, pixelId, manual bidding or
-	// advantageCreative true, or on an objective other than awareness, engagement
-	// and traffic; either with another format; or a boostPost, or that format
-	// without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not "true".
-	// The post is read before anything is created: one the connected Page did not
-	// publish, that is not public or not promotable, or that cannot be read fails
-	// the job with nothing created. Instead of boostPost it takes
+	// "true"; so are InstagramExplore true, which Meta removed (#1223), and one
+	// true without the feed Meta needs beside it (ThreadsFeed needs InstagramFeed;
+	// Marketplace, Search, InstreamVideo, ProfileFeed and Notification need
+	// FacebookFeed; both feeds are on by default), FacebookRightColumn on
+	// awareness, engagement or a lead form, or as the only placement of a video
+	// ad, and FacebookInstreamVideo on conversions. So is a metaConfig.leadFormId
+	// (an existing Instant Form, #550) on an objective other than leads, that is
+	// not a numeric id, with manual bidding, with a callToAction a form cannot
+	// carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes
+	// an OUTCOME_LEADS lead ad, and the form is read before anything is created
+	// (another Page's or an inactive form fails the job with nothing created). A
+	// video variant or a carousel beside it (#1166) is a 400 while
+	// META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it takes only
+	// image cards, without a linkUrl. So is a metaConfig.callPhoneNumber (#1226:
+	// the number the ads' button calls, such as +14155550100) while
+	// META_CALL_ADS_ENABLED is not "true", on an objective other than leads, that
+	// is not a number with its country code, that is not from the one country the
+	// campaign targets, with a placement Meta does not show such ads in, a desktop
+	// device, manual bidding, or an option that makes another kind of ad. So is a
+	// metaConfig.messageApp (#1228: messenger or instagram, the app the ads'
+	// button opens a chat in) while META_MESSAGE_ADS_ENABLED is not "true", on an
+	// objective other than engagement, with another value, a format other than
+	// single, dynamicCreative or callToAction, or for instagram without
+	// instagramUserId, a placement on Instagram, or an image or video in every
+	// variant. So is a metaConfig.format boost (#1136: one ad promoting boostPost,
+	// an existing post of the connection's Page as <page id>_<post id>) without a
+	// valid boostPost or boostInstagramMedia, with variants, leadFormId,
+	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
+	// or advantageCreative true, or on an objective other than awareness,
+	// engagement and traffic; either with another format; or a boostPost, or that
+	// format without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not
+	// "true". The post is read before anything is created: one the connected Page
+	// did not publish, that is not public or not promotable, or that cannot be
+	// read fails the job with nothing created. Instead of boostPost it takes
 	// boostInstagramMedia (#1202), the numeric id of an existing Instagram post,
 	// which needs global_marketing_ops (403 without it): a 400 beside boostPost,
 	// without instagramUserId (the account that published it), without a placement
@@ -1002,31 +1014,35 @@ type Service interface {
 	// Meta replaces an ad set's whole targeting on every update, so the ad set is
 	// read first and every other member (placements, devices, operating systems,
 	// brand safety, anything set in Ads Manager) is sent back as read, in one POST
-	// /{ad_set_id} of targeting only, never retried in-call. Meta may restart the
-	// ad set's learning phase after an audience change. custom_audiences and
-	// excluded_custom_audiences require global_marketing_ops (403). Behind
-	// META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each
-	// non-empty member also needs the flag create gates it behind. When the result
-	// restricts who is reached and the ad set has no Advantage+ audience setting,
-	// it is set to off, as at create. 400: a gate off, a member the rules refuse,
-	// a country Meta does not allow, no location left, overlapping locations, an
-	// EU location on an ad set without both DSA disclosures, an audience of
-	// another ad account, an id Meta no longer offers, on a campaign in a special
-	// ad category (#1029) any location change or targeting the category does not
-	// allow, or Meta's definite refusal. 409: the row does not record its ad
-	// account or an ad set (adopted), records several ad sets (metaConfig.adSets)
-	// and `meta_targeting.ad_set_id` does not say which, or does not record the
-	// one it names, or records an ad set id that cannot address a Meta request;
-	// another ad account; the connection has no ad account selected or is not
-	// usable; the ad set gone or under another campaign; the campaign or ad set
-	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
-	// work_positions are named, detailed targeting that is narrowed (at create or
-	// in Ads Manager); when countries, regions or cities are named, locations of a
-	// kind this service does not send; a targeting that cannot be read, or changed
-	// on Meta during the checks. 503: a read failed (nothing changed) or the write
-	// is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the
-	// ad set already has is recorded without a write. On success the row's config
-	// snapshot records the members in metaConfig's keys (targeting and geoTargets).
+	// /{ad_set_id} of targeting only, never retried in-call. With
+	// META_GRAPH_V27_ENABLED the Instagram Explore feed, which Meta no longer
+	// takes, is left out, and an ad set whose only Instagram placement it is gets
+	// a 400. Meta may restart the ad set's learning phase after an audience
+	// change. custom_audiences and excluded_custom_audiences require
+	// global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, off by
+	// default (400 while off); each non-empty member also needs the flag create
+	// gates it behind. When the result restricts who is reached and the ad set has
+	// no Advantage+ audience setting, it is set to off, as at create. 400: a gate
+	// off, a member the rules refuse, a country Meta does not allow, no location
+	// left, overlapping locations, an EU location on an ad set without both DSA
+	// disclosures, an audience of another ad account, an id Meta no longer offers,
+	// on a campaign in a special ad category (#1029) any location change or
+	// targeting the category does not allow, any location change on a phone call
+	// campaign (#1226), or Meta's definite refusal. 409: the row does not record
+	// its ad account or an ad set (adopted), records several ad sets
+	// (metaConfig.adSets) and `meta_targeting.ad_set_id` does not say which, or
+	// does not record the one it names, or records an ad set id that cannot
+	// address a Meta request; another ad account; the connection has no ad account
+	// selected or is not usable; the ad set gone or under another campaign; the
+	// campaign or ad set DELETED or ARCHIVED, or a status not reported; when
+	// interests, behaviors or work_positions are named, detailed targeting that is
+	// narrowed (at create or in Ads Manager); when countries, regions or cities
+	// are named, locations of a kind this service does not send; a targeting that
+	// cannot be read, or changed on Meta during the checks. 503: a read failed
+	// (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager
+	// before retrying). A targeting the ad set already has is recorded without a
+	// write. On success the row's config snapshot records the members in
+	// metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -1624,23 +1640,28 @@ type Service interface {
 	// limits, the brief's event name and registration URL with the create's UTM
 	// parameters (utm_content variant-<n>, n the ads Meta lists in the ad set +
 	// 1), and a stored image or MP4 of THIS brief uploaded the create's way. The
-	// button, lead form, Instagram identity and Advantage+ creative setting come
-	// from the campaign's recorded configuration, so they are not in the request.
-	// The new ad has one image for every placement: a separate Stories image
-	// (#1167) can only be set at create. Refused with 400 before anything else
-	// unless the deployment sets META_AD_ADD_ENABLED to exactly "true" (off by
-	// default: it has not run against a live ad account). A MUTATION on a live
-	// paid campaign, guarded like toggle-meta-ad-status: If-Match carries the
-	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
-	// write lock is held for the call. EVERYTHING THAT CAN BE REFUSED IS REFUSED
-	// BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset
-	// that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is
-	// off, or on a lead form campaign while META_LEAD_FORM_MEDIA_ENABLED is off, a
-	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a
-	// video on a campaign created to optimize for THRUPLAY, an image beside videos
-	// or a video beside images on one created to optimize for AD_RECALL_LIFT, a
-	// brief that is not approved, or has no event name or usable registration URL.
-	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
+	// button, lead form, message app, Instagram identity, Advantage+ creative
+	// setting and partner come from the campaign's recorded configuration, so they
+	// are not in the request. When that configuration names a partner (#1224), the
+	// ad names it too, Meta may hold the ad pending until the partner agrees, and
+	// the call needs global_marketing_ops on the project (403 without it, 503 when
+	// the role cannot be checked). The new ad has one image for every placement: a
+	// separate Stories image (#1167) can only be set at create. Refused with 400
+	// before anything else unless the deployment sets META_AD_ADD_ENABLED to
+	// exactly "true" (off by default: it has not run against a live ad account). A
+	// MUTATION on a live paid campaign, guarded like toggle-meta-ad-status:
+	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
+	// and the campaign's write lock is held for the call. EVERYTHING THAT CAN BE
+	// REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's
+	// limits, a stored asset that is missing or of the wrong kind, a video while
+	// META_VIDEO_ENABLED is off, or on a lead form campaign while
+	// META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while
+	// META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign
+	// created to optimize for THRUPLAY, an image beside videos or a video beside
+	// images on one created to optimize for AD_RECALL_LIFT, an ad with neither on
+	// a campaign whose ads open an Instagram chat (metaConfig.messageApp, #1228),
+	// a brief that is not approved, or has no event name or usable registration
+	// URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED,
 	// carousel, boost or dynamic creative campaign, one made with several ad sets
 	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
 	// create for the campaign, one whose recorded configuration cannot be used (or
@@ -1672,6 +1693,94 @@ type Service interface {
 	// with the LF system connection, stored-credential decryption or this service
 	// itself is 500. Any platform but Meta is 400.
 	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
+	// List Meta's automated rules limited to one Meta campaign, live (#1209): what
+	// each checks, how often, and whether it is on. A pure read, with no feature
+	// flag. Rules made in Meta Ads Manager are listed too. A rule that also names
+	// another campaign, or none, is left out. Upstream: GET
+	// /act_{id}/adrules_library (bounded cursor paging, all or nothing) and, when
+	// a rule holds an amount, the account's currency. Only a rule limited to this
+	// campaign can be addressed (409 otherwise): the ad account is shared, and any
+	// other rule can be another foundation's. The campaign must record its ad
+	// account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The three writes are refused with 400 unless the deployment
+	// sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has
+	// been written against a live ad account). A write is sent once and never
+	// retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	ListMetaRules(context.Context, *ListMetaRulesPayload) (res *MetaRules, err error)
+	// Create one automated rule that PAUSES this Meta campaign, its ad sets or its
+	// ads when every condition holds (#1209). Meta checks it on the schedule, from
+	// the next check on, without LFX. The rule never turns anything back on, and
+	// never changes a budget or a bid. It is limited to this campaign, and starts
+	// ENABLED. At least one condition must be greater_than: with only less_than, a
+	// campaign that has not delivered yet would be paused at once. A name this
+	// campaign already uses is 409, as is an eleventh rule. LFX is not told when
+	// Meta pauses something: the campaign's status in LFX stays as it was, and
+	// resuming the campaign in LFX also resumes the ad sets and ads LFX made that
+	// a rule paused. Nothing on the campaign row changes, so there is no If-Match.
+	// A definite refusal by Meta is a 400 naming only its status and codes. Only a
+	// rule limited to this campaign can be addressed (409 otherwise): the ad
+	// account is shared, and any other rule can be another foundation's. The
+	// campaign must record its ad account and that account must be the
+	// connection's (409). Any platform but Meta is 400. The three writes are
+	// refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly
+	// "true" (off by default: no rule has been written against a live ad account).
+	// A write is sent once and never retried; one whose outcome is unknown is a
+	// 503 saying so, and list-meta-rules shows what happened. No Meta connection
+	// is 404, an unusable one is 409, and a problem with the LF system connection
+	// or this service is 500.
+	CreateMetaRule(context.Context, *CreateMetaRulePayload) (res *MetaRuleChange, err error)
+	// Turn one automated rule of this Meta campaign on or off (#1209). The rule is
+	// READ first; one already in the requested status is ALREADY_IN_STATE and
+	// nothing is sent. Only a rule that pauses can be turned ON (409): one made in
+	// Meta Ads Manager could raise a budget. Any can be turned off. Only a rule
+	// limited to this campaign can be addressed (409 otherwise): the ad account is
+	// shared, and any other rule can be another foundation's. The campaign must
+	// record its ad account and that account must be the connection's (409). Any
+	// platform but Meta is 400. The three writes are refused with 400 unless the
+	// deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no
+	// rule has been written against a live ad account). A write is sent once and
+	// never retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	SetMetaRuleStatus(context.Context, *SetMetaRuleStatusPayload) (res *MetaRuleChange, err error)
+	// Delete one automated rule of this Meta campaign, for good (#1209). The rule
+	// is READ first. What it already paused stays paused. Only a rule limited to
+	// this campaign can be addressed (409 otherwise): the ad account is shared,
+	// and any other rule can be another foundation's. The campaign must record its
+	// ad account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The three writes are refused with 400 unless the deployment
+	// sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has
+	// been written against a live ad account). A write is sent once and never
+	// retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	DeleteMetaRule(context.Context, *DeleteMetaRulePayload) (res *MetaRuleChange, err error)
+	// Read the leads people sent through the Instant Forms of one Meta campaign's
+	// ads, live (#1210). PERSONAL DATA: it requires global_marketing_ops of
+	// {project_id}, checked in the service on top of the route's campaign_manager
+	// (403, or 503 when the check cannot be made). No lead is stored, only their
+	// number is logged, and who asked is recorded before Meta is called (503 when
+	// it cannot be). The response is sent with Cache-Control no-store: do not
+	// cache it. Refused with 400 unless the deployment sets META_LEADS_ENABLED to
+	// exactly "true" (off by default: no lead has been read through this service).
+	// Upstream: GET /{campaign_id}/ads, archived ads included, each of which must
+	// be this campaign's in the connected ad account, then GET /{ad_id}/leads for
+	// each. The form's own list is not used, because one form can serve many
+	// campaigns. The leads of a deleted ad cannot be read this way, and test
+	// leads, which belong to no ad, are not returned. All or nothing: more than
+	// 2000 leads in the range is 409, as is a campaign with more than 200 ads or
+	// 20000 leads in all. Never a partial list. The campaign must record its ad
+	// account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The Meta connection needs Meta's leads_retrieval permission;
+	// without it the read fails with 503. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	ListMetaLeads(context.Context, *ListMetaLeadsPayload) (res *MetaLeads, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
 	// and toggle-reddit-ad-status accept — each with its live configured_status
@@ -2806,7 +2915,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [92]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [97]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-meta-rules", "create-meta-rule", "set-meta-rule-status", "delete-meta-rule", "list-meta-leads", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2993,7 +3102,8 @@ type AddMetaAdPayload struct {
 	Description *string
 	// Optional image stored for THIS brief (upload-creative-asset). With
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
-	// link ad, as at create.
+	// link ad, as at create; on a campaign whose ads open an Instagram chat one of
+	// the two is required (400, #1228).
 	ImageAssetID *string
 	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
 	// META_LEAD_FORM_MEDIA_ENABLED.
@@ -3552,8 +3662,8 @@ type CampaignCreateInput struct {
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
-	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only with redditConfig.adGroupBudgets (#881, so
+	// (leads without leadFormId, callPhoneNumber, conversionEvent or
+	// customConversionId); Reddit only with redditConfig.adGroupBudgets (#881, so
 	// REDDIT_ADGROUP_BUDGETS_ENABLED must be "true") and for the traffic objective
 	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
 	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
@@ -3627,20 +3737,30 @@ type CampaignCreateInput struct {
 	// non-numeric instagramUserId, and any of the three with a non-string JSON
 	// type (null counts as absent) are refused here with a 400, before any job
 	// exists. An absent instagramUserId is not refused, but Meta will not publish
-	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
-	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
-	// strings `name`, `callToAction` and `description`. `name` names the variant's
-	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
-	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
-	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
-	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
-	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
-	// registration URL; omitted sends none. `description` is the article
-	// description, normalized like introText and cut to 300 characters; omitted
-	// sends an empty one. Refused with a 400 before any job exists: a value that
-	// is not a JSON string (null included), an unknown callToAction, two variants
-	// whose names match once normalized, and any callToAction while the deployment
-	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// an Instagram placement without it. META PARTNER (#1224):
+	// metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an
+	// Instagram account id), either or both, name a partner on every ad beside the
+	// connection's Page. Both need global_marketing_ops on the project (403
+	// without it; 503 when the role cannot be checked). Without the partner's
+	// permission Meta holds the ads pending and asks it. Refused with a 400 before
+	// any job exists: a value that is not a string of at most 20 digits, a
+	// partnerInstagramUserId equal to instagramUserId, either with format boost,
+	// or while META_PARTNERSHIP_ADS_ENABLED is not "true". The connection's own
+	// Page as partnerPageId fails the job with nothing created. LINKEDIN VARIANT
+	// NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
+	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
@@ -3926,12 +4046,12 @@ type CampaignCreateInput struct {
 	// included), is refused with 400 "invalid campaign config:
 	// redditConfig.<field>: ..." before any job exists. REDDIT COMMENTS (#852):
 	// redditConfig.allowComments (boolean) is the allow_comments of the post the
-	// service authors for the ad (imageUrl, imageAssetId, a video or a carousel);
-	// omitted keeps false. It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is
-	// exactly "true". A value that is not a boolean (null reads as absent), the
-	// field set while the flag is off (false included), or the field beside
-	// postUrl is refused with 400 "invalid campaign config:
-	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// service authors for the ad (imageUrl, imageAssetId, a video, a carousel or
+	// textBody); omitted keeps false. It is OFF unless
+	// REDDIT_ALLOW_COMMENTS_ENABLED is exactly "true". A value that is not a
+	// boolean (null reads as absent), the field set while the flag is off (false
+	// included), or the field beside postUrl is refused with 400 "invalid campaign
+	// config: redditConfig.allowComments: ..." before any job exists. REDDIT BID
 	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
 	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
 	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
@@ -4001,73 +4121,84 @@ type CampaignCreateInput struct {
 	// redditConfig.spendCap: ..." before any job exists. REDDIT DISPLAY URL
 	// (#856): redditConfig.displayUrl (string) is the display_url of every content
 	// item of the post the service authors for the ad (imageUrl, imageAssetId, a
-	// video or a carousel), which Reddit shows in place of the destination URL;
-	// omitted sends none. It is OFF unless REDDIT_DISPLAY_URL_ENABLED is exactly
-	// "true". A value that is not a non-blank string, not an absolute http(s) URL,
-	// carries credentials, sits beside postUrl, uses a case variant of the key, or
-	// is set while the flag is off is refused with 400 "invalid campaign config:
-	// redditConfig.displayUrl: ..." before any job exists. A display URL off the
-	// domain of the registration URL (or of any carousel card's destination) fails
-	// the job before anything is created. REDDIT EVENT TRACKERS (#861):
-	// redditConfig.eventTrackers ([{type, url}], at most 10) are sent as the
-	// event_trackers of every ad the create makes: type CLICK or VIEW
-	// (case-insensitive), url an absolute https URL with no credentials, at most
-	// 2048 characters. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly
-	// "true". null, [], not an array, a bad type or URL, a case variant of the
-	// key, or the field set while the flag is off is refused with 400 "invalid
-	// campaign config: redditConfig.eventTrackers: ..." before any job exists.
-	// Before any write the job reads Reddit's accepted tracker domains (GET
-	// /third_party_trackers) and fails, creating nothing, when a tracker's host is
-	// not one of them for its type. REDDIT DAILY BUDGET (#549):
-	// redditConfig.budgetType is the pacing of budgetUsd: "lifetime" (the default,
-	// goal_type LIFETIME_SPEND, as before) or "daily" (goal_type DAILY_SPEND, so
-	// budgetUsd is a per-day cap), case-insensitive; the campaign row records the
-	// same budget_type. It is accepted only while the deployment sets
-	// REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an explicit null,
-	// an empty or non-string value, a case variant of the key, or the field
-	// (either value) while the flag is off is refused synchronously with 400
-	// "invalid campaign config: redditConfig.budgetType: ..." before any job
-	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
-	// ("female" or "male", sent as the ad group's targeting.gender),
-	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as
-	// targeting.languages) and redditConfig.schedule ([{startDay, startHour,
-	// endDay, endHour}], days 0-6 from Sunday and hours 0-23, at most 50 windows,
-	// sent as the campaign's schedule, which replaces every ad group's under
-	// campaign budget optimization) are accepted only while the deployment sets
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A wrong JSON type, an
-	// unknown or blank value, a schedule window that is incomplete, out of range,
-	// starts where it ends or repeats another, or any of the three while the flag
-	// is off is refused synchronously with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT ONE AD PER VARIANT
-	// (#549): while the deployment sets REDDIT_AD_PER_VARIANT_ENABLED to "true", a
-	// create that authors its post (redditConfig.imageUrl or imageAssetId, no
-	// postUrl) with 2 to 5 redditConfig.variants authors one promoted post (that
-	// variant's headline, utm_content=variant-N) and one ad per variant; the
-	// campaign result records every ad id as adIds (adId stays the first) and
-	// variantAds, a failed variant leaves the others in place and marks the
-	// campaign created_degraded with a step naming the failed variants, and the
-	// status toggle cascades over every ad. More than 5 variants, or a blank or
-	// over-300-character variant headline, is refused synchronously with 400
-	// "invalid campaign config: redditConfig.variants...: ..." before any job
-	// exists. REDDIT CAROUSEL (#661): redditConfig.carouselCards is 2 to 6 cards,
-	// each {imageAssetId (a stored PNG or JPEG of this brief), headline (at most
-	// 180 characters, the card's caption), destinationUrl (an absolute http or
-	// https URL, sent with the post's UTM parameters and utm_content=card-<k>, the
-	// card's 1-based position)}, authored as one CAROUSEL post and one ad whose
-	// images Reddit fetches from short-lived signed URLs. Never with postUrl,
-	// imageUrl, imageAssetId, videoAssetId or thumbnailAssetId, nor with two or
-	// more variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
+	// video, a carousel or textBody), which Reddit shows in place of the
+	// destination URL; omitted sends none. It is OFF unless
+	// REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
+	// non-blank string, not an absolute http(s) URL, carries credentials, sits
+	// beside postUrl, uses a case variant of the key, or is set while the flag is
+	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
+	// ..." before any job exists. A display URL off the domain of the registration
+	// URL (or of any carousel card's destination) fails the job before anything is
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// case-insensitive; the campaign row records the same budget_type. It is
+	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
+	// "true". An unknown value, an explicit null, an empty or non-string value, a
+	// case variant of the key, or the field (either value) while the flag is off
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.budgetType: ..." before any job exists. REDDIT GENDER, LANGUAGE
+	// AND DAYPARTING (#549): redditConfig.gender ("female" or "male", sent as the
+	// ad group's targeting.gender), redditConfig.languages (ISO 639-1 codes from
+	// Reddit's enum, sent as targeting.languages) and redditConfig.schedule
+	// ([{startDay, startHour, endDay, endHour}], days 0-6 from Sunday and hours
+	// 0-23, at most 50 windows, sent as the campaign's schedule, which replaces
+	// every ad group's under campaign budget optimization) are accepted only while
+	// the deployment sets REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A
+	// wrong JSON type, an unknown or blank value, a schedule window that is
+	// incomplete, out of range, starts where it ends or repeats another, or any of
+	// the three while the flag is off is refused synchronously with 400 "invalid
+	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
+	// ONE AD PER VARIANT (#549): while the deployment sets
+	// REDDIT_AD_PER_VARIANT_ENABLED to "true", a create that authors its post
+	// (redditConfig.imageUrl or imageAssetId, no postUrl) with 2 to 5
+	// redditConfig.variants authors one promoted post (that variant's headline,
+	// utm_content=variant-N) and one ad per variant; the campaign result records
+	// every ad id as adIds (adId stays the first) and variantAds, a failed variant
+	// leaves the others in place and marks the campaign created_degraded with a
+	// step naming the failed variants, and the status toggle cascades over every
+	// ad. More than 5 variants, or a blank or over-300-character variant headline,
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.variants...: ..." before any job exists. REDDIT CAROUSEL
+	// (#661): redditConfig.carouselCards is 2 to 6 cards, each {imageAssetId (a
+	// stored PNG or JPEG of this brief), headline (at most 180 characters, the
+	// card's caption), destinationUrl (an absolute http or https URL, sent with
+	// the post's UTM parameters and utm_content=card-<k>, the card's 1-based
+	// position)}, authored as one CAROUSEL post and one ad whose images Reddit
+	// fetches from short-lived signed URLs. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId or thumbnailAssetId, nor with two or more
+	// variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
 	// REDDIT_CAROUSEL_ENABLED is exactly "true": the post shape is from Reddit's
 	// public schema and has not been sent live. The flag off, a wrong JSON type, a
 	// card count or field outside those limits, a non-UUID id or signed asset URLs
 	// not configured is refused synchronously with 400 "invalid campaign config:
 	// redditConfig: ..." before any job exists; a card asset missing for this
-	// brief, empty or not PNG/JPEG fails the job before any Reddit call. X
-	// TARGETING (#564): twitterConfig takes `geoTargets` (ISO 3166-1 alpha-2
-	// country codes, at most 50, uppercased and de-duplicated) and `languages` (X
-	// language values such as en, at most 20, lowercased and de-duplicated).
-	// Before anything is created each country is resolved with X's GET
-	// targeting_criteria/locations (location_type COUNTRIES, exactly one
+	// brief, empty or not PNG/JPEG fails the job before any Reddit call. REDDIT
+	// TEXT AD (#1215): redditConfig.textBody is the plain text (1 to 40,000
+	// characters after trimming; line breaks kept) of one TEXT post and one ad,
+	// with the first variant's headline, the callToAction button and the
+	// registration URL as for an image post. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId, thumbnailAssetId or carouselCards, nor with
+	// objective video_views, nor with two or more variants while
+	// REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless REDDIT_TEXT_ADS_ENABLED is
+	// exactly "true": the post shape is from Reddit's public schema and has not
+	// been sent live. The flag off, a wrong JSON type or a broken rule is refused
+	// synchronously with 400 "invalid campaign config: redditConfig...: ..."
+	// before any job exists. X TARGETING (#564): twitterConfig takes `geoTargets`
+	// (ISO 3166-1 alpha-2 country codes, at most 50, uppercased and de-duplicated)
+	// and `languages` (X language values such as en, at most 20, lowercased and
+	// de-duplicated). Before anything is created each country is resolved with X's
+	// GET targeting_criteria/locations (location_type COUNTRIES, exactly one
 	// country-level entry required) and the languages are checked against GET
 	// targeting_criteria/languages; the new line item then gets one LOCATION or
 	// LANGUAGE criterion (operator EQ) per value, after the line item and before
@@ -5220,6 +5351,32 @@ type CreateCampaignsPayload struct {
 	Input   *CampaignCreateInput
 }
 
+// CreateMetaRulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service create-meta-rule method.
+type CreateMetaRulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The rule's name in Meta: 1-200 characters after trimming (this service's cap)
+	Name string
+	// What to pause, and what the conditions are measured on: the campaign, each
+	// ad set, or each ad
+	Level string
+	// The days the conditions look at. The day windows include today.
+	Window string
+	// How often Meta checks: every half hour, every hour, or daily at midnight in
+	// the ad account's time zone
+	Schedule string
+	// 1-5 conditions, all of which must hold. A metric and operator can be used
+	// once.
+	Conditions []*MetaRuleConditionInput
+}
+
 // CreateSendWorkflowPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service create-send-workflow method.
 type CreateSendWorkflowPayload struct {
@@ -5475,6 +5632,21 @@ type DeleteCreativeAssetPayload struct {
 	BriefID string
 	// Creative asset UUID
 	AssetID string
+}
+
+// DeleteMetaRulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service delete-meta-rule method.
+type DeleteMetaRulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Meta rule id: digits, no leading zero, at most 32.
+	RuleID string
 }
 
 type EmailConfigAudienceInput struct {
@@ -7425,6 +7597,36 @@ type ListMetaAdsPayload struct {
 	Window *string
 }
 
+// ListMetaLeadsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-meta-leads method.
+type ListMetaLeadsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Only leads sent at or after this time (RFC3339). Omitted, from the first.
+	CreatedFrom *string
+	// Only leads sent before this time (RFC3339). Omitted, up to now.
+	CreatedBefore *string
+}
+
+// ListMetaRulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-meta-rules method.
+type ListMetaRulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // ListRedditCampaignEntitiesPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service list-reddit-campaign-entities method.
 type ListRedditCampaignEntitiesPayload struct {
@@ -7768,6 +7970,51 @@ type MetaDeliveryIssue struct {
 	Level *string
 }
 
+type MetaLead struct {
+	// The lead's Meta id
+	ID string
+	// When the person sent it (RFC3339, UTC)
+	CreatedAt string
+	// The Meta ad it came from
+	AdID string
+	// The Instant Form it was sent with. Absent when Meta does not say.
+	FormID *string
+	// The answers, in Meta's order
+	Answers []*MetaLeadAnswer
+	// The form's consent boxes and whether each was ticked. Empty when Meta
+	// reports none. Contact people only for what they agreed to.
+	Consents []*MetaLeadConsent
+}
+
+type MetaLeadAnswer struct {
+	// The form's field name
+	Name string
+	// What the person answered, as Meta holds it. Personal data.
+	Values []string
+}
+
+type MetaLeadConsent struct {
+	// The box's key in the form
+	Key string
+	// Whether the person ticked it
+	Checked bool
+}
+
+// MetaLeads is the result type of the lfx-v2-campaign-service-briefs service
+// list-meta-leads method.
+type MetaLeads struct {
+	// Campaign UUID
+	CampaignID string
+	// The Meta campaign id the leads belong to
+	PlatformCampaignID string
+	// Every lead in the range, ad by ad in Meta's order. Empty when there is none.
+	Leads []*MetaLead
+	// When Meta was read (RFC3339, UTC)
+	ReadAt string
+	// Cache-Control header value: always no-store.
+	CacheControl string
+}
+
 type MetaLearningPhase struct {
 	// LEARNING (delivery is still being optimized, so results are less stable),
 	// SUCCESS (the ad set left the learning phase) or FAIL (it is not getting
@@ -7776,6 +8023,79 @@ type MetaLearningPhase struct {
 	// Conversions since the ad set's last significant edit, which restarts the
 	// phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
 	Conversions *int64
+}
+
+type MetaRule struct {
+	// The rule's Meta id
+	ID string
+	// The rule's name
+	Name string
+	// Meta's status: ENABLED, DISABLED or HAS_ISSUES
+	Status string
+	// What the rule does, in Meta's words. PAUSE for every rule made here.
+	Action string
+	// What it acts on: campaign, ad_set or ad. Absent when Meta does not say.
+	Level *string
+	// The days its conditions look at, in create-meta-rule's words or Meta's own.
+	// Absent when Meta does not say.
+	Window *string
+	// How often Meta checks it: half_hourly, hourly, daily, or Meta's own word.
+	// Absent for a rule that runs on an event.
+	Schedule *string
+	// Every condition must hold
+	Conditions []*MetaRuleCondition
+	// True when the rule holds something not shown here, such as a condition that
+	// is not a number or a custom schedule: read it in Meta Ads Manager
+	MoreInMeta bool
+}
+
+// MetaRuleChange is the result type of the lfx-v2-campaign-service-briefs
+// service create-meta-rule method.
+type MetaRuleChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The rule's Meta id
+	RuleID string
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome string
+}
+
+type MetaRuleCondition struct {
+	// The metric, in create-meta-rule's words, or Meta's own name for one it does
+	// not offer
+	Metric string
+	// greater_than or less_than, or Meta's own name for another comparison
+	Operator string
+	// The number as text. An amount is in whole units of the ad account's
+	// currency, unless `minor_units` is true.
+	Value string
+	// True when `value` is an amount in the currency's smallest unit, because this
+	// service has no scale for the currency
+	MinorUnits bool
+}
+
+type MetaRuleConditionInput struct {
+	// What to compare. A cost or spend is in whole units of the ad account's
+	// currency.
+	Metric string
+	// How to compare it with `value`
+	Operator string
+	// The number to compare with, above 0. A whole number for impressions, reach,
+	// clicks and results.
+	Value float64
+}
+
+// MetaRules is the result type of the lfx-v2-campaign-service-briefs service
+// list-meta-rules method.
+type MetaRules struct {
+	// Campaign UUID
+	CampaignID string
+	// The Meta campaign id the rules are limited to
+	PlatformCampaignID string
+	// The rules limited to this campaign, in Meta's order. Empty when there is
+	// none.
+	Rules []*MetaRule
 }
 
 type MetaTargetingUpdate struct {
@@ -8452,6 +8772,23 @@ type SendWorkflowResult struct {
 	// The new workflow's whole suppression set: the source workflow's own
 	// suppression lists plus the audience's.
 	SuppressionListIds []string
+}
+
+// SetMetaRuleStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service set-meta-rule-status method.
+type SetMetaRuleStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Meta rule id: digits, no leading zero, at most 32.
+	RuleID string
+	// ENABLED or DISABLED
+	Status string
 }
 
 // SetWizardSendListPayload is the payload type of the

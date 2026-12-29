@@ -173,8 +173,25 @@ const linkedInConversionRulesPath = "/projects/:projectId/linkedin-ads/conversio
 // the same way. Its path is its own because the GET list at metaLeadFormsPath is in a GET-only rule.
 const metaLeadFormCreationsPath = "/projects/:projectId/meta-ads/lead-form-creations"
 
+// metaAudienceCreationsPath is the Meta custom audience create (#1207), on the shared LF ad account for
+// every project without its own connection. Its path is its own because the GET list at
+// meta-ads/custom-audiences is in a GET-only rule.
+const metaAudienceCreationsPath = "/projects/:projectId/meta-ads/custom-audience-creations"
+
+// metaConversionEventsPath sends conversion events to a pixel of the same ad account (#1211).
+const metaConversionEventsPath = "/projects/:projectId/meta-ads/conversion-events"
+
+// redditConversionEventsPath sends conversion events to a pixel of the shared Reddit ad account (#1213).
+const redditConversionEventsPath = "/projects/:projectId/reddit-ads/conversion-events"
+
+// The Reddit customer list writes (#1214): make a list on the shared ad account, and change who is on one.
+const (
+	redditCustomerListsPath       = "/projects/:projectId/reddit-ads/customer-lists"
+	redditCustomerListChangesPath = "/projects/:projectId/reddit-ads/customer-list-changes"
+)
+
 // marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
-var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath}
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath, metaAudienceCreationsPath, metaConversionEventsPath, redditConversionEventsPath, redditCustomerListsPath, redditCustomerListChangesPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -885,6 +902,27 @@ func TestMetaLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
 	assertMarketingOpsWrite(t, metaLeadFormCreationsPath, "/projects/p1/meta-ads/lead-form-creations")
 }
 
+// TestMetaAudienceCreateIsAMarketingOpsWrite pins the same for the Meta custom audience create (#1207).
+func TestMetaAudienceCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, metaAudienceCreationsPath, "/projects/p1/meta-ads/custom-audience-creations")
+}
+
+// TestMetaConversionEventsIsAMarketingOpsWrite pins the same for the Meta conversion event send (#1211).
+func TestMetaConversionEventsIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, metaConversionEventsPath, "/projects/p1/meta-ads/conversion-events")
+}
+
+// TestRedditConversionEventsIsAMarketingOpsWrite pins the same for the Reddit conversion event send (#1213).
+func TestRedditConversionEventsIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, redditConversionEventsPath, "/projects/p1/reddit-ads/conversion-events")
+}
+
+// TestRedditCustomerListsAreMarketingOpsWrites pins the same for both customer list writes (#1214).
+func TestRedditCustomerListsAreMarketingOpsWrites(t *testing.T) {
+	assertMarketingOpsWrite(t, redditCustomerListsPath, "/projects/p1/reddit-ads/customer-lists")
+	assertMarketingOpsWrite(t, redditCustomerListChangesPath, "/projects/p1/reddit-ads/customer-list-changes")
+}
+
 // assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
 // marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
 // marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
@@ -1207,6 +1245,12 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// Adding an ad to a Meta campaign (#1105).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ads", true},
+		// The automated rules of a Meta campaign (#1209): list and create, delete, and on or off.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006/status", true},
+		// The leads of a Meta campaign (#1210).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-leads", true},
 		// The LinkedIn campaign archive (cs#1040).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
@@ -1253,6 +1297,23 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/meta-ads/lead-form-creations", true},
 		{"/projects/p1/meta-ads/lead-form-creations/x", false},
 		{"/projects/p1/linkedin-ads/lead-form-creations", false},
+		// The Meta custom audience create (#1207), the same.
+		{"/projects/p1/meta-ads/custom-audience-creations", true},
+		{"/projects/p1/meta-ads/custom-audience-creations/x", false},
+		{"/projects/p1/reddit-ads/custom-audience-creations", false},
+		// The Meta conversion event send (#1211), the same.
+		{"/projects/p1/meta-ads/conversion-events", true},
+		{"/projects/p1/meta-ads/conversion-events/x", false},
+		// The Reddit conversion event send (#1213), the same.
+		{"/projects/p1/reddit-ads/conversion-events", true},
+		{"/projects/p1/reddit-ads/conversion-events/x", false},
+		{"/projects/p1/twitter-ads/conversion-events", false},
+		// The Reddit customer list writes (#1214), the same.
+		{"/projects/p1/reddit-ads/customer-lists", true},
+		{"/projects/p1/reddit-ads/customer-list-changes", true},
+		{"/projects/p1/reddit-ads/customer-lists/x", false},
+		{"/projects/p1/reddit-ads/customer-list", false},
+		{"/projects/p1/meta-ads/customer-lists", false},
 		// The Meta Publisher Block List list (#835): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/publisher-block-lists", true},
 		{"/projects/p1/meta-ads/publisher-block-lists/x", false},

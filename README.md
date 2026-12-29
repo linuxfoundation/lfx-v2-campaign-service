@@ -325,6 +325,14 @@ openssl rand -base64 32
   job exists. It names no account resource; it keeps a post shape no live
   create has sent off the shared ad account. The chart sets it to `"false"`
   (`app.environment.REDDIT_CAROUSEL_ENABLED.value`).
+- `REDDIT_TEXT_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.textBody` (#1215): one Reddit TEXT post, a free-form ad
+  with a headline and a plain text body (at most 40,000 characters) and no
+  media. Only the exact value `true` enables it; anything else fails closed,
+  and a create naming `textBody` is refused with a 400 before any job exists.
+  It names no account resource; it keeps a post shape no live create has sent
+  off the shared ad account. The chart sets it to `"false"`
+  (`app.environment.REDDIT_TEXT_ADS_ENABLED.value`).
 - `REDDIT_TARGETING_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `redditConfig.excludedSubreddits` and
   `redditConfig.excludedGeoTargets` (#549), sent at create time as the ad
@@ -375,8 +383,8 @@ openssl rand -base64 32
   create has sent a non-default value yet. The chart sets it to `"false"`.
 - `REDDIT_ALLOW_COMMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.allowComments` (#852), sent as the
-  `allow_comments` of the post the service authors for the ad (image, video
-  or carousel) in place of the fixed `false`. Only the exact value `true`
+  `allow_comments` of the post the service authors for the ad (image, video,
+  carousel or text) in place of the fixed `false`. Only the exact value `true`
   enables it; anything else fails closed, and a create naming the field
   (either value) is refused with a 400 before any job exists. It is refused
   with `postUrl` too, whose existing post is not changed. Not role-gated.
@@ -459,7 +467,7 @@ openssl rand -base64 32
   400 before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
-  post the service authors for the ad (image, video or carousel), which
+  post the service authors for the ad (image, video, carousel or text), which
   Reddit shows in place of the destination URL. It must be on the
   destination's domain. Only the exact value `true` enables it; anything
   else fails closed, and a create naming the field is refused with a 400
@@ -1133,6 +1141,20 @@ openssl rand -base64 32
   `META_AD_PAUSE_ENABLED`. Only the exact value `true` enables it; off, the
   endpoint answers 400. It has not run against a live ad account. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_AD_RULES_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `create-meta-rule`, `set-meta-rule-status` and `delete-meta-rule` (#1209,
+  `.../campaigns/{id}/meta-rules`): Meta's automated rules, which can only pause
+  that one campaign, its ad sets or its ads. Only the exact value `true` enables
+  them; off, they answer 400. `list-meta-rules` is not gated. No rule has been
+  written against a live ad account. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
+- `META_LEADS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `list-meta-leads` (#1210, `.../campaigns/{id}/meta-leads`): the leads people sent
+  through the Instant Forms of one Meta campaign's ads. They are personal data, so
+  the service requires `global_marketing_ops`, stores no lead, logs only a count,
+  records who asked before it reads (`platform_action_log`), and answers with `Cache-Control: no-store`. Only the exact value `true` enables it.
+  No lead has been read through this service. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
 - `META_AD_DRAFT_PREVIEW_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `preview-meta-ad-draft` (#1185, `POST .../briefs/{id}/meta-ad-draft-preview`):
   Meta's preview of an ad before it is created. It creates no ad, but uploads a
@@ -1161,10 +1183,16 @@ openssl rand -base64 32
   Off, `advantagePlacements: true` is refused with a 400. Only the exact
   value `true` enables it. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_GRAPH_V27_ENABLED` (default unset, i.e. OFF) — moves every Meta call
+  from Graph API v25.0 to v27.0 (#1223). Meta ends Marketing API v25.0 on
+  23 February 2027, so it must be on in every environment, or v27.0 the
+  default, before then. Only the exact value `true` enables it, read once at
+  startup. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_MORE_PLACEMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the remaining manual placements of
   `metaConfig.placements` (#1145), such as `FacebookMarketplace`,
-  `InstagramExplore` and `ThreadsFeed`. Off, naming one, `true` or `false`,
+  `InstagramExploreHome` and `ThreadsFeed`. Off, naming one, `true` or `false`,
   is refused with a 400. Only the exact value `true` enables it. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
@@ -1197,6 +1225,50 @@ openssl rand -base64 32
   gateway (`marketing-ops-write-api`) and in the service. Only the exact value
   `true` enables it; anything else answers 400 before the body is read. Built
   from Meta's docs and never run live. The chart sets it to `"false"`.
+- `META_AUDIENCE_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta custom audience create
+  `POST /projects/{project_id}/meta-ads/custom-audience-creations` (#1207; Meta
+  `POST /act_{id}/customaudiences`): website visitors, people who engaged with
+  the connection's Page, an Instagram business account or an Instant Form, and
+  lookalikes, whose id then goes into `metaConfig.targeting.customAudiences`.
+  No personal data is sent. The create is never retried. Gated on
+  `global_marketing_ops` at the gateway (`marketing-ops-write-api`) and in the
+  service. Only the exact value `true` enables it; anything else answers 400
+  before the body is read. Built from Meta's docs and never run live. The chart
+  sets it to `"false"`.
+- `META_CONVERSION_EVENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to sending website conversions to Meta,
+  `POST /projects/{project_id}/meta-ads/conversion-events` (#1211; Meta's
+  Conversions API, `POST /{pixel_id}/events`). It sends data about people:
+  contact details as SHA-256 hashes only, and the browser's IP address, user
+  agent and Meta cookies as they are. Nothing from an event is stored or
+  logged. The send is never retried. Gated on `global_marketing_ops` at the
+  gateway (`marketing-ops-write-api`) and in the service. Only the exact value
+  `true` enables it; anything else answers 400 before the body is read. Get a
+  privacy review before turning it on. Built from Meta's docs and never run
+  live. The chart sets it to `"false"`.
+- `REDDIT_CONVERSION_EVENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to sending website conversions to Reddit,
+  `POST /projects/{project_id}/reddit-ads/conversion-events` (#1213; Reddit's
+  Conversions API, `POST /pixels/{pixel_id}/conversion_events`). It sends data
+  about people: contact details as SHA-256 hashes only, and the browser's IP
+  address, user agent, click id and Reddit cookie as they are. Nothing from an
+  event is stored or logged. The send is never retried. Gated on
+  `global_marketing_ops` at the gateway (`marketing-ops-write-api`) and in the
+  service. Only the exact value `true` enables it; anything else answers 400
+  before the body is read. Before turning it on, get a privacy review and check
+  that the Reddit connection has the `adsconversions` scope. Built from Reddit's
+  API description and never run live. The chart sets it to `"false"`.
+- `REDDIT_CUSTOMER_LISTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to Reddit customer list audiences (#1214): making an empty one,
+  `POST /projects/{project_id}/reddit-ads/customer-lists`, and adding or
+  removing people, `POST /projects/{project_id}/reddit-ads/customer-list-changes`.
+  A change sends the SHA-256 hashes of people's emails to Reddit; no hash is
+  stored or logged. Gated on `global_marketing_ops` at the gateway
+  (`marketing-ops-write-api`) and in the service. Only the exact value `true`
+  enables it; anything else answers 400 before the body is read. Before turning
+  it on, get a privacy review. Built from Reddit's API description and never run
+  live. The chart sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait
@@ -1247,6 +1319,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else fails closed, and a
   create carrying it is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_PARTNERSHIP_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.partnerPageId` and `partnerInstagramUserId` (#1224): every
+  creative of a Meta create names a partner beside the connection's Page. The
+  caller also needs `global_marketing_ops`, because Meta may ask the partner
+  for permission. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying either is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_STORY_IMAGE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.variants[].storyImageAssetId` and `storyImageUrl` (#1167): a
   second image of a single-image Meta variant, shown in Stories. It cannot be
@@ -1261,6 +1341,20 @@ openssl rand -base64 32
   `true` enables it; anything else fails closed, and a create carrying one is
   refused with a 400 before any job exists. The chart sets it to `"false"`;
   enable it per-environment in the ArgoCD overlay.
+- `META_CALL_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `metaConfig.callPhoneNumber` (#1226): Meta ads on the leads objective whose
+  button calls that number, shown on phones in the one country the number is
+  from. Only the exact value `true` enables it; anything else fails closed, and
+  a create carrying one is refused with a 400 before any job exists. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_MESSAGE_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.messageApp` (#1228): Meta ads on the engagement objective
+  whose button opens a Messenger or Instagram chat, and the CONVERSATIONS and
+  LINK_CLICKS goals that come with it. Turn it on only once someone answers
+  the messages. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying one is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_AUDIENCE_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting` (#550): `ageMin`/`ageMax`,
   `genders`, `customAudiences`, `excludedCustomAudiences` and

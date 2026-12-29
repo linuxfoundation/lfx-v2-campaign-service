@@ -205,6 +205,18 @@ resume honours a per-ad deliberate-pause record whatever the flag says.
 one ad to a live Meta campaign's ad set; off, that endpoint is a 400. Its replace also needs
 `META_AD_PAUSE_ENABLED`.
 
+`META_AD_RULES_ENABLED` defaults to `"false"` (#1209) and opts a cluster in to creating, turning on or off and
+deleting the automated rules of one Meta campaign; off, those routes are a 400. Listing them is not gated. Before
+it is turned on, one rule must be created, turned off and deleted on a live ad account, and one with
+`cost_per_result` compared with Meta Ads Manager. Who changed a rule is in the
+`platform_action_log` table, not in the logs.
+
+`META_LEADS_ENABLED` defaults to `"false"` (#1210) and opts a cluster in to `list-meta-leads`, which returns the
+personal data people sent through a Meta campaign's Instant Forms to a caller with `global_marketing_ops`. Off, the
+route is a 400. Before it is turned on, the Meta connection needs `leads_retrieval`, and one read must be compared
+with Meta's own download, consent boxes included. Who read the leads of which campaign is in the
+`platform_action_log` table; the log holds the campaign, range and count, not the person.
+
 `META_AD_DRAFT_PREVIEW_ENABLED` defaults to `"false"` (#1185) and opts a cluster in to
 `preview-meta-ad-draft`, Meta's preview of an ad before it is created; off, that endpoint is a 400. It
 creates no ad, but uploads a stored image to the ad account's image library.
@@ -234,6 +246,9 @@ multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative
 `META_ADVANTAGE_PLACEMENTS_ENABLED` defaults to `"false"` (#1037). On, `metaConfig.advantagePlacements:
 true` sends the ad set without placement fields, so Meta chooses; off, it is a 400.
 
+`META_GRAPH_V27_ENABLED` defaults to `"false"` (#1223). On, every Meta call uses Graph API v27.0 instead of v25.0,
+which Meta ends for the Marketing API on 23 February 2027. It must be on everywhere, or v27.0 the default, before then.
+
 `META_MORE_PLACEMENTS_ENABLED` defaults to `"false"` (#1145). On, `metaConfig.placements` also takes the
 remaining Facebook and Instagram placements and Threads; off, naming one, `true` or `false`, is a 400.
 
@@ -255,6 +270,32 @@ Off, such a create is refused with a 400 before any job exists.
 never be deleted. Off, it answers 400 before the body is read. Only exactly `"true"` enables it. It
 needs `global_marketing_ops`, checked at the gateway and in the service. Built from Meta's docs and
 never run live.
+
+`META_AUDIENCE_CREATE_ENABLED` defaults to `"false"` (#1207) and gates the Meta custom audience create
+(`POST .../meta-ads/custom-audience-creations`) on the same terms: a 400 before the body is read while off,
+only exactly `"true"` enables it, `global_marketing_ops` at the gateway and in the service. Never run live.
+
+`META_CONVERSION_EVENTS_ENABLED` defaults to `"false"` (#1211) and gates sending website conversions to Meta
+(`POST .../meta-ads/conversion-events`) on the same terms. It sends data about people to Meta. Before it is turned on:
+a privacy review, and one event sent and seen in Meta Events Manager. Who sent events, and to which pixel, is in the
+`platform_action_log` table, not in the logs. A
+`test_event_code` is not a dry run: Meta still uses the event for targeting and measurement. So make that event a custom
+name with no value, to a pixel no campaign optimizes for. Never run live.
+
+`REDDIT_CONVERSION_EVENTS_ENABLED` defaults to `"false"` (#1213) and gates sending website conversions to Reddit
+(`POST .../reddit-ads/conversion-events`) on the same terms. It sends data about people to Reddit. Before it is turned
+on: a privacy review; a Reddit connection with the `adsconversions` scope (the recorded one is `adsread adsedit`, which
+Reddit answers with a 403); a check of how Reddit wants an email and a phone number written before hashing, which its
+API description does not say; and one event sent and seen in Reddit's Events Manager. Who sent events is in the
+`platform_action_log` table. Reddit does not say whether an event with a `test_id` counts, so make that event a
+custom name with no value, to a pixel no campaign optimizes for. Never run live.
+
+`REDDIT_CUSTOMER_LISTS_ENABLED` defaults to `"false"` (#1214) and gates making a Reddit customer list and changing who is
+on one (`POST .../reddit-ads/customer-lists` and `.../customer-list-changes`) on the same terms. A change sends hashed
+emails to Reddit. Before it is turned on: a privacy review; a check of how Reddit wants an email written before hashing;
+and one empty list made and seen in the picker read. Who made or changed a list, and so who confirmed consent for an
+add, is in the `platform_action_log` table. The flag gates removals too: once a list holds people, turning it
+off means taking people off in Reddit Ads Manager. Never run live.
 
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a
@@ -287,6 +328,20 @@ before any job exists. See
 
 `META_BOOST_INSTAGRAM_ENABLED` is the same kind of gate, defaulting to `"false"` (#1202): it opts a cluster in to
 `boostInstagramMedia` with that format, an existing Instagram post, and does not need the flag above. The field also needs `global_marketing_ops`.
+
+`META_PARTNERSHIP_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1224): it opts a cluster in to
+`metaConfig.partnerPageId` and `partnerInstagramUserId`, a partner named on every creative. Both also need
+`global_marketing_ops`.
+
+`META_CALL_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1226): it opts a cluster in to
+`metaConfig.callPhoneNumber`, ads on the leads objective whose button calls that number. Off, a create carrying
+one is refused with a 400 before any job exists. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
+`META_MESSAGE_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1228): it opts a cluster in to
+`metaConfig.messageApp`, ads on the engagement objective whose button opens a Messenger or Instagram chat, and to
+the two goals that come with it. Off, a create carrying one is refused with a 400 before any job exists. Someone
+must answer the messages before it goes on. See [internal/platform/meta](../code/internal-platform-meta.md).
 
 `META_STORY_IMAGE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1167): it opts a cluster in to
 `metaConfig.variants[].storyImageAssetId` and `storyImageUrl`, a second image shown in Stories. Off, a create
@@ -678,6 +733,10 @@ else changes.
 `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` defaults to `"false"` (#1066) and gates
 `linkedInConfig.campaignGroupId` and the `linkedin-ads/campaign-groups` picker. Off, a create
 naming a group is refused with a 400 before a job exists and the picker answers 400.
+
+`REDDIT_TEXT_ADS_ENABLED` defaults to `"false"` (#1215) and gates `redditConfig.textBody`, one Reddit text (free-form) ad.
+The post shape has never been sent live, so a paused create comes first. Only exactly `"true"` enables it; off, a create
+naming it is refused with a 400 before a job exists. Not role-gated.
 
 `LINKEDIN_ADS_CAROUSEL_ENABLED` defaults to `"false"` (#665) and gates `linkedInConfig.format`
 `"carousel"` with `linkedInConfig.carouselCards` and `carouselIntroText`: a CAROUSEL campaign whose

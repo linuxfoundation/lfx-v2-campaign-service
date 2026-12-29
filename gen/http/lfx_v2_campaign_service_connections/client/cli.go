@@ -3212,6 +3212,373 @@ func BuildCreateMetaAdsLeadFormPayload(lfxV2CampaignServiceConnectionsCreateMeta
 	return v, nil
 }
 
+// BuildCreateMetaAdsCustomAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections create-meta-ads-custom-audience endpoint
+// from CLI flags.
+func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody *string, lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID *string, lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken *string) (*lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload, error) {
+	var err error
+	var body CreateMetaAdsCustomAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"kind\": \"website\",\n      \"name\": \"KubeCon site visitors, 90 days\",\n      \"pixel_id\": \"1234567890123456\",\n      \"project_id\": \"cncf\",\n      \"retention_days\": 90,\n      \"url_contains\": [\n         \"events.linuxfoundation.org/kubecon\"\n      ]\n   }'")
+		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
+		if !(body.Kind == "website" || body.Kind == "page" || body.Kind == "instagram" || body.Kind == "lead_form" || body.Kind == "lookalike") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", body.Kind, []any{"website", "page", "instagram", "lead_form", "lookalike"}))
+		}
+		if body.RetentionDays != nil {
+			if *body.RetentionDays < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 1, true))
+			}
+			if *body.RetentionDays > 730 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.retention_days", *body.RetentionDays, 730, false))
+			}
+		}
+		if len(body.URLContains) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_contains", body.URLContains, len(body.URLContains), 10, false))
+		}
+		if body.Event != nil {
+			if !(*body.Event == "page_engaged" || *body.Event == "page_visited" || *body.Event == "page_post_interaction" || *body.Event == "page_cta_clicked" || *body.Event == "page_messaged" || *body.Event == "page_or_post_save" || *body.Event == "ig_business_profile_all" || *body.Event == "ig_business_profile_visit" || *body.Event == "ig_business_profile_engaged" || *body.Event == "ig_user_messaged_business" || *body.Event == "ig_business_profile_ad_saved" || *body.Event == "lead_generation_opened" || *body.Event == "lead_generation_dropoff" || *body.Event == "lead_generation_submitted") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.event", *body.Event, []any{"page_engaged", "page_visited", "page_post_interaction", "page_cta_clicked", "page_messaged", "page_or_post_save", "ig_business_profile_all", "ig_business_profile_visit", "ig_business_profile_engaged", "ig_user_messaged_business", "ig_business_profile_ad_saved", "lead_generation_opened", "lead_generation_dropoff", "lead_generation_submitted"}))
+			}
+		}
+		if body.RatioPercent != nil {
+			if *body.RatioPercent < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 1, true))
+			}
+			if *body.RatioPercent > 20 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 20, false))
+			}
+		}
+		if body.StartingRatioPercent != nil {
+			if *body.StartingRatioPercent < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 1, true))
+			}
+			if *body.StartingRatioPercent > 19 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.starting_ratio_percent", *body.StartingRatioPercent, 19, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateMetaAdsCustomAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateMetaAdsCustomAudiencePayload{
+		Name:                 body.Name,
+		Description:          body.Description,
+		Kind:                 body.Kind,
+		RetentionDays:        body.RetentionDays,
+		PixelID:              body.PixelID,
+		Event:                body.Event,
+		InstagramUserID:      body.InstagramUserID,
+		LeadFormID:           body.LeadFormID,
+		OriginAudienceID:     body.OriginAudienceID,
+		RatioPercent:         body.RatioPercent,
+		StartingRatioPercent: body.StartingRatioPercent,
+	}
+	if body.URLContains != nil {
+		v.URLContains = make([]string, len(body.URLContains))
+		for i, val := range body.URLContains {
+			v.URLContains[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildSendMetaAdsConversionEventsPayload builds the payload for the
+// lfx-v2-campaign-service-connections send-meta-ads-conversion-events endpoint
+// from CLI flags.
+func BuildSendMetaAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody *string, lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID *string, lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken *string) (*lfxv2campaignserviceconnections.SendMetaAdsConversionEventsPayload, error) {
+	var err error
+	var body SendMetaAdsConversionEventsRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consent_confirmed\": true,\n      \"events\": [\n         {\n            \"client_user_agent\": \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)\",\n            \"currency\": \"USD\",\n            \"event_id\": \"registration-48213\",\n            \"event_name\": \"CompleteRegistration\",\n            \"event_source_url\": \"https://events.linuxfoundation.org/kubecon/register/thanks\",\n            \"event_time\": \"2026-12-29T10:15:00Z\",\n            \"fbp\": \"fb.1.1558571054389.1098115397\",\n            \"value\": 599\n         }\n      ],\n      \"pixel_id\": \"1234567890123456\",\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.Events == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("events", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", body.PixelID, "^[0-9]+$"))
+		if utf8.RuneCountInString(body.PixelID) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.pixel_id", body.PixelID, utf8.RuneCountInString(body.PixelID), 20, false))
+		}
+		if body.TestEventCode != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.test_event_code", *body.TestEventCode, "^[A-Za-z0-9_-]+$"))
+			if utf8.RuneCountInString(*body.TestEventCode) > 50 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.test_event_code", *body.TestEventCode, utf8.RuneCountInString(*body.TestEventCode), 50, false))
+			}
+		}
+		if len(body.Events) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 1, true))
+		}
+		if len(body.Events) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 200, false))
+		}
+		for _, e := range body.Events {
+			if e != nil {
+				if err2 := validateMetaAdsConversionEventRequestBody(e, "body.events[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSendMetaAdsConversionEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SendMetaAdsConversionEventsPayload{
+		PixelID:          body.PixelID,
+		ConsentConfirmed: body.ConsentConfirmed,
+		TestEventCode:    body.TestEventCode,
+	}
+	if body.Events != nil {
+		v.Events = make([]*lfxv2campaignserviceconnections.MetaAdsConversionEvent, len(body.Events))
+		for i, val := range body.Events {
+			if val == nil {
+				v.Events[i] = nil
+				continue
+			}
+			v.Events[i] = marshalMetaAdsConversionEventRequestBodyToLfxv2campaignserviceconnectionsMetaAdsConversionEvent(val)
+		}
+	} else {
+		v.Events = []*lfxv2campaignserviceconnections.MetaAdsConversionEvent{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildSendRedditAdsConversionEventsPayload builds the payload for the
+// lfx-v2-campaign-service-connections send-reddit-ads-conversion-events
+// endpoint from CLI flags.
+func BuildSendRedditAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody *string, lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID *string, lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken *string) (*lfxv2campaignserviceconnections.SendRedditAdsConversionEventsPayload, error) {
+	var err error
+	var body SendRedditAdsConversionEventsRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consent_confirmed\": true,\n      \"events\": [\n         {\n            \"click_id\": \"3184742045291813272\",\n            \"currency\": \"USD\",\n            \"event_id\": \"registration-48213\",\n            \"event_source_url\": \"https://events.linuxfoundation.org/kubecon/register/thanks\",\n            \"event_time\": \"2026-12-29T10:15:00Z\",\n            \"item_count\": 1,\n            \"tracking_type\": \"SIGN_UP\",\n            \"value\": 599\n         }\n      ],\n      \"pixel_id\": \"t2_123456\",\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.Events == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("events", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", body.PixelID, "^[A-Za-z0-9_]+$"))
+		if utf8.RuneCountInString(body.PixelID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.pixel_id", body.PixelID, utf8.RuneCountInString(body.PixelID), 64, false))
+		}
+		if body.TestID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.test_id", *body.TestID, "^[A-Za-z0-9_.-]+$"))
+			if utf8.RuneCountInString(*body.TestID) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.test_id", *body.TestID, utf8.RuneCountInString(*body.TestID), 100, false))
+			}
+		}
+		if len(body.Events) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 1, true))
+		}
+		if len(body.Events) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 200, false))
+		}
+		for _, e := range body.Events {
+			if e != nil {
+				if err2 := validateRedditAdsConversionEventRequestBody(e, "body.events[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SendRedditAdsConversionEventsPayload{
+		PixelID:          body.PixelID,
+		ConsentConfirmed: body.ConsentConfirmed,
+		TestID:           body.TestID,
+	}
+	if body.Events != nil {
+		v.Events = make([]*lfxv2campaignserviceconnections.RedditAdsConversionEvent, len(body.Events))
+		for i, val := range body.Events {
+			if val == nil {
+				v.Events[i] = nil
+				continue
+			}
+			v.Events[i] = marshalRedditAdsConversionEventRequestBodyToLfxv2campaignserviceconnectionsRedditAdsConversionEvent(val)
+		}
+	} else {
+		v.Events = []*lfxv2campaignserviceconnections.RedditAdsConversionEvent{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildCreateRedditAdsCustomerListPayload builds the payload for the
+// lfx-v2-campaign-service-connections create-reddit-ads-customer-list endpoint
+// from CLI flags.
+func BuildCreateRedditAdsCustomerListPayload(lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody *string, lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID *string, lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken *string) (*lfxv2campaignserviceconnections.CreateRedditAdsCustomerListPayload, error) {
+	var err error
+	var body CreateRedditAdsCustomerListRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"name\": \"KubeCon NA registrants\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.name", body.Name, "^[^@]*$"))
+		if utf8.RuneCountInString(body.Name) < 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 3, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateRedditAdsCustomerListPayload{
+		Name: body.Name,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildChangeRedditAdsCustomerListPayload builds the payload for the
+// lfx-v2-campaign-service-connections change-reddit-ads-customer-list endpoint
+// from CLI flags.
+func BuildChangeRedditAdsCustomerListPayload(lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody *string, lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID *string, lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken *string) (*lfxv2campaignserviceconnections.ChangeRedditAdsCustomerListPayload, error) {
+	var err error
+	var body ChangeRedditAdsCustomerListRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"action\": \"ADD\",\n      \"audience_id\": \"ca.129482487242828\",\n      \"consent_confirmed\": true,\n      \"hashed_emails\": [\n         \"f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79\"\n      ],\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.HashedEmails == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("hashed_emails", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.audience_id", body.AudienceID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(body.AudienceID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.audience_id", body.AudienceID, utf8.RuneCountInString(body.AudienceID), 64, false))
+		}
+		if !(body.Action == "ADD" || body.Action == "REMOVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", body.Action, []any{"ADD", "REMOVE"}))
+		}
+		if len(body.HashedEmails) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_emails", body.HashedEmails, len(body.HashedEmails), 1, true))
+		}
+		if len(body.HashedEmails) > 2500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_emails", body.HashedEmails, len(body.HashedEmails), 2500, false))
+		}
+		for _, e := range body.HashedEmails {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_emails[*]", e, "^[0-9a-f]{64}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ChangeRedditAdsCustomerListPayload{
+		AudienceID:       body.AudienceID,
+		Action:           body.Action,
+		ConsentConfirmed: body.ConsentConfirmed,
+	}
+	if body.HashedEmails != nil {
+		v.HashedEmails = make([]string, len(body.HashedEmails))
+		for i, val := range body.HashedEmails {
+			v.HashedEmails[i] = val
+		}
+	} else {
+		v.HashedEmails = []string{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

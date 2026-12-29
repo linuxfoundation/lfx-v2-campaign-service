@@ -284,6 +284,9 @@ func newDispatcher(p model.Provider, be *backend, secrets *secretSet, hc *http.C
 		return dispatch.NewLinkedInDispatcher(conns, enc, opts...), nil
 	case model.ProviderMetaAds:
 		opts := []meta.Option{meta.WithHTTPClient(hc)}
+		if os.Getenv(constants.EnvMetaGraphV27Enabled) == "true" {
+			opts = append(opts, meta.WithGraphV27())
+		}
 		if ep.api != "" {
 			opts = append(opts, meta.WithBaseURL(ep.api))
 		}

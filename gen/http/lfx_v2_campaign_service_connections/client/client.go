@@ -334,6 +334,26 @@ type Client struct {
 	// create-meta-ads-lead-form endpoint.
 	CreateMetaAdsLeadFormDoer goahttp.Doer
 
+	// CreateMetaAdsCustomAudience Doer is the HTTP client used to make requests to
+	// the create-meta-ads-custom-audience endpoint.
+	CreateMetaAdsCustomAudienceDoer goahttp.Doer
+
+	// SendMetaAdsConversionEvents Doer is the HTTP client used to make requests to
+	// the send-meta-ads-conversion-events endpoint.
+	SendMetaAdsConversionEventsDoer goahttp.Doer
+
+	// SendRedditAdsConversionEvents Doer is the HTTP client used to make requests
+	// to the send-reddit-ads-conversion-events endpoint.
+	SendRedditAdsConversionEventsDoer goahttp.Doer
+
+	// CreateRedditAdsCustomerList Doer is the HTTP client used to make requests to
+	// the create-reddit-ads-customer-list endpoint.
+	CreateRedditAdsCustomerListDoer goahttp.Doer
+
+	// ChangeRedditAdsCustomerList Doer is the HTTP client used to make requests to
+	// the change-reddit-ads-customer-list endpoint.
+	ChangeRedditAdsCustomerListDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -546,6 +566,11 @@ func NewClient(
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		EstimateMetaAdsAudienceDoer:                 doer,
 		CreateMetaAdsLeadFormDoer:                   doer,
+		CreateMetaAdsCustomAudienceDoer:             doer,
+		SendMetaAdsConversionEventsDoer:             doer,
+		SendRedditAdsConversionEventsDoer:           doer,
+		CreateRedditAdsCustomerListDoer:             doer,
+		ChangeRedditAdsCustomerListDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2501,6 +2526,131 @@ func (c *Client) CreateMetaAdsLeadForm() goa.Endpoint {
 		resp, err := c.CreateMetaAdsLeadFormDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateMetaAdsCustomAudience returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-meta-ads-custom-audience server.
+func (c *Client) CreateMetaAdsCustomAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateMetaAdsCustomAudienceRequest(c.encoder)
+		decodeResponse = DecodeCreateMetaAdsCustomAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateMetaAdsCustomAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateMetaAdsCustomAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-custom-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SendMetaAdsConversionEvents returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// send-meta-ads-conversion-events server.
+func (c *Client) SendMetaAdsConversionEvents() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSendMetaAdsConversionEventsRequest(c.encoder)
+		decodeResponse = DecodeSendMetaAdsConversionEventsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSendMetaAdsConversionEventsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SendMetaAdsConversionEventsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-meta-ads-conversion-events", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SendRedditAdsConversionEvents returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events server.
+func (c *Client) SendRedditAdsConversionEvents() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSendRedditAdsConversionEventsRequest(c.encoder)
+		decodeResponse = DecodeSendRedditAdsConversionEventsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSendRedditAdsConversionEventsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SendRedditAdsConversionEventsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-reddit-ads-conversion-events", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateRedditAdsCustomerList returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-reddit-ads-customer-list server.
+func (c *Client) CreateRedditAdsCustomerList() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateRedditAdsCustomerListRequest(c.encoder)
+		decodeResponse = DecodeCreateRedditAdsCustomerListResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateRedditAdsCustomerListRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateRedditAdsCustomerListDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-reddit-ads-customer-list", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeRedditAdsCustomerList returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// change-reddit-ads-customer-list server.
+func (c *Client) ChangeRedditAdsCustomerList() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeRedditAdsCustomerListRequest(c.encoder)
+		decodeResponse = DecodeChangeRedditAdsCustomerListResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeRedditAdsCustomerListRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeRedditAdsCustomerListDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "change-reddit-ads-customer-list", err)
 		}
 		return decodeResponse(resp)
 	}

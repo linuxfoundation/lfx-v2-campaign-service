@@ -36,6 +36,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/lfevents"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/llm"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/snowflake"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
@@ -62,6 +63,9 @@ type readinessSetter interface {
 }
 type backendSetter interface {
 	SetBackend(domain.ConnectionRepository, domain.Encryptor)
+	// SetPlatformActionRepo binds the record of who asked for a sensitive platform action (#1211); unbound,
+	// those actions answer 503. Both startup paths bind it through bindConnectionLiveBackends.
+	SetPlatformActionRepo(domain.PlatformActionRepository)
 	// SetOrchestrator injects the orchestrator for account-listing operations.
 	// Called by the container after the orchestrator is constructed.
 	SetOrchestrator(*service.Orchestrator)
@@ -92,6 +96,8 @@ type briefBackendSetter interface {
 	// SetEmailConfigBackend is here for the same reason: the email configuration's five routes
 	// answer 503 while its repository is nil, and a cold-started pod must not leave them dead.
 	SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences)
+	// SetPlatformActionRepo likewise: unbound, every action that must be recorded answers 503.
+	SetPlatformActionRepo(domain.PlatformActionRepository)
 
 	// SetEmailReferenceSource is on this interface for the same reason SetCreativeAssetRepo is:
 	// the reference lookup needs the connection repo, which is nil until the cold-start retry
@@ -558,6 +564,15 @@ func NewContainer(cfg *config.Config) (container *Container, err error) {
 // restart and starts the periodic recovery sweeper. Shared by the fast path (and,
 // once brief/orchestrator late-binding exists, reusable from the retry path).
 
+// metaOptions are the options of every Meta client the service builds: Graph API v27.0 where the
+// deployment opts in (#1223), the client's default version otherwise.
+func metaOptions() []meta.Option {
+	if os.Getenv(constants.EnvMetaGraphV27Enabled) != "true" {
+		return nil
+	}
+	return []meta.Option{meta.WithGraphV27()}
+}
+
 // registerDispatchers builds the per-provider PlatformDispatcher map from the
 // connection repo + encryptor. Adapters resolve+decrypt each project's connection
 // themselves. Called from BOTH the fast path and the cold-start retry path so the
@@ -577,7 +592,7 @@ func registerDispatchers(repo *postgres.ConnectionRepo, enc domain.Encryptor, au
 	// dispatch tests that create no asset-backed variants stay unchanged, and so BOTH call
 	// sites of registerDispatchers (fast path and cold-start retry) get the binding from one
 	// statement — the same reasoning that put the brief repos behind bindBriefLiveBackends.
-	metaDispatcher := dispatch.NewMetaDispatcher(repo, enc)
+	metaDispatcher := dispatch.NewMetaDispatcher(repo, enc, metaOptions()...)
 	// Guard on the CONCRETE pointer, not inside SetCreativeAssetRepo: passing a nil
 	// *postgres.CreativeAssetRepo into an interface parameter yields a NON-nil interface
 	// holding a nil pointer, so the callee's `r == nil` check cannot see it. Left unguarded,
@@ -1058,6 +1073,11 @@ func startArchivedAssetRetention(orch *service.Orchestrator, pool *postgres.Pool
 	orch.StartArchivedAssetRetentionSweeper()
 }
 
+// startPlatformActionRetention starts the sweeper that deletes old platform_action_log rows (#1209), for both live paths.
+func startPlatformActionRetention(orch *service.Orchestrator, pool *postgres.Pool) {
+	orch.StartPlatformActionRetentionSweeper(postgres.NewPlatformActionRepo(pool))
+}
+
 // logMissingDispatchers warns about providers that have no adapter yet — those channels
 // record jobs that finish "failed" with "no dispatcher registered".
 //
@@ -1137,11 +1157,20 @@ func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool
 	// The email configuration reads HubSpot through the wizard's resolver bound just above and
 	// the audience builder's explorer, which it fetches per call (it may bind after this).
 	bb.SetEmailConfigBackend(postgres.NewEmailConfigRepo(pool), explore)
+	bb.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
+}
+
+// bindConnectionLiveBackends binds the connection service's pool-backed repositories, on both startup paths.
+func bindConnectionLiveBackends(b backendSetter, pool *postgres.Pool, repo domain.ConnectionRepository, enc domain.Encryptor) {
+	b.SetPlatformActionRepo(postgres.NewPlatformActionRepo(pool))
+	b.SetBackend(repo, enc)
 }
 
 func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, cfg *config.Config) {
 	repo := postgres.NewConnectionRepo(pool)
-	c.Connections = c.newConnectionService(repo, enc)
+	connections := c.newConnectionService(nil, enc)
+	bindConnectionLiveBackends(connections, pool, repo, enc)
+	c.Connections = connections
 	briefRepo := postgres.NewBriefRepo(pool)
 	campaignRepo := postgres.NewCampaignRepo(pool)
 	jobRepo := postgres.NewJobRepo(pool)
@@ -1205,6 +1234,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// creative_assets is never pruned by any request: delete the assets of briefs archived
 	// longer than domain.ArchivedBriefAssetRetention (#171), on the same sweeper lifetime.
 	startArchivedAssetRetention(orch, pool)
+	startPlatformActionRetention(orch, pool)
 
 	// Drain the index outbox: rows co-committed with their resource whose publish never
 	// landed. Without this a dropped message is lost, and a terminal write (archiving a
@@ -1231,7 +1261,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			c.setPool(pool)
 			// Late-bind the connection service.
 			connRepo := postgres.NewConnectionRepo(pool)
-			b.SetBackend(connRepo, enc)
+			bindConnectionLiveBackends(b, pool, connRepo, enc)
 			// Late-bind the brief service (repos + orchestrator) so brief/job routes go
 			// live, and run the stuck-job recovery + start the periodic sweeper — the
 			// same work wireLiveBackends does on the fast path.
@@ -1300,6 +1330,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			orch.SetJobRetention(cfg.CampaignJobRetention)
 			orch.StartJobRetentionSweeper()
 			startArchivedAssetRetention(orch, pool)
+			startPlatformActionRetention(orch, pool)
 
 			// Same relay as the fast path (see wireLiveBackends). Written under c.mu: this runs
 			// on the init goroutine while Close may be reading the field concurrently.

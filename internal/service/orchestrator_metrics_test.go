@@ -25,6 +25,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -495,6 +496,38 @@ func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, mo
 		return nil, true, d.err
 	}
 	return &model.MetaLeadForms{Forms: []model.MetaLeadForm{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateMetaCustomAudience(context.Context, string, model.Provider, meta.CustomAudienceSpec) (*model.MetaCustomAudienceCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaCustomAudienceCreated{ID: "1"}, true, nil
+}
+
+func (d upstreamCapableDispatcher) SendMetaConversionEvents(context.Context, string, model.Provider, meta.ConversionEventsSpec) (*model.MetaConversionEventsSent, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaConversionEventsSent{Sent: 1, Received: 1}, true, nil
+}
+
+func (d upstreamCapableDispatcher) SendRedditConversionEvents(context.Context, string, model.Provider, reddit.ConversionEventsSpec) (*model.RedditConversionEventsSent, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditConversionEventsSent{Sent: 1}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateRedditCustomerList(context.Context, string, model.Provider, string) (*model.RedditRetargetingAudience, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditRetargetingAudience{ID: "1"}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ChangeRedditCustomerList(context.Context, string, model.Provider, reddit.CustomerListChange) (string, bool, error) {
+	return "t2_a", true, d.err
 }
 
 func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
@@ -1112,6 +1145,28 @@ func (d upstreamCapableDispatcher) AddMetaAd(context.Context, string, model.Prov
 	return &model.MetaAdAddResult{Status: "PAUSED"}, nil
 }
 
+// The four Meta automated rule calls (#1209), for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaRules(context.Context, string, model.Provider, *model.Campaign) ([]model.MetaRule, error) {
+	return nil, d.err
+}
+
+func (d upstreamCapableDispatcher) CreateMetaRule(context.Context, string, model.Provider, *model.Campaign, meta.RuleSpec) (string, error) {
+	return "1", d.err
+}
+
+func (d upstreamCapableDispatcher) SetMetaRuleStatus(context.Context, string, model.Provider, *model.Campaign, string, string) (string, error) {
+	return model.MetaRuleApplied, d.err
+}
+
+func (d upstreamCapableDispatcher) DeleteMetaRule(context.Context, string, model.Provider, *model.Campaign, string) error {
+	return d.err
+}
+
+// ReadMetaLeads implements the Meta lead read (#1210) for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaLeads(context.Context, string, model.Provider, *model.Campaign, meta.LeadRange) ([]model.MetaLead, error) {
+	return nil, d.err
+}
+
 // AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
 func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
 	if d.err != nil {
@@ -1351,6 +1406,46 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateLinkedInLeadForm,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
+				return err
+			},
+		},
+		{
+			name: "create meta custom audience",
+			op:   opCreateMetaCustomAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateMetaCustomAudience(ctx, "p1", platform, meta.CustomAudienceSpec{})
+				return err
+			},
+		},
+		{
+			name: "send meta conversion events",
+			op:   opSendMetaConversionEvents,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SendMetaConversionEvents(ctx, "p1", platform, meta.ConversionEventsSpec{})
+				return err
+			},
+		},
+		{
+			name: "send reddit conversion events",
+			op:   opSendRedditConversionEvents,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SendRedditConversionEvents(ctx, "p1", platform, reddit.ConversionEventsSpec{})
+				return err
+			},
+		},
+		{
+			name: "create reddit customer list",
+			op:   opCreateRedditCustomerList,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateRedditCustomerList(ctx, "p1", platform, "KubeCon")
+				return err
+			},
+		},
+		{
+			name: "change reddit customer list",
+			op:   opChangeRedditCustomerList,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeRedditCustomerList(ctx, "p1", platform, reddit.CustomerListChange{})
 				return err
 			},
 		},
@@ -1830,6 +1925,46 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opAddMetaAd,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.AddMetaAd(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.MetaAdAdd{})
+				return err
+			},
+		},
+		{
+			name: "read meta rules",
+			op:   opReadMetaRules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaRules(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "create meta rule",
+			op:   opCreateMetaRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateMetaRule(ctx, "p1", platform, campaign, meta.RuleSpec{})
+				return err
+			},
+		},
+		{
+			name: "set meta rule status",
+			op:   opSetMetaRuleStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SetMetaRuleStatus(ctx, "p1", platform, campaign, "1", meta.RuleStatusDisabled)
+				return err
+			},
+		},
+		{
+			name: "delete meta rule",
+			op:   opDeleteMetaRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				err := o.DeleteMetaRule(ctx, "p1", platform, campaign, "1")
+				return err
+			},
+		},
+		{
+			name: "read meta leads",
+			op:   opReadMetaLeads,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaLeads(ctx, "p1", platform, campaign, meta.LeadRange{})
 				return err
 			},
 		},

@@ -1007,6 +1007,9 @@ var (
 	// never contacted; mapped to 400.
 	ErrMetaAdSetsUnsupported = errors.New("ad-set operations are not supported for this platform")
 
+	// ErrMetaLeadsUnsupported indicates a lead read (#1210) for a platform without one. Mapped to 400.
+	ErrMetaLeadsUnsupported = errors.New("leads can be read for Meta campaigns only")
+
 	// ErrMetaAdSetInvalid indicates an ad set id that cannot name a Meta ad set (not a canonical
 	// numeric id). Refused before any connection work; mapped to 400.
 	ErrMetaAdSetInvalid = errors.New("not a valid meta ad set id")
@@ -1070,6 +1073,16 @@ var (
 	// activating the campaign would let it serve, so nothing is written; mapped to 409. The operator
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
+
+	// The automated rules of a Meta campaign (#1209): a platform without them, a malformed rule id, a rule
+	// not limited to the campaign, one that does more than pause, a name in use, and too many rules.
+	ErrMetaRulesUnsupported = errors.New("automated rules are supported for Meta campaigns only")
+	ErrMetaRuleInvalid      = errors.New("the meta rule id is not valid")
+	ErrMetaRuleNotOwned     = errors.New("the meta rule is not limited to this campaign")
+	ErrMetaRuleDeleted      = errors.New("the meta rule is already deleted")
+	ErrMetaRuleNotPausing   = errors.New("the meta rule does more than pause")
+	ErrMetaRuleNameTaken    = errors.New("the campaign already has a meta rule with this name")
+	ErrMetaRuleLimit        = errors.New("the campaign already has as many meta rules as this service adds")
 
 	// ErrMetaAdAddUnsupported indicates add-meta-ad (#1105) on a platform whose dispatcher cannot add
 	// an ad. Mapped to 400.

@@ -301,6 +301,9 @@ into the drain budget. Both run on every replica with no leader election.
   costs disk, never correctness — and the goroutine keeps running rather than exiting
   on the first transient error. See the postgres concept for why only terminal
   statuses are eligible and why they are an allow-list.
+- `StartPlatformActionRetentionSweeper` (hourly, #1209) deletes `platform_action_log` rows
+  older than `domain.PlatformActionRetention` (365 days, a constant), at most 1,000 a pass, on both
+  wiring paths. A failed pass is logged and tried again on the next tick.
 - `StartArchivedAssetRetentionSweeper` (hourly, #171) deletes the creative assets of
   briefs archived more than `domain.ArchivedBriefAssetRetention` (90 days, a constant)
   ago, through `domain.ArchivedCreativeAssetPruner`, which the container binds to
@@ -2671,7 +2674,8 @@ ad-set strings unchanged. `classifyMetaAdSetError` has a `toggle_ad` verb mappin
 `META_AD_ADD_ENABLED` is exactly `"true"`, and a `replaces_ad_id` without `activate` or while
 `META_AD_PAUSE_ENABLED` is off. If-Match and the claim are as on the per-ad lever. The brief must be
 approved, as at create (400), and is confirmed again under the claim, on the claim's own connection
-(`ConfirmBriefApprovedUnderClaim`, 409).
+(`ConfirmBriefApprovedUnderClaim`, 409). A campaign whose create's result names a partner needs `global_marketing_ops`
+(`requireMetaAdAddPartnerRole`, #1224), checked before the claim.
 Adding writes nothing to the row; it is checked again at the claimed version before success is reported,
 and a row that moved is a 409 saying the ad WAS added.
 
@@ -2680,6 +2684,29 @@ confirmed ACTIVE, so that lever records the deliberate pause; its failure keeps 
 prefixed with the new ad's id (`replacePauseErr`, shared with the LinkedIn add). `metaAdAddWriteErr`
 answers every Meta failure after the first write with a 503 naming what exists; an unconfirmed one holds the
 claim for the cooldown.
+
+## Meta automated rules (`meta_ad_rules.go`, #1209)
+
+`list-meta-rules`, `create-meta-rule`, `set-meta-rule-status` and `delete-meta-rule` go through the optional
+`MetaRuleManager` (`Orchestrator.metaRuleManager`, ops `read_meta_rules`, `create_meta_rule`, `set_meta_rule_status`,
+`delete_meta_rule`, 30 s). The three writes are a 400 unless `META_AD_RULES_ENABLED` is exactly `"true"`. They change
+nothing on the campaign or its row, so there is no If-Match and no claim. `classifyMetaRuleError` maps the rule
+sentinels and `*model.MetaRuleWriteError`: unconfirmed is a 503 that says so, a refused create is a 400 with Meta's
+codes, any other refusal a 503. Each write is recorded first in `platform_action_log` with the caller's username
+(`beginPlatformAction`, `platform_action.go`); if it cannot be, the write is a 503 and nothing is sent. The outcome is
+filled in afterwards, best effort, and the username never reaches a log line. The rest is `classifyMetaAdSetError`'s (`read_rules`, `change_rule`). See
+[Meta ad sets](../architecture/meta-ad-sets.md).
+
+## Meta leads (`meta_leads.go`, #1210)
+
+`list-meta-leads` returns personal data. In order: `META_LEADS_ENABLED` (400), the range (400), the
+`global_marketing_ops` check (403, or 503 when it cannot be made; the gateway admits `campaign_manager` to every
+briefs route, so this check is the one that counts), then the campaign row, the record of who asked in
+`platform_action_log` (503 when it cannot be written, and Meta is not called) and the optional `MetaLeadReader`
+(`read_meta_leads`, 90 s). Only the number of leads and the range are logged, and the response carries `Cache-Control: no-store`.
+`classifyMetaLeadsError` turns too many leads or ads into a 409, a timeout into its own 503, and words the ownership
+refusals for leads; the rest is `classifyMetaAdSetError`'s
+(`read_leads`). See [Meta ad sets](../architecture/meta-ad-sets.md).
 
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
@@ -3328,6 +3355,48 @@ checked), then `meta.NormalizeLeadFormSpec` (400, a null list element included).
 `meta.LeadFormNotCreatedError` is a 400 when Meta refused the read, else a 503, both saying no form was
 created; an unconfirmed outcome is a 503 saying the form may exist and to check `list-meta-lead-forms`; a
 definite refusal is a 400 with only Meta's status and codes. From Meta's docs, never run live.
+
+## Meta custom audience create (`meta_custom_audience_create.go`, #1207)
+
+`CreateMetaAdsCustomAudience` serves `POST .../meta-ads/custom-audience-creations` through the
+`MetaCustomAudienceCreator` dispatcher capability (`Orchestrator.CreateMetaCustomAudience`, 30 s, recorded as
+`create_meta_custom_audience`). The order and the error mapping are the Instant Form create's above, with the
+`META_AUDIENCE_CREATE_ENABLED` gate, `meta.NormalizeCustomAudienceSpec` and
+`meta.CustomAudienceNotCreatedError`. A blank optional text or an explicit 0 is a 400, not an omitted field.
+
+## Meta conversion events (`meta_conversion_events.go`, #1211)
+
+`SendMetaAdsConversionEvents` serves `POST .../meta-ads/conversion-events` through the `MetaConversionEventSender`
+dispatcher capability (`Orchestrator.SendMetaConversionEvents`, 30 s, recorded as `send_meta_conversion_events`). The
+order is the custom audience create's above, with the `META_CONVERSION_EVENTS_ENABLED` gate, then `consent_confirmed`
+(400 unless true), then `meta.NormalizeConversionEvents`, then the record of who asked in `platform_action_log` (503 when
+it cannot be written, and Meta is not called). A refusal by Meta is recorded as `unconfirmed`, because Meta still takes
+the valid events of a refused request. An unconfirmed send (503) and a refusal by Meta (400) both say
+to send the same events again with the same `event_id` values. The log line holds the project, account, pixel and
+counts, never anything from an event; it is a warning when Meta received fewer than were sent.
+
+## Reddit conversion events (`reddit_conversion_events.go`, #1213)
+
+`SendRedditAdsConversionEvents` serves `POST .../reddit-ads/conversion-events` through the
+`RedditConversionEventSender` dispatcher capability (`Orchestrator.SendRedditConversionEvents`, 45 s, recorded as
+`send_reddit_conversion_events`). The order is the Meta send's above, with the `REDDIT_CONVERSION_EVENTS_ENABLED` gate
+and `reddit.NormalizeConversionEvents`. In `platform_action_log` a refusal is `unconfirmed`, except a 401 or 403, which
+is `failed`. A refusal by Reddit is a 400 with its status and, when it gave one, the
+identifier-shaped reason; a 401 or 403 names the `adsconversions` permission instead. The log line holds the project,
+account, pixel and counts (`events_processed` -1 when Reddit named none), never anything from an event; it is a warning
+unless Reddit says it processed every event.
+
+## Reddit customer lists (`reddit_customer_lists.go`, #1214)
+
+`CreateRedditAdsCustomerList` serves `POST .../reddit-ads/customer-lists` and `ChangeRedditAdsCustomerList` serves
+`POST .../reddit-ads/customer-list-changes`, through the `RedditCustomerListManager` dispatcher capability (45 s each,
+recorded as `create_reddit_customer_list` and `change_reddit_customer_list`). Both check, in this order: the reserved
+scope, the `REDDIT_CUSTOMER_LISTS_ENABLED` gate, the `global_marketing_ops` role, then the input. `ADD` also needs
+`consent_confirmed`, checked before the hashes; `REMOVE` does not, so a person who withdraws can always be taken off.
+Last before Reddit, `platform_action_log` records who asked, an add and a removal as separate actions (503 when it cannot
+be written). A refused change is `unconfirmed` there, a refused create or a 401 or 403 is `failed`. A
+refusal by Reddit is a 400 with its status and, when it gave one, the identifier-shaped reason; a 401 or 403 names the
+`adsedit` permission instead. The log lines hold the project, account, list, action and count, never a hash or a list name.
 
 ## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
 

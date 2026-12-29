@@ -269,7 +269,8 @@ type AddMetaAdRequestBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Optional image stored for THIS brief (upload-creative-asset). With
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
-	// link ad, as at create.
+	// link ad, as at create; on a campaign whose ads open an Instagram chat one of
+	// the two is required (400, #1228).
 	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
 	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
 	// META_LEAD_FORM_MEDIA_ENABLED.
@@ -282,6 +283,33 @@ type AddMetaAdRequestBody struct {
 	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
 	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
+}
+
+// CreateMetaRuleRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// request body.
+type CreateMetaRuleRequestBody struct {
+	// The rule's name in Meta: 1-200 characters after trimming (this service's cap)
+	Name string `form:"name" json:"name" xml:"name"`
+	// What to pause, and what the conditions are measured on: the campaign, each
+	// ad set, or each ad
+	Level string `form:"level" json:"level" xml:"level"`
+	// The days the conditions look at. The day windows include today.
+	Window string `form:"window" json:"window" xml:"window"`
+	// How often Meta checks: every half hour, every hour, or daily at midnight in
+	// the ad account's time zone
+	Schedule string `form:"schedule" json:"schedule" xml:"schedule"`
+	// 1-5 conditions, all of which must hold. A metric and operator can be used
+	// once.
+	Conditions []*MetaRuleConditionInputRequestBody `form:"conditions" json:"conditions" xml:"conditions"`
+}
+
+// SetMetaRuleStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP request body.
+type SetMetaRuleStatusRequestBody struct {
+	// ENABLED or DISABLED
+	Status string `form:"status" json:"status" xml:"status"`
 }
 
 // ToggleRedditAdGroupStatusRequestBody is the type of the
@@ -2317,6 +2345,72 @@ type AddMetaAdResponseBody struct {
 	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
 	// nothing was replaced.
 	ReplacedOutcome *string `form:"replaced_outcome,omitempty" json:"replaced_outcome,omitempty" xml:"replaced_outcome,omitempty"`
+}
+
+// ListMetaRulesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body.
+type ListMetaRulesResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The Meta campaign id the rules are limited to
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The rules limited to this campaign, in Meta's order. Empty when there is
+	// none.
+	Rules []*MetaRuleResponseBody `form:"rules,omitempty" json:"rules,omitempty" xml:"rules,omitempty"`
+}
+
+// CreateMetaRuleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body.
+type CreateMetaRuleResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The rule's Meta id
+	RuleID *string `form:"rule_id,omitempty" json:"rule_id,omitempty" xml:"rule_id,omitempty"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+}
+
+// SetMetaRuleStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body.
+type SetMetaRuleStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The rule's Meta id
+	RuleID *string `form:"rule_id,omitempty" json:"rule_id,omitempty" xml:"rule_id,omitempty"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+}
+
+// DeleteMetaRuleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body.
+type DeleteMetaRuleResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The rule's Meta id
+	RuleID *string `form:"rule_id,omitempty" json:"rule_id,omitempty" xml:"rule_id,omitempty"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+}
+
+// ListMetaLeadsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body.
+type ListMetaLeadsResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The Meta campaign id the leads belong to
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Every lead in the range, ad by ad in Meta's order. Empty when there is none.
+	Leads []*MetaLeadResponseBody `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// When Meta was read (RFC3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
 }
 
 // ListRedditCampaignEntitiesResponseBody is the type of the
@@ -7108,6 +7202,16 @@ type AddMetaAdServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// AddMetaAdForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Forbidden" error.
+type AddMetaAdForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // AddMetaAdInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -7162,6 +7266,381 @@ type AddMetaAdPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
 // response body for the "Unauthorized" error.
 type AddMetaAdUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListMetaRulesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "Conflict" error.
+type ListMetaRulesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListMetaRulesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListMetaRulesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListMetaRulesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "NotFound" error.
+type ListMetaRulesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListMetaRulesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaRulesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListMetaRulesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRuleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "BadRequest" error.
+type CreateMetaRuleBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRuleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "Conflict" error.
+type CreateMetaRuleConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// CreateMetaRuleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type CreateMetaRuleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRuleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "InternalServerError" error.
+type CreateMetaRuleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRuleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "NotFound" error.
+type CreateMetaRuleNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type CreateMetaRulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateMetaRuleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "Unauthorized" error.
+type CreateMetaRuleUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "BadRequest" error.
+type SetMetaRuleStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "Conflict" error.
+type SetMetaRuleStatusConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// SetMetaRuleStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type SetMetaRuleStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "InternalServerError" error.
+type SetMetaRuleStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "NotFound" error.
+type SetMetaRuleStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type SetMetaRuleStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SetMetaRuleStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "Unauthorized" error.
+type SetMetaRuleStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRuleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "BadRequest" error.
+type DeleteMetaRuleBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRuleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "Conflict" error.
+type DeleteMetaRuleConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// DeleteMetaRuleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type DeleteMetaRuleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRuleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "InternalServerError" error.
+type DeleteMetaRuleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRuleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "NotFound" error.
+type DeleteMetaRuleNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type DeleteMetaRulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// DeleteMetaRuleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "Unauthorized" error.
+type DeleteMetaRuleUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListMetaLeadsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Conflict" error.
+type ListMetaLeadsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListMetaLeadsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListMetaLeadsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Forbidden" error.
+type ListMetaLeadsForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListMetaLeadsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "NotFound" error.
+type ListMetaLeadsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListMetaLeadsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaLeadsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListMetaLeadsUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -12122,6 +12601,80 @@ type MetaAdReviewReasonResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
+// MetaRuleResponseBody is used to define fields on response body types.
+type MetaRuleResponseBody struct {
+	// The rule's Meta id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The rule's name
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Meta's status: ENABLED, DISABLED or HAS_ISSUES
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// What the rule does, in Meta's words. PAUSE for every rule made here.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// What it acts on: campaign, ad_set or ad. Absent when Meta does not say.
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
+	// The days its conditions look at, in create-meta-rule's words or Meta's own.
+	// Absent when Meta does not say.
+	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
+	// How often Meta checks it: half_hourly, hourly, daily, or Meta's own word.
+	// Absent for a rule that runs on an event.
+	Schedule *string `form:"schedule,omitempty" json:"schedule,omitempty" xml:"schedule,omitempty"`
+	// Every condition must hold
+	Conditions []*MetaRuleConditionResponseBody `form:"conditions,omitempty" json:"conditions,omitempty" xml:"conditions,omitempty"`
+	// True when the rule holds something not shown here, such as a condition that
+	// is not a number or a custom schedule: read it in Meta Ads Manager
+	MoreInMeta *bool `form:"more_in_meta,omitempty" json:"more_in_meta,omitempty" xml:"more_in_meta,omitempty"`
+}
+
+// MetaRuleConditionResponseBody is used to define fields on response body
+// types.
+type MetaRuleConditionResponseBody struct {
+	// The metric, in create-meta-rule's words, or Meta's own name for one it does
+	// not offer
+	Metric *string `form:"metric,omitempty" json:"metric,omitempty" xml:"metric,omitempty"`
+	// greater_than or less_than, or Meta's own name for another comparison
+	Operator *string `form:"operator,omitempty" json:"operator,omitempty" xml:"operator,omitempty"`
+	// The number as text. An amount is in whole units of the ad account's
+	// currency, unless `minor_units` is true.
+	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// True when `value` is an amount in the currency's smallest unit, because this
+	// service has no scale for the currency
+	MinorUnits *bool `form:"minor_units,omitempty" json:"minor_units,omitempty" xml:"minor_units,omitempty"`
+}
+
+// MetaLeadResponseBody is used to define fields on response body types.
+type MetaLeadResponseBody struct {
+	// The lead's Meta id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// When the person sent it (RFC3339, UTC)
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// The Meta ad it came from
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// The Instant Form it was sent with. Absent when Meta does not say.
+	FormID *string `form:"form_id,omitempty" json:"form_id,omitempty" xml:"form_id,omitempty"`
+	// The answers, in Meta's order
+	Answers []*MetaLeadAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
+	// The form's consent boxes and whether each was ticked. Empty when Meta
+	// reports none. Contact people only for what they agreed to.
+	Consents []*MetaLeadConsentResponseBody `form:"consents,omitempty" json:"consents,omitempty" xml:"consents,omitempty"`
+}
+
+// MetaLeadAnswerResponseBody is used to define fields on response body types.
+type MetaLeadAnswerResponseBody struct {
+	// The form's field name
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the person answered, as Meta holds it. Personal data.
+	Values []string `form:"values,omitempty" json:"values,omitempty" xml:"values,omitempty"`
+}
+
+// MetaLeadConsentResponseBody is used to define fields on response body types.
+type MetaLeadConsentResponseBody struct {
+	// The box's key in the form
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Whether the person ticked it
+	Checked *bool `form:"checked,omitempty" json:"checked,omitempty" xml:"checked,omitempty"`
+}
+
 // RedditCampaignEntityResponseBody is used to define fields on response body
 // types.
 type RedditCampaignEntityResponseBody struct {
@@ -13034,8 +13587,8 @@ type CampaignCreateInputRequestBody struct {
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
-	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only with redditConfig.adGroupBudgets (#881, so
+	// (leads without leadFormId, callPhoneNumber, conversionEvent or
+	// customConversionId); Reddit only with redditConfig.adGroupBudgets (#881, so
 	// REDDIT_ADGROUP_BUDGETS_ENABLED must be "true") and for the traffic objective
 	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
 	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
@@ -13109,20 +13662,30 @@ type CampaignCreateInputRequestBody struct {
 	// non-numeric instagramUserId, and any of the three with a non-string JSON
 	// type (null counts as absent) are refused here with a 400, before any job
 	// exists. An absent instagramUserId is not refused, but Meta will not publish
-	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
-	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
-	// strings `name`, `callToAction` and `description`. `name` names the variant's
-	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
-	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
-	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
-	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
-	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
-	// registration URL; omitted sends none. `description` is the article
-	// description, normalized like introText and cut to 300 characters; omitted
-	// sends an empty one. Refused with a 400 before any job exists: a value that
-	// is not a JSON string (null included), an unknown callToAction, two variants
-	// whose names match once normalized, and any callToAction while the deployment
-	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// an Instagram placement without it. META PARTNER (#1224):
+	// metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an
+	// Instagram account id), either or both, name a partner on every ad beside the
+	// connection's Page. Both need global_marketing_ops on the project (403
+	// without it; 503 when the role cannot be checked). Without the partner's
+	// permission Meta holds the ads pending and asks it. Refused with a 400 before
+	// any job exists: a value that is not a string of at most 20 digits, a
+	// partnerInstagramUserId equal to instagramUserId, either with format boost,
+	// or while META_PARTNERSHIP_ADS_ENABLED is not "true". The connection's own
+	// Page as partnerPageId fails the job with nothing created. LINKEDIN VARIANT
+	// NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
+	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
@@ -13408,12 +13971,12 @@ type CampaignCreateInputRequestBody struct {
 	// included), is refused with 400 "invalid campaign config:
 	// redditConfig.<field>: ..." before any job exists. REDDIT COMMENTS (#852):
 	// redditConfig.allowComments (boolean) is the allow_comments of the post the
-	// service authors for the ad (imageUrl, imageAssetId, a video or a carousel);
-	// omitted keeps false. It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is
-	// exactly "true". A value that is not a boolean (null reads as absent), the
-	// field set while the flag is off (false included), or the field beside
-	// postUrl is refused with 400 "invalid campaign config:
-	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// service authors for the ad (imageUrl, imageAssetId, a video, a carousel or
+	// textBody); omitted keeps false. It is OFF unless
+	// REDDIT_ALLOW_COMMENTS_ENABLED is exactly "true". A value that is not a
+	// boolean (null reads as absent), the field set while the flag is off (false
+	// included), or the field beside postUrl is refused with 400 "invalid campaign
+	// config: redditConfig.allowComments: ..." before any job exists. REDDIT BID
 	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
 	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
 	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
@@ -13483,73 +14046,84 @@ type CampaignCreateInputRequestBody struct {
 	// redditConfig.spendCap: ..." before any job exists. REDDIT DISPLAY URL
 	// (#856): redditConfig.displayUrl (string) is the display_url of every content
 	// item of the post the service authors for the ad (imageUrl, imageAssetId, a
-	// video or a carousel), which Reddit shows in place of the destination URL;
-	// omitted sends none. It is OFF unless REDDIT_DISPLAY_URL_ENABLED is exactly
-	// "true". A value that is not a non-blank string, not an absolute http(s) URL,
-	// carries credentials, sits beside postUrl, uses a case variant of the key, or
-	// is set while the flag is off is refused with 400 "invalid campaign config:
-	// redditConfig.displayUrl: ..." before any job exists. A display URL off the
-	// domain of the registration URL (or of any carousel card's destination) fails
-	// the job before anything is created. REDDIT EVENT TRACKERS (#861):
-	// redditConfig.eventTrackers ([{type, url}], at most 10) are sent as the
-	// event_trackers of every ad the create makes: type CLICK or VIEW
-	// (case-insensitive), url an absolute https URL with no credentials, at most
-	// 2048 characters. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly
-	// "true". null, [], not an array, a bad type or URL, a case variant of the
-	// key, or the field set while the flag is off is refused with 400 "invalid
-	// campaign config: redditConfig.eventTrackers: ..." before any job exists.
-	// Before any write the job reads Reddit's accepted tracker domains (GET
-	// /third_party_trackers) and fails, creating nothing, when a tracker's host is
-	// not one of them for its type. REDDIT DAILY BUDGET (#549):
-	// redditConfig.budgetType is the pacing of budgetUsd: "lifetime" (the default,
-	// goal_type LIFETIME_SPEND, as before) or "daily" (goal_type DAILY_SPEND, so
-	// budgetUsd is a per-day cap), case-insensitive; the campaign row records the
-	// same budget_type. It is accepted only while the deployment sets
-	// REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an explicit null,
-	// an empty or non-string value, a case variant of the key, or the field
-	// (either value) while the flag is off is refused synchronously with 400
-	// "invalid campaign config: redditConfig.budgetType: ..." before any job
-	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
-	// ("female" or "male", sent as the ad group's targeting.gender),
-	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as
-	// targeting.languages) and redditConfig.schedule ([{startDay, startHour,
-	// endDay, endHour}], days 0-6 from Sunday and hours 0-23, at most 50 windows,
-	// sent as the campaign's schedule, which replaces every ad group's under
-	// campaign budget optimization) are accepted only while the deployment sets
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A wrong JSON type, an
-	// unknown or blank value, a schedule window that is incomplete, out of range,
-	// starts where it ends or repeats another, or any of the three while the flag
-	// is off is refused synchronously with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT ONE AD PER VARIANT
-	// (#549): while the deployment sets REDDIT_AD_PER_VARIANT_ENABLED to "true", a
-	// create that authors its post (redditConfig.imageUrl or imageAssetId, no
-	// postUrl) with 2 to 5 redditConfig.variants authors one promoted post (that
-	// variant's headline, utm_content=variant-N) and one ad per variant; the
-	// campaign result records every ad id as adIds (adId stays the first) and
-	// variantAds, a failed variant leaves the others in place and marks the
-	// campaign created_degraded with a step naming the failed variants, and the
-	// status toggle cascades over every ad. More than 5 variants, or a blank or
-	// over-300-character variant headline, is refused synchronously with 400
-	// "invalid campaign config: redditConfig.variants...: ..." before any job
-	// exists. REDDIT CAROUSEL (#661): redditConfig.carouselCards is 2 to 6 cards,
-	// each {imageAssetId (a stored PNG or JPEG of this brief), headline (at most
-	// 180 characters, the card's caption), destinationUrl (an absolute http or
-	// https URL, sent with the post's UTM parameters and utm_content=card-<k>, the
-	// card's 1-based position)}, authored as one CAROUSEL post and one ad whose
-	// images Reddit fetches from short-lived signed URLs. Never with postUrl,
-	// imageUrl, imageAssetId, videoAssetId or thumbnailAssetId, nor with two or
-	// more variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
+	// video, a carousel or textBody), which Reddit shows in place of the
+	// destination URL; omitted sends none. It is OFF unless
+	// REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
+	// non-blank string, not an absolute http(s) URL, carries credentials, sits
+	// beside postUrl, uses a case variant of the key, or is set while the flag is
+	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
+	// ..." before any job exists. A display URL off the domain of the registration
+	// URL (or of any carousel card's destination) fails the job before anything is
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// case-insensitive; the campaign row records the same budget_type. It is
+	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
+	// "true". An unknown value, an explicit null, an empty or non-string value, a
+	// case variant of the key, or the field (either value) while the flag is off
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.budgetType: ..." before any job exists. REDDIT GENDER, LANGUAGE
+	// AND DAYPARTING (#549): redditConfig.gender ("female" or "male", sent as the
+	// ad group's targeting.gender), redditConfig.languages (ISO 639-1 codes from
+	// Reddit's enum, sent as targeting.languages) and redditConfig.schedule
+	// ([{startDay, startHour, endDay, endHour}], days 0-6 from Sunday and hours
+	// 0-23, at most 50 windows, sent as the campaign's schedule, which replaces
+	// every ad group's under campaign budget optimization) are accepted only while
+	// the deployment sets REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A
+	// wrong JSON type, an unknown or blank value, a schedule window that is
+	// incomplete, out of range, starts where it ends or repeats another, or any of
+	// the three while the flag is off is refused synchronously with 400 "invalid
+	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
+	// ONE AD PER VARIANT (#549): while the deployment sets
+	// REDDIT_AD_PER_VARIANT_ENABLED to "true", a create that authors its post
+	// (redditConfig.imageUrl or imageAssetId, no postUrl) with 2 to 5
+	// redditConfig.variants authors one promoted post (that variant's headline,
+	// utm_content=variant-N) and one ad per variant; the campaign result records
+	// every ad id as adIds (adId stays the first) and variantAds, a failed variant
+	// leaves the others in place and marks the campaign created_degraded with a
+	// step naming the failed variants, and the status toggle cascades over every
+	// ad. More than 5 variants, or a blank or over-300-character variant headline,
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.variants...: ..." before any job exists. REDDIT CAROUSEL
+	// (#661): redditConfig.carouselCards is 2 to 6 cards, each {imageAssetId (a
+	// stored PNG or JPEG of this brief), headline (at most 180 characters, the
+	// card's caption), destinationUrl (an absolute http or https URL, sent with
+	// the post's UTM parameters and utm_content=card-<k>, the card's 1-based
+	// position)}, authored as one CAROUSEL post and one ad whose images Reddit
+	// fetches from short-lived signed URLs. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId or thumbnailAssetId, nor with two or more
+	// variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
 	// REDDIT_CAROUSEL_ENABLED is exactly "true": the post shape is from Reddit's
 	// public schema and has not been sent live. The flag off, a wrong JSON type, a
 	// card count or field outside those limits, a non-UUID id or signed asset URLs
 	// not configured is refused synchronously with 400 "invalid campaign config:
 	// redditConfig: ..." before any job exists; a card asset missing for this
-	// brief, empty or not PNG/JPEG fails the job before any Reddit call. X
-	// TARGETING (#564): twitterConfig takes `geoTargets` (ISO 3166-1 alpha-2
-	// country codes, at most 50, uppercased and de-duplicated) and `languages` (X
-	// language values such as en, at most 20, lowercased and de-duplicated).
-	// Before anything is created each country is resolved with X's GET
-	// targeting_criteria/locations (location_type COUNTRIES, exactly one
+	// brief, empty or not PNG/JPEG fails the job before any Reddit call. REDDIT
+	// TEXT AD (#1215): redditConfig.textBody is the plain text (1 to 40,000
+	// characters after trimming; line breaks kept) of one TEXT post and one ad,
+	// with the first variant's headline, the callToAction button and the
+	// registration URL as for an image post. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId, thumbnailAssetId or carouselCards, nor with
+	// objective video_views, nor with two or more variants while
+	// REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless REDDIT_TEXT_ADS_ENABLED is
+	// exactly "true": the post shape is from Reddit's public schema and has not
+	// been sent live. The flag off, a wrong JSON type or a broken rule is refused
+	// synchronously with 400 "invalid campaign config: redditConfig...: ..."
+	// before any job exists. X TARGETING (#564): twitterConfig takes `geoTargets`
+	// (ISO 3166-1 alpha-2 country codes, at most 50, uppercased and de-duplicated)
+	// and `languages` (X language values such as en, at most 20, lowercased and
+	// de-duplicated). Before anything is created each country is resolved with X's
+	// GET targeting_criteria/locations (location_type COUNTRIES, exactly one
 	// country-level entry required) and the languages are checked against GET
 	// targeting_criteria/languages; the new line item then gets one LOCATION or
 	// LANGUAGE criterion (operator EQ) per value, after the line item and before
@@ -14143,6 +14717,19 @@ type KeywordAdditionInputRequestBody struct {
 	CpcBid *float64 `form:"cpc_bid,omitempty" json:"cpc_bid,omitempty" xml:"cpc_bid,omitempty"`
 }
 
+// MetaRuleConditionInputRequestBody is used to define fields on request body
+// types.
+type MetaRuleConditionInputRequestBody struct {
+	// What to compare. A cost or spend is in whole units of the ad account's
+	// currency.
+	Metric string `form:"metric" json:"metric" xml:"metric"`
+	// How to compare it with `value`
+	Operator string `form:"operator" json:"operator" xml:"operator"`
+	// The number to compare with, above 0. A whole number for impressions, reach,
+	// clicks and results.
+	Value float64 `form:"value" json:"value" xml:"value"`
+}
+
 // EmailConfigSenderInputRequestBody is used to define fields on request body
 // types.
 type EmailConfigSenderInputRequestBody struct {
@@ -14591,6 +15178,41 @@ func NewAddMetaAdRequestBody(p *lfxv2campaignservicebriefs.AddMetaAdPayload) *Ad
 		if body.Activate == zero {
 			body.Activate = false
 		}
+	}
+	return body
+}
+
+// NewCreateMetaRuleRequestBody builds the HTTP request body from the payload
+// of the "create-meta-rule" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewCreateMetaRuleRequestBody(p *lfxv2campaignservicebriefs.CreateMetaRulePayload) *CreateMetaRuleRequestBody {
+	body := &CreateMetaRuleRequestBody{
+		Name:     p.Name,
+		Level:    p.Level,
+		Window:   p.Window,
+		Schedule: p.Schedule,
+	}
+	if p.Conditions != nil {
+		body.Conditions = make([]*MetaRuleConditionInputRequestBody, len(p.Conditions))
+		for i, val := range p.Conditions {
+			if val == nil {
+				body.Conditions[i] = nil
+				continue
+			}
+			body.Conditions[i] = marshalLfxv2campaignservicebriefsMetaRuleConditionInputToMetaRuleConditionInputRequestBody(val)
+		}
+	} else {
+		body.Conditions = []*MetaRuleConditionInputRequestBody{}
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusRequestBody builds the HTTP request body from the
+// payload of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusRequestBody(p *lfxv2campaignservicebriefs.SetMetaRuleStatusPayload) *SetMetaRuleStatusRequestBody {
+	body := &SetMetaRuleStatusRequestBody{
+		Status: p.Status,
 	}
 	return body
 }
@@ -19813,6 +20435,17 @@ func NewAddMetaAdServiceUnavailable(body *AddMetaAdServiceUnavailableResponseBod
 	return v
 }
 
+// NewAddMetaAdForbidden builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint Forbidden error.
+func NewAddMetaAdForbidden(body *AddMetaAdForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
 // NewAddMetaAdInternalServerError builds a lfx-v2-campaign-service-briefs
 // service add-meta-ad endpoint InternalServerError error.
 func NewAddMetaAdInternalServerError(body *AddMetaAdInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
@@ -19871,6 +20504,492 @@ func NewAddMetaAdPreconditionRequired(body *AddMetaAdPreconditionRequiredRespons
 // NewAddMetaAdUnauthorized builds a lfx-v2-campaign-service-briefs service
 // add-meta-ad endpoint Unauthorized error.
 func NewAddMetaAdUnauthorized(body *AddMetaAdUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewListMetaRulesMetaRulesOK builds a "lfx-v2-campaign-service-briefs"
+// service "list-meta-rules" endpoint result from a HTTP "OK" response.
+func NewListMetaRulesMetaRulesOK(body *ListMetaRulesResponseBody) *lfxv2campaignservicebriefs.MetaRules {
+	v := &lfxv2campaignservicebriefs.MetaRules{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+	}
+	v.Rules = make([]*lfxv2campaignservicebriefs.MetaRule, len(body.Rules))
+	for i, val := range body.Rules {
+		if val == nil {
+			v.Rules[i] = nil
+			continue
+		}
+		v.Rules[i] = unmarshalMetaRuleResponseBodyToLfxv2campaignservicebriefsMetaRule(val)
+	}
+
+	return v
+}
+
+// NewListMetaRulesBadRequest builds a lfx-v2-campaign-service-briefs service
+// list-meta-rules endpoint BadRequest error.
+func NewListMetaRulesBadRequest(body *ListMetaRulesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaRulesConflict builds a lfx-v2-campaign-service-briefs service
+// list-meta-rules endpoint Conflict error.
+func NewListMetaRulesConflict(body *ListMetaRulesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewListMetaRulesServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service list-meta-rules endpoint ServiceUnavailable error.
+func NewListMetaRulesServiceUnavailable(body *ListMetaRulesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaRulesInternalServerError builds a lfx-v2-campaign-service-briefs
+// service list-meta-rules endpoint InternalServerError error.
+func NewListMetaRulesInternalServerError(body *ListMetaRulesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaRulesNotFound builds a lfx-v2-campaign-service-briefs service
+// list-meta-rules endpoint NotFound error.
+func NewListMetaRulesNotFound(body *ListMetaRulesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaRulesPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service list-meta-rules endpoint PayloadTooLarge error.
+func NewListMetaRulesPayloadTooLarge(body *ListMetaRulesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaRulesUnauthorized builds a lfx-v2-campaign-service-briefs service
+// list-meta-rules endpoint Unauthorized error.
+func NewListMetaRulesUnauthorized(body *ListMetaRulesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewCreateMetaRuleMetaRuleChangeCreated builds a
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint result
+// from a HTTP "Created" response.
+func NewCreateMetaRuleMetaRuleChangeCreated(body *CreateMetaRuleResponseBody) *lfxv2campaignservicebriefs.MetaRuleChange {
+	v := &lfxv2campaignservicebriefs.MetaRuleChange{
+		CampaignID: *body.CampaignID,
+		RuleID:     *body.RuleID,
+		Outcome:    *body.Outcome,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleBadRequest builds a lfx-v2-campaign-service-briefs service
+// create-meta-rule endpoint BadRequest error.
+func NewCreateMetaRuleBadRequest(body *CreateMetaRuleBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleConflict builds a lfx-v2-campaign-service-briefs service
+// create-meta-rule endpoint Conflict error.
+func NewCreateMetaRuleConflict(body *CreateMetaRuleConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service create-meta-rule endpoint ServiceUnavailable error.
+func NewCreateMetaRuleServiceUnavailable(body *CreateMetaRuleServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleInternalServerError builds a lfx-v2-campaign-service-briefs
+// service create-meta-rule endpoint InternalServerError error.
+func NewCreateMetaRuleInternalServerError(body *CreateMetaRuleInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleNotFound builds a lfx-v2-campaign-service-briefs service
+// create-meta-rule endpoint NotFound error.
+func NewCreateMetaRuleNotFound(body *CreateMetaRuleNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateMetaRulePayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service create-meta-rule endpoint PayloadTooLarge error.
+func NewCreateMetaRulePayloadTooLarge(body *CreateMetaRulePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateMetaRuleUnauthorized builds a lfx-v2-campaign-service-briefs
+// service create-meta-rule endpoint Unauthorized error.
+func NewCreateMetaRuleUnauthorized(body *CreateMetaRuleUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewSetMetaRuleStatusMetaRuleChangeOK builds a
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// result from a HTTP "OK" response.
+func NewSetMetaRuleStatusMetaRuleChangeOK(body *SetMetaRuleStatusResponseBody) *lfxv2campaignservicebriefs.MetaRuleChange {
+	v := &lfxv2campaignservicebriefs.MetaRuleChange{
+		CampaignID: *body.CampaignID,
+		RuleID:     *body.RuleID,
+		Outcome:    *body.Outcome,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusBadRequest builds a lfx-v2-campaign-service-briefs
+// service set-meta-rule-status endpoint BadRequest error.
+func NewSetMetaRuleStatusBadRequest(body *SetMetaRuleStatusBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusConflict builds a lfx-v2-campaign-service-briefs service
+// set-meta-rule-status endpoint Conflict error.
+func NewSetMetaRuleStatusConflict(body *SetMetaRuleStatusConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service set-meta-rule-status endpoint
+// ServiceUnavailable error.
+func NewSetMetaRuleStatusServiceUnavailable(body *SetMetaRuleStatusServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusInternalServerError builds a
+// lfx-v2-campaign-service-briefs service set-meta-rule-status endpoint
+// InternalServerError error.
+func NewSetMetaRuleStatusInternalServerError(body *SetMetaRuleStatusInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusNotFound builds a lfx-v2-campaign-service-briefs service
+// set-meta-rule-status endpoint NotFound error.
+func NewSetMetaRuleStatusNotFound(body *SetMetaRuleStatusNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service set-meta-rule-status endpoint PayloadTooLarge error.
+func NewSetMetaRuleStatusPayloadTooLarge(body *SetMetaRuleStatusPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSetMetaRuleStatusUnauthorized builds a lfx-v2-campaign-service-briefs
+// service set-meta-rule-status endpoint Unauthorized error.
+func NewSetMetaRuleStatusUnauthorized(body *SetMetaRuleStatusUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewDeleteMetaRuleMetaRuleChangeOK builds a "lfx-v2-campaign-service-briefs"
+// service "delete-meta-rule" endpoint result from a HTTP "OK" response.
+func NewDeleteMetaRuleMetaRuleChangeOK(body *DeleteMetaRuleResponseBody) *lfxv2campaignservicebriefs.MetaRuleChange {
+	v := &lfxv2campaignservicebriefs.MetaRuleChange{
+		CampaignID: *body.CampaignID,
+		RuleID:     *body.RuleID,
+		Outcome:    *body.Outcome,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleBadRequest builds a lfx-v2-campaign-service-briefs service
+// delete-meta-rule endpoint BadRequest error.
+func NewDeleteMetaRuleBadRequest(body *DeleteMetaRuleBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleConflict builds a lfx-v2-campaign-service-briefs service
+// delete-meta-rule endpoint Conflict error.
+func NewDeleteMetaRuleConflict(body *DeleteMetaRuleConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service delete-meta-rule endpoint ServiceUnavailable error.
+func NewDeleteMetaRuleServiceUnavailable(body *DeleteMetaRuleServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleInternalServerError builds a lfx-v2-campaign-service-briefs
+// service delete-meta-rule endpoint InternalServerError error.
+func NewDeleteMetaRuleInternalServerError(body *DeleteMetaRuleInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleNotFound builds a lfx-v2-campaign-service-briefs service
+// delete-meta-rule endpoint NotFound error.
+func NewDeleteMetaRuleNotFound(body *DeleteMetaRuleNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRulePayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service delete-meta-rule endpoint PayloadTooLarge error.
+func NewDeleteMetaRulePayloadTooLarge(body *DeleteMetaRulePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewDeleteMetaRuleUnauthorized builds a lfx-v2-campaign-service-briefs
+// service delete-meta-rule endpoint Unauthorized error.
+func NewDeleteMetaRuleUnauthorized(body *DeleteMetaRuleUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewListMetaLeadsMetaLeadsOK builds a "lfx-v2-campaign-service-briefs"
+// service "list-meta-leads" endpoint result from a HTTP "OK" response.
+func NewListMetaLeadsMetaLeadsOK(body *ListMetaLeadsResponseBody, cacheControl string) *lfxv2campaignservicebriefs.MetaLeads {
+	v := &lfxv2campaignservicebriefs.MetaLeads{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ReadAt:             *body.ReadAt,
+	}
+	v.Leads = make([]*lfxv2campaignservicebriefs.MetaLead, len(body.Leads))
+	for i, val := range body.Leads {
+		if val == nil {
+			v.Leads[i] = nil
+			continue
+		}
+		v.Leads[i] = unmarshalMetaLeadResponseBodyToLfxv2campaignservicebriefsMetaLead(val)
+	}
+	v.CacheControl = cacheControl
+
+	return v
+}
+
+// NewListMetaLeadsBadRequest builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint BadRequest error.
+func NewListMetaLeadsBadRequest(body *ListMetaLeadsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsConflict builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint Conflict error.
+func NewListMetaLeadsConflict(body *ListMetaLeadsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service list-meta-leads endpoint ServiceUnavailable error.
+func NewListMetaLeadsServiceUnavailable(body *ListMetaLeadsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsForbidden builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint Forbidden error.
+func NewListMetaLeadsForbidden(body *ListMetaLeadsForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsInternalServerError builds a lfx-v2-campaign-service-briefs
+// service list-meta-leads endpoint InternalServerError error.
+func NewListMetaLeadsInternalServerError(body *ListMetaLeadsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsNotFound builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint NotFound error.
+func NewListMetaLeadsNotFound(body *ListMetaLeadsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service list-meta-leads endpoint PayloadTooLarge error.
+func NewListMetaLeadsPayloadTooLarge(body *ListMetaLeadsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaLeadsUnauthorized builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint Unauthorized error.
+func NewListMetaLeadsUnauthorized(body *ListMetaLeadsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
 	v := &lfxv2campaignservicebriefs.UnauthorizedError{
 		Code:    *body.Code,
 		Message: *body.Message,
@@ -27458,6 +28577,116 @@ func ValidateAddMetaAdResponseBody(body *AddMetaAdResponseBody) (err error) {
 	return
 }
 
+// ValidateListMetaRulesResponseBody runs the validations defined on
+// ListMetaRulesResponseBody
+func ValidateListMetaRulesResponseBody(body *ListMetaRulesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Rules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rules", "body"))
+	}
+	for _, e := range body.Rules {
+		if e != nil {
+			if err2 := validateMetaRuleResponseBody(e, "body.rules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateCreateMetaRuleResponseBody runs the validations defined on
+// CreateMetaRuleResponseBody
+func ValidateCreateMetaRuleResponseBody(body *CreateMetaRuleResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.RuleID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rule_id", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "CREATED" || *body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE" || *body.Outcome == "DELETED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"CREATED", "APPLIED", "ALREADY_IN_STATE", "DELETED"}))
+		}
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusResponseBody runs the validations defined on
+// SetMetaRuleStatusResponseBody
+func ValidateSetMetaRuleStatusResponseBody(body *SetMetaRuleStatusResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.RuleID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rule_id", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "CREATED" || *body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE" || *body.Outcome == "DELETED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"CREATED", "APPLIED", "ALREADY_IN_STATE", "DELETED"}))
+		}
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleResponseBody runs the validations defined on
+// DeleteMetaRuleResponseBody
+func ValidateDeleteMetaRuleResponseBody(body *DeleteMetaRuleResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.RuleID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rule_id", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "CREATED" || *body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE" || *body.Outcome == "DELETED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"CREATED", "APPLIED", "ALREADY_IN_STATE", "DELETED"}))
+		}
+	}
+	return
+}
+
+// ValidateListMetaLeadsResponseBody runs the validations defined on
+// ListMetaLeadsResponseBody
+func ValidateListMetaLeadsResponseBody(body *ListMetaLeadsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Leads == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("leads", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	for _, e := range body.Leads {
+		if e != nil {
+			if err2 := validateMetaLeadResponseBody(e, "body.leads[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateListRedditCampaignEntitiesResponseBody runs the validations defined
 // on ListRedditCampaignEntitiesResponseBody
 func ValidateListRedditCampaignEntitiesResponseBody(body *ListRedditCampaignEntitiesResponseBody) (err error) {
@@ -33563,6 +34792,18 @@ func ValidateAddMetaAdServiceUnavailableResponseBody(body *AddMetaAdServiceUnava
 	return
 }
 
+// ValidateAddMetaAdForbiddenResponseBody runs the validations defined on
+// AddMetaAdForbiddenResponseBody
+func ValidateAddMetaAdForbiddenResponseBody(body *AddMetaAdForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateAddMetaAdInternalServerErrorResponseBody runs the validations
 // defined on AddMetaAdInternalServerErrorResponseBody
 func ValidateAddMetaAdInternalServerErrorResponseBody(body *AddMetaAdInternalServerErrorResponseBody) (err error) {
@@ -33626,6 +34867,463 @@ func ValidateAddMetaAdPreconditionRequiredResponseBody(body *AddMetaAdPreconditi
 // ValidateAddMetaAdUnauthorizedResponseBody runs the validations defined on
 // AddMetaAdUnauthorizedResponseBody
 func ValidateAddMetaAdUnauthorizedResponseBody(body *AddMetaAdUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesBadRequestResponseBody runs the validations defined on
+// ListMetaRulesBadRequestResponseBody
+func ValidateListMetaRulesBadRequestResponseBody(body *ListMetaRulesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesConflictResponseBody runs the validations defined on
+// ListMetaRulesConflictResponseBody
+func ValidateListMetaRulesConflictResponseBody(body *ListMetaRulesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateListMetaRulesServiceUnavailableResponseBody runs the validations
+// defined on ListMetaRulesServiceUnavailableResponseBody
+func ValidateListMetaRulesServiceUnavailableResponseBody(body *ListMetaRulesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesInternalServerErrorResponseBody runs the validations
+// defined on ListMetaRulesInternalServerErrorResponseBody
+func ValidateListMetaRulesInternalServerErrorResponseBody(body *ListMetaRulesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesNotFoundResponseBody runs the validations defined on
+// ListMetaRulesNotFoundResponseBody
+func ValidateListMetaRulesNotFoundResponseBody(body *ListMetaRulesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesPayloadTooLargeResponseBody runs the validations
+// defined on ListMetaRulesPayloadTooLargeResponseBody
+func ValidateListMetaRulesPayloadTooLargeResponseBody(body *ListMetaRulesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaRulesUnauthorizedResponseBody runs the validations defined
+// on ListMetaRulesUnauthorizedResponseBody
+func ValidateListMetaRulesUnauthorizedResponseBody(body *ListMetaRulesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRuleBadRequestResponseBody runs the validations defined on
+// CreateMetaRuleBadRequestResponseBody
+func ValidateCreateMetaRuleBadRequestResponseBody(body *CreateMetaRuleBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRuleConflictResponseBody runs the validations defined on
+// CreateMetaRuleConflictResponseBody
+func ValidateCreateMetaRuleConflictResponseBody(body *CreateMetaRuleConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateCreateMetaRuleServiceUnavailableResponseBody runs the validations
+// defined on CreateMetaRuleServiceUnavailableResponseBody
+func ValidateCreateMetaRuleServiceUnavailableResponseBody(body *CreateMetaRuleServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRuleInternalServerErrorResponseBody runs the validations
+// defined on CreateMetaRuleInternalServerErrorResponseBody
+func ValidateCreateMetaRuleInternalServerErrorResponseBody(body *CreateMetaRuleInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRuleNotFoundResponseBody runs the validations defined on
+// CreateMetaRuleNotFoundResponseBody
+func ValidateCreateMetaRuleNotFoundResponseBody(body *CreateMetaRuleNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRulePayloadTooLargeResponseBody runs the validations
+// defined on CreateMetaRulePayloadTooLargeResponseBody
+func ValidateCreateMetaRulePayloadTooLargeResponseBody(body *CreateMetaRulePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateMetaRuleUnauthorizedResponseBody runs the validations defined
+// on CreateMetaRuleUnauthorizedResponseBody
+func ValidateCreateMetaRuleUnauthorizedResponseBody(body *CreateMetaRuleUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusBadRequestResponseBody runs the validations defined
+// on SetMetaRuleStatusBadRequestResponseBody
+func ValidateSetMetaRuleStatusBadRequestResponseBody(body *SetMetaRuleStatusBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusConflictResponseBody runs the validations defined
+// on SetMetaRuleStatusConflictResponseBody
+func ValidateSetMetaRuleStatusConflictResponseBody(body *SetMetaRuleStatusConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusServiceUnavailableResponseBody runs the validations
+// defined on SetMetaRuleStatusServiceUnavailableResponseBody
+func ValidateSetMetaRuleStatusServiceUnavailableResponseBody(body *SetMetaRuleStatusServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusInternalServerErrorResponseBody runs the
+// validations defined on SetMetaRuleStatusInternalServerErrorResponseBody
+func ValidateSetMetaRuleStatusInternalServerErrorResponseBody(body *SetMetaRuleStatusInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusNotFoundResponseBody runs the validations defined
+// on SetMetaRuleStatusNotFoundResponseBody
+func ValidateSetMetaRuleStatusNotFoundResponseBody(body *SetMetaRuleStatusNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusPayloadTooLargeResponseBody runs the validations
+// defined on SetMetaRuleStatusPayloadTooLargeResponseBody
+func ValidateSetMetaRuleStatusPayloadTooLargeResponseBody(body *SetMetaRuleStatusPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusUnauthorizedResponseBody runs the validations
+// defined on SetMetaRuleStatusUnauthorizedResponseBody
+func ValidateSetMetaRuleStatusUnauthorizedResponseBody(body *SetMetaRuleStatusUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleBadRequestResponseBody runs the validations defined on
+// DeleteMetaRuleBadRequestResponseBody
+func ValidateDeleteMetaRuleBadRequestResponseBody(body *DeleteMetaRuleBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleConflictResponseBody runs the validations defined on
+// DeleteMetaRuleConflictResponseBody
+func ValidateDeleteMetaRuleConflictResponseBody(body *DeleteMetaRuleConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleServiceUnavailableResponseBody runs the validations
+// defined on DeleteMetaRuleServiceUnavailableResponseBody
+func ValidateDeleteMetaRuleServiceUnavailableResponseBody(body *DeleteMetaRuleServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleInternalServerErrorResponseBody runs the validations
+// defined on DeleteMetaRuleInternalServerErrorResponseBody
+func ValidateDeleteMetaRuleInternalServerErrorResponseBody(body *DeleteMetaRuleInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleNotFoundResponseBody runs the validations defined on
+// DeleteMetaRuleNotFoundResponseBody
+func ValidateDeleteMetaRuleNotFoundResponseBody(body *DeleteMetaRuleNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRulePayloadTooLargeResponseBody runs the validations
+// defined on DeleteMetaRulePayloadTooLargeResponseBody
+func ValidateDeleteMetaRulePayloadTooLargeResponseBody(body *DeleteMetaRulePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateDeleteMetaRuleUnauthorizedResponseBody runs the validations defined
+// on DeleteMetaRuleUnauthorizedResponseBody
+func ValidateDeleteMetaRuleUnauthorizedResponseBody(body *DeleteMetaRuleUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsBadRequestResponseBody runs the validations defined on
+// ListMetaLeadsBadRequestResponseBody
+func ValidateListMetaLeadsBadRequestResponseBody(body *ListMetaLeadsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsConflictResponseBody runs the validations defined on
+// ListMetaLeadsConflictResponseBody
+func ValidateListMetaLeadsConflictResponseBody(body *ListMetaLeadsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateListMetaLeadsServiceUnavailableResponseBody runs the validations
+// defined on ListMetaLeadsServiceUnavailableResponseBody
+func ValidateListMetaLeadsServiceUnavailableResponseBody(body *ListMetaLeadsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsForbiddenResponseBody runs the validations defined on
+// ListMetaLeadsForbiddenResponseBody
+func ValidateListMetaLeadsForbiddenResponseBody(body *ListMetaLeadsForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsInternalServerErrorResponseBody runs the validations
+// defined on ListMetaLeadsInternalServerErrorResponseBody
+func ValidateListMetaLeadsInternalServerErrorResponseBody(body *ListMetaLeadsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsNotFoundResponseBody runs the validations defined on
+// ListMetaLeadsNotFoundResponseBody
+func ValidateListMetaLeadsNotFoundResponseBody(body *ListMetaLeadsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsPayloadTooLargeResponseBody runs the validations
+// defined on ListMetaLeadsPayloadTooLargeResponseBody
+func ValidateListMetaLeadsPayloadTooLargeResponseBody(body *ListMetaLeadsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaLeadsUnauthorizedResponseBody runs the validations defined
+// on ListMetaLeadsUnauthorizedResponseBody
+func ValidateListMetaLeadsUnauthorizedResponseBody(body *ListMetaLeadsUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -40019,6 +41717,226 @@ func validateMetaAdReviewReasonResponseBody(body *MetaAdReviewReasonResponseBody
 	return
 }
 
+// ValidateMetaRuleResponseBody runs the validations defined on meta-rule
+func ValidateMetaRuleResponseBody(body *MetaRuleResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Conditions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conditions", "body"))
+	}
+	if body.MoreInMeta == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("more_in_meta", "body"))
+	}
+	for _, e := range body.Conditions {
+		if e != nil {
+			if err2 := validateMetaRuleConditionResponseBody(e, "body.conditions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateMetaRuleResponseBody checks meta-rule and reports errors using the
+// path supplied by its caller
+func validateMetaRuleResponseBody(body *MetaRuleResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Conditions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conditions", path))
+	}
+	if body.MoreInMeta == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("more_in_meta", path))
+	}
+	for _, e := range body.Conditions {
+		if e != nil {
+			if err2 := validateMetaRuleConditionResponseBody(e, path+".conditions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaRuleConditionResponseBody runs the validations defined on
+// meta-rule-condition
+func ValidateMetaRuleConditionResponseBody(body *MetaRuleConditionResponseBody) (err error) {
+	if body.Metric == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("metric", "body"))
+	}
+	if body.Operator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("operator", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.MinorUnits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minor_units", "body"))
+	}
+	return
+}
+
+// validateMetaRuleConditionResponseBody checks meta-rule-condition and reports
+// errors using the path supplied by its caller
+func validateMetaRuleConditionResponseBody(body *MetaRuleConditionResponseBody, path string) (err error) {
+	if body.Metric == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("metric", path))
+	}
+	if body.Operator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("operator", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.MinorUnits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minor_units", path))
+	}
+	return
+}
+
+// ValidateMetaLeadResponseBody runs the validations defined on meta-lead
+func ValidateMetaLeadResponseBody(body *MetaLeadResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.CreatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("created_at", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if body.Consents == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("consents", "body"))
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := validateMetaLeadAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Consents {
+		if e != nil {
+			if err2 := validateMetaLeadConsentResponseBody(e, "body.consents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateMetaLeadResponseBody checks meta-lead and reports errors using the
+// path supplied by its caller
+func validateMetaLeadResponseBody(body *MetaLeadResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.CreatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("created_at", path))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", path))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", path))
+	}
+	if body.Consents == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("consents", path))
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := validateMetaLeadAnswerResponseBody(e, path+".answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Consents {
+		if e != nil {
+			if err2 := validateMetaLeadConsentResponseBody(e, path+".consents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaLeadAnswerResponseBody runs the validations defined on
+// meta-lead-answer
+func ValidateMetaLeadAnswerResponseBody(body *MetaLeadAnswerResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", "body"))
+	}
+	return
+}
+
+// validateMetaLeadAnswerResponseBody checks meta-lead-answer and reports
+// errors using the path supplied by its caller
+func validateMetaLeadAnswerResponseBody(body *MetaLeadAnswerResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", path))
+	}
+	return
+}
+
+// ValidateMetaLeadConsentResponseBody runs the validations defined on
+// meta-lead-consent
+func ValidateMetaLeadConsentResponseBody(body *MetaLeadConsentResponseBody) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.Checked == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked", "body"))
+	}
+	return
+}
+
+// validateMetaLeadConsentResponseBody checks meta-lead-consent and reports
+// errors using the path supplied by its caller
+func validateMetaLeadConsentResponseBody(body *MetaLeadConsentResponseBody, path string) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	if body.Checked == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked", path))
+	}
+	return
+}
+
 // ValidateRedditCampaignEntityResponseBody runs the validations defined on
 // reddit-campaign-entity
 func ValidateRedditCampaignEntityResponseBody(body *RedditCampaignEntityResponseBody) (err error) {
@@ -42469,6 +44387,42 @@ func validateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBo
 		if *body.CpcBid > 100000 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cpc_bid", *body.CpcBid, 100000, false))
 		}
+	}
+	return
+}
+
+// ValidateMetaRuleConditionInputRequestBody runs the validations defined on
+// meta-rule-condition-input
+func ValidateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputRequestBody) (err error) {
+	if !(body.Metric == "spend" || body.Metric == "impressions" || body.Metric == "reach" || body.Metric == "frequency" || body.Metric == "clicks" || body.Metric == "results" || body.Metric == "cost_per_result" || body.Metric == "cost_per_click" || body.Metric == "cost_per_1000_impressions") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.metric", body.Metric, []any{"spend", "impressions", "reach", "frequency", "clicks", "results", "cost_per_result", "cost_per_click", "cost_per_1000_impressions"}))
+	}
+	if !(body.Operator == "greater_than" || body.Operator == "less_than") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.operator", body.Operator, []any{"greater_than", "less_than"}))
+	}
+	if body.Value < 1e-06 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", body.Value, 1e-06, true))
+	}
+	if body.Value > 9.99999999999999e+14 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", body.Value, 9.99999999999999e+14, false))
+	}
+	return
+}
+
+// validateMetaRuleConditionInputRequestBody checks meta-rule-condition-input
+// and reports errors using the path supplied by its caller
+func validateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputRequestBody, path string) (err error) {
+	if !(body.Metric == "spend" || body.Metric == "impressions" || body.Metric == "reach" || body.Metric == "frequency" || body.Metric == "clicks" || body.Metric == "results" || body.Metric == "cost_per_result" || body.Metric == "cost_per_click" || body.Metric == "cost_per_1000_impressions") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".metric", body.Metric, []any{"spend", "impressions", "reach", "frequency", "clicks", "results", "cost_per_result", "cost_per_click", "cost_per_1000_impressions"}))
+	}
+	if !(body.Operator == "greater_than" || body.Operator == "less_than") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".operator", body.Operator, []any{"greater_than", "less_than"}))
+	}
+	if body.Value < 1e-06 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", body.Value, 1e-06, true))
+	}
+	if body.Value > 9.99999999999999e+14 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", body.Value, 9.99999999999999e+14, false))
 	}
 	return
 }

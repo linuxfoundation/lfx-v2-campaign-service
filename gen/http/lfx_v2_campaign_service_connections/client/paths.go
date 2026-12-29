@@ -404,6 +404,31 @@ func CreateMetaAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) 
 	return fmt.Sprintf("/projects/%v/meta-ads/lead-form-creations", projectID)
 }
 
+// CreateMetaAdsCustomAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-meta-ads-custom-audience HTTP endpoint.
+func CreateMetaAdsCustomAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/custom-audience-creations", projectID)
+}
+
+// SendMetaAdsConversionEventsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service send-meta-ads-conversion-events HTTP endpoint.
+func SendMetaAdsConversionEventsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/conversion-events", projectID)
+}
+
+// SendRedditAdsConversionEventsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service send-reddit-ads-conversion-events HTTP endpoint.
+func SendRedditAdsConversionEventsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/reddit-ads/conversion-events", projectID)
+}
+
+// CreateRedditAdsCustomerListLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-reddit-ads-customer-list HTTP endpoint.
+func CreateRedditAdsCustomerListLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/reddit-ads/customer-lists", projectID)
+}
+
+// ChangeRedditAdsCustomerListLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service change-reddit-ads-customer-list HTTP endpoint.
+func ChangeRedditAdsCustomerListLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/reddit-ads/customer-list-changes", projectID)
+}
+
 // CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.
 func CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-form-drafts", projectID)

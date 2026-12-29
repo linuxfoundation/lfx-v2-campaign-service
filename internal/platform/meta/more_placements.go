@@ -37,6 +37,7 @@ const (
 	positionRightColumn = "right_hand_column"
 	platformInstagram   = "instagram"
 	platformThreads     = "threads"
+	positionExplore     = "explore"
 )
 
 // morePlacement is one of MorePlacements as Meta names it. needsFeed marks the ones Meta accepts only
@@ -60,7 +61,7 @@ func (m MorePlacements) list() []morePlacement {
 		{"FacebookReelsOverlay", platformFacebook, "facebook_reels_overlay", false, m.FacebookReelsOverlay},
 		{"FacebookProfileFeed", platformFacebook, "profile_feed", true, m.FacebookProfileFeed},
 		{"FacebookNotification", platformFacebook, "notification", true, m.FacebookNotification},
-		{"InstagramExplore", platformInstagram, "explore", false, m.InstagramExplore},
+		{"InstagramExplore", platformInstagram, positionExplore, false, m.InstagramExplore},
 		{"InstagramExploreHome", platformInstagram, "explore_home", false, m.InstagramExploreHome},
 		{"InstagramProfileFeed", platformInstagram, "profile_feed", false, m.InstagramProfileFeed},
 		{"InstagramSearch", platformInstagram, "ig_search", false, m.InstagramSearch},
@@ -95,14 +96,17 @@ func usesFacebook(pl Placement) bool {
 	return deref(pl.FacebookFeed) || deref(pl.Stories) || deref(pl.Reels) || pl.on(platformFacebook)
 }
 
-// CheckPlacements refuses a set of placements Meta does not accept, whatever the ad: Audience Network
-// alone, a Facebook placement that needs Facebook feed without it, and Threads without Instagram feed.
+// CheckPlacements refuses a set of placements Meta does not accept, whatever the ad: the Instagram Explore
+// feed, which Meta removed in v26.0 (#1223; Explore home stays), Audience Network alone, a Facebook placement that needs Facebook feed without it, and Threads without Instagram feed.
 // The defaults are applied first, so a feed counts as on unless it is turned off.
 func CheckPlacements(p Placement) error {
 	if p.Automatic {
 		return nil
 	}
 	pl := mergePlacements(p)
+	if deref(pl.InstagramExplore) {
+		return creativeOptionInvalid("placements.InstagramExplore", "Meta removed the Instagram Explore feed placement; leave it out")
+	}
 	if deref(pl.AudienceNetwork) && !usesFacebook(pl) && !UsesInstagram(p) && !pl.on(platformThreads) {
 		return creativeOptionInvalid("placements.AudienceNetwork", "Meta does not accept Audience Network as the only placement; turn on another one, such as FacebookFeed")
 	}

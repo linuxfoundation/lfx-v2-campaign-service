@@ -20,3 +20,11 @@ type MetaCustomAudiences struct {
 	AccountID string
 	Audiences []MetaCustomAudience
 }
+
+// MetaCustomAudienceCreated is the audience the create made (#1207): its ad account, its id (what
+// metaConfig.targeting.customAudiences takes) and the name sent.
+type MetaCustomAudienceCreated struct {
+	AccountID string
+	ID        string
+	Name      string
+}

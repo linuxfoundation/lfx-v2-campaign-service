@@ -1513,7 +1513,7 @@ without CBO (Reddit's v3 spec: "Available for non-CBO campaigns and when `goal_t
 ## Display URL of the authored post (#856)
 
 `CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
-item of the post it authors (image, video or carousel), next to that item's `destination_url`.
+item of the post it authors (image, video, carousel or text), next to that item's `destination_url`.
 Reddit's post schema (`components_schema_post`, `content[].display_url`) says it "shows instead of
 the destination URL" and "must match the destination URL domain". `ValidateDisplayURL`
 (`display_url.go`) requires an absolute http(s) URL with no credentials whose host equals every
@@ -1530,7 +1530,7 @@ checks take their destinations from `DisplayURLDestinations`; the value is cappe
 ## Comments on the authored post (#852)
 
 `CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
-(image, video or carousel), which the create used to fix at `false`. Reddit documents the field
+(image, video, carousel or text), which the create used to fix at `false`. Reddit documents the field
 only as whether comments are allowed on the post; it does not make the post promoted-only (see the
 comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allowComments`
 (`*bool`, `omitempty`) and keeps it behind `REDDIT_ALLOW_COMMENTS_ENABLED`
@@ -1613,6 +1613,43 @@ through `requestNoThrottleRetry`, so a 429 is not retried into a second audience
 body repeats a key, whose `data` is not an object, or whose id fails `ValidCustomAudienceID` is
 `ErrRetargetingAudienceUnconfirmed`: the audience may exist. Not yet exercised against a live
 account; the dispatcher gates it on `REDDIT_AUDIENCE_CREATE_ENABLED`.
+
+## Conversion events (`conversion_events.go`, #1213)
+
+`SendConversionEvents(ctx, spec)` sends website conversions with Reddit's Conversions API,
+`POST /pixels/{pixel_id}/conversion_events` (`post_conversion_events`, OAuth scope `adsconversions`). From Reddit's
+public v3 OpenAPI document (copy of 2026-12-29), never run live.
+
+- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run, on top of the shared
+  [conversiondata](internal-platform-conversiondata.md) checks. Contact details are accepted only as SHA-256 hashes. The
+  document does not say that hashes may be sent; Reddit's own Google Tag Manager template sends them in the same fields.
+- At least one of `click_id`, `rdt_uuid`, an IP address or a hashed email, phone or external id is needed. The 7-day age
+  limit and the 200-event cap are this service's; Reddit takes 1,000 events and its document names no age.
+- `event_time` goes out in epoch **milliseconds**, `event_id` as `metadata.conversion_id`, and `action_source` is always
+  `WEBSITE`. Limited Data Use is `modes: ["LDU"]`, with the country and region the caller gave.
+- `checkConversionPixel` first lists the ad account's pixels. A pixel that is not there is a `PreflightRefusal`; a
+  failed read, or a list too long to read whole, is a `ConversionEventsNotSentError`, which never unwraps. A
+  refused token refresh is one too, definite, naming the credential or this service's request.
+- The POST is sent once (`requestNoThrottleRetry`). Reddit answers with a sentence, not a count: the number in the
+  documented sentence is returned, and any other sentence is nil, not an error. A 2xx without a message is unconfirmed.
+- Reddit's description says a repeated `conversion_id` is not processed twice, so sending again is safe. It holds within one channel, so
+  the browser pixel's `WEBSITE` event with the same id counts as the same one.
+
+## Customer lists (`customer_lists.go`, #1214)
+
+`CreateCustomerList(ctx, name)` makes an empty `CUSTOMER_LIST` audience (`POST /ad_accounts/{id}/custom_audiences`), and
+`ChangeCustomerList(ctx, change)` adds people or removes them (`PATCH /custom_audiences/{audience_id}/users`, 204), both
+under the `adsedit` scope. From Reddit's public v3 OpenAPI document (copy of 2026-12-29), never run live.
+
+- People are named only by the SHA-256 hash of their email, sent in one `EMAIL_SHA256` column. `CheckCustomerListChange`
+  takes 1-2,500 different hashes (Reddit's limit) and checks each with
+  [conversiondata](internal-platform-conversiondata.md)'s `CheckHash`. No error holds a hash.
+- `checkCustomerList` reads the audience before a change. One Reddit does not know, one of another ad account, or one of
+  another type is a `PreflightRefusal`: the token may be able to edit other accounts' audiences.
+- A failed read, or a request that was never sent, is a `CustomerListNotChangedError`, which never unwraps. A refused
+  token refresh and a 4xx other than 408 and 429 are `Definite`, and their text names the remedy.
+- Both writes are sent once (`requestNoThrottleRetry`). A create may have made a list after an unclear answer; a change can
+  be sent again, since a person is on the list or not.
 
 ## Targeting search (`targeting_search.go`, #870)
 
@@ -1721,6 +1758,21 @@ request; `resolveCarouselCards` mints every card URL late, in order. Outcomes ar
 including the partial result after a campaign refusal; the success step reads "Authored promoted
 carousel post". The dispatcher keeps it behind `REDDIT_CAROUSEL_ENABLED`: see
 [Reddit Carousel Posts](../architecture/reddit-carousel-posts.md).
+
+## Text posts (`CampaignInput.TextBody`, #1215)
+
+When `TextBody` is set and every other creative is empty, Step 1.5 authors a **TEXT** post (`text_post.go`), which Reddit
+calls a free-form ad: `"type":"TEXT"`, the text as `body`, `is_richtext` false, and one content entry with the
+`call_to_action` and the UTM'd `destination_url` but no `media_url`. `validateTextInput` checks, before any request, that
+it is the only creative, that the objective is not `video_views`, and the body (`NormalizeTextBody`: 1 to 40,000
+characters, no control characters other than line breaks and tabs). Outcomes are the video post's, including the partial
+result after a campaign refusal; the success step reads "Authored promoted text post".
+
+`checkRedditTextChoice` (`internal/dispatch/reddit_text_ads.go`) applies the same rules for the synchronous 400, behind
+`REDDIT_TEXT_ADS_ENABLED`, and refuses two or more variants while one ad per variant is on. Not offered: rich text, a
+thumbnail, one text ad per variant. From Reddit's public v3 post schema, never sent live. **Probe before the flag goes
+on:** one paused create, to learn whether Reddit takes a text post without a thumbnail and shows its button and
+destination.
 
 ## One ad group's or one ad's status (`entity_status.go`, cs#900)
 

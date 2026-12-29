@@ -120,6 +120,46 @@ func TestCreateCampaign_CampaignBudget(t *testing.T) {
 	}
 }
 
+// Call, message and partnership ads keep their destination and partner when the campaign holds the budget.
+func TestCreateCampaign_CampaignBudget_OtherAdKinds(t *testing.T) {
+	partner := func() CampaignInput {
+		in := metaFieldInput()
+		in.PartnerPageID = "4242"
+		return in
+	}
+	for name, tc := range map[string]struct {
+		in          CampaignInput
+		destination any
+		partner     any
+	}{
+		"call":    {callInput(), DestinationPhoneCall, nil},
+		"message": {messageInput(MessageAppMessenger), "MESSENGER", nil},
+		"partner": {partner(), nil, map[string]any{"sponsor_page_id": "4242"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newAdSetsServer(t, nil)
+			tc.in.Budget, tc.in.CampaignBudget = 50, true
+			r, err := biddingClient(s.URL, 100).CreateCampaign(context.Background(), tc.in)
+			if err != nil || !r.CampaignBudget {
+				t.Fatalf("result %+v, error %v", r, err)
+			}
+			campaign, adSet, creative := s.bodies("campaigns")[0], s.bodies("adsets")[0], s.bodies("adcreatives")[0]
+			field := budgetField(tc.in.LifetimeBudget)
+			if campaign[field] != 5000.0 || campaign["bid_strategy"] != "LOWEST_COST_WITHOUT_CAP" {
+				t.Errorf("campaign = %v", campaign)
+			}
+			for _, k := range []string{"daily_budget", "lifetime_budget", "bid_strategy"} {
+				if v, sent := adSet[k]; sent {
+					t.Errorf("ad set %s = %v", k, v)
+				}
+			}
+			if adSet["destination_type"] != tc.destination || !reflect.DeepEqual(creative["facebook_branded_content"], tc.partner) {
+				t.Errorf("ad set %v, creative %v", adSet, creative)
+			}
+		})
+	}
+}
+
 // A partial result carries the mark too, so a later budget edit goes to the campaign.
 func TestCreateCampaign_CampaignBudget_PartialResult(t *testing.T) {
 	for _, n := range []int{0, 2} {

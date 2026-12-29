@@ -111,3 +111,35 @@ func TestNoServiceIsConstructedOutsideItsVerifierInjectingHelper(t *testing.T) {
 		}
 	}
 }
+
+// TestMetaDispatcherIsBuiltWithTheMetaOptions: the dispatcher's clients are unexported, so whether
+// registerDispatchers passes metaOptions() (#1223) is read from the source.
+func TestMetaDispatcherIsBuiltWithTheMetaOptions(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "container.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built := 0
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); !ok || sel.Sel.Name != "NewMetaDispatcher" {
+			return true
+		}
+		built++
+		last, ok := call.Args[len(call.Args)-1].(*ast.CallExpr)
+		if !ok || !call.Ellipsis.IsValid() {
+			t.Error("NewMetaDispatcher is not given metaOptions()...")
+			return true
+		}
+		if fn, ok := last.Fun.(*ast.Ident); !ok || fn.Name != "metaOptions" {
+			t.Error("NewMetaDispatcher is not given metaOptions()...")
+		}
+		return true
+	})
+	if built != 1 {
+		t.Errorf("container.go builds %d Meta dispatchers, want 1", built)
+	}
+}

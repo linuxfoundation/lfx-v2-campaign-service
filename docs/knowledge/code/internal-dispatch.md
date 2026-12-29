@@ -398,7 +398,7 @@ guess, so it keeps nothing.
   every `keywords`, `geoTargets`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets`, `subreddits` and `interests` entry, each `negativeKeywords` text (#901), and `callToAction`,
   `conversionPixelId`, `videoGoal` (`sanitizeSnapshotText`) — `redditSnapshotConfig`, #245. Each
   `carouselCards` entry's `destinationUrl` (`sanitizeSnapshotURL`) and `headline`
-  (`sanitizeSnapshotText`), #661; its `imageAssetId` is kept verbatim.
+  (`sanitizeSnapshotText`), #661; its `imageAssetId` is kept verbatim. `textBody` (`sanitizeSnapshotText`), #1215.
 - `meta.go` — each variant's `ImageURL` (`sanitizeSnapshotURL`) and `PrimaryText`/`Headline`/
   `Description`, every `geoTargets` entry, `pixelId`, `dsaBeneficiary`, `dsaPayor`
   (`sanitizeSnapshotText`) — `metaSnapshotConfig`, #245.
@@ -2878,7 +2878,7 @@ Before any write, in this order:
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
   carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
   So is a dynamic creative (`metaIsDynamicCreative`, #1154): Meta allows one ad in its ad set.
-  A custom conversion must be the result's too (#1139). A website leads snapshot (#1134) needs a
+  A custom conversion must be the result's too (#1139), and so must a partner (#1224). A website leads snapshot (#1134) needs a
   conversion event or a custom conversion in the result, and a lead form one must have neither.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
@@ -2892,6 +2892,22 @@ The client is built here, not cached, because the
 creative needs the connection's `page_id`. `metaAdAddWording` turns the create's refusals into this
 endpoint's member names. A failure from the first upload on is a `*model.MetaAdAddWriteError`: its
 stage, whether the outcome is unconfirmed, and the ids known to exist.
+
+## Meta automated rules (`meta_ad_rules.go`, #1209)
+
+`MetaDispatcher` implements `service.MetaRuleManager`. Every call resolves as the ad set levers do
+(`metaAdSetScope`), after checking the stored campaign id. A rule is this campaign's when Meta reports it in the
+connection's ad account with filters that match this campaign alone (`meta.AdRule.CampaignID`); a change reads the
+rule first and refuses any other (`ErrMetaRuleNotOwned`, 409) and a deleted one (`ErrMetaRuleDeleted`, 409). `CreateMetaRule` checks the rule, reads the account's
+currency when a condition is an amount, and lists the campaign's rules before the POST: a used name
+(`ErrMetaRuleNameTaken`) and an eleventh rule (`ErrMetaRuleLimit`) are 409, so repeating a create whose outcome was
+unclear adds no second rule. Only a `PAUSE` rule can be turned on (`ErrMetaRuleNotPausing`).
+
+## Meta leads (`meta_leads.go`, #1210)
+
+`MetaDispatcher.ReadMetaLeads` implements `service.MetaLeadReader`: the ad set levers' ownership rules
+(`metaAdSetScope`) after checking the stored campaign id, then `meta.Client.ListCampaignLeads`. An ad Meta reports
+under another ad account is `ErrCampaignUpstreamIdentityMismatch` (409).
 
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 

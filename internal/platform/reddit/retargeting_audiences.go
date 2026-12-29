@@ -32,8 +32,8 @@ import (
 // EngagementRetargetingCustomAudienceCreate ({name, type, engagement_audience_config:
 // {tracking_types, lookback_window_days 1-180, campaign_ids 1-500}}); its 200 is {"data":
 // CustomAudience}. NONE of it has been exercised against a live account, which is why the create
-// sits behind REDDIT_AUDIENCE_CREATE_ENABLED. CUSTOMER_LIST (hashed personal data) is out of scope,
-// and so is the CUSTOM conversion event, which needs custom_targetings event names.
+// sits behind REDDIT_AUDIENCE_CREATE_ENABLED. CUSTOMER_LIST (hashed personal data) is
+// customer_lists.go's. Out of scope is the CUSTOM conversion event, which needs custom_targetings event names.
 //
 // Nothing about the caller's input is trusted to Reddit's validation: every rule the document
 // publishes is checked here first, and a request that fails one is never sent.

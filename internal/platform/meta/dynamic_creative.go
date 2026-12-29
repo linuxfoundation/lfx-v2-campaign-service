@@ -255,6 +255,7 @@ func dynamicCreativeBody(in CampaignInput, pageID string, hashes []string) map[s
 		"asset_feed_spec":   feed,
 	}
 	applyCreativeEnrollment(body, in.CreativeEnrollment, true, false)
+	applyPartner(body, in)
 	return body
 }
 
@@ -273,7 +274,9 @@ func (c *Client) createDynamicAd(ctx context.Context, in CampaignInput, adSetID 
 		}
 	}
 	path := "/" + c.account.AccountID + "/adcreatives"
-	if ad.CreativeID, err = c.createForID(ctx, path, dynamicCreativeBody(in, c.account.PageID, ad.DynamicImageHashes)); err != nil {
+	body := dynamicCreativeBody(in, c.account.PageID, ad.DynamicImageHashes)
+	c.optOutCatalogProducts(body)
+	if ad.CreativeID, err = c.createForID(ctx, path, body); err != nil {
 		return ad, err
 	}
 	if ad.CreativeID == "" {

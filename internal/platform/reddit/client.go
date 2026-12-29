@@ -532,6 +532,9 @@ type CampaignInput struct {
 	// cards; each card's ImageURLSource is called LATE, in card order, immediately before the
 	// post request. Like a video post it is always one post and one ad.
 	CarouselCards []CarouselCard
+	// TextBody, when non-empty (and with every other creative empty), makes CreateCampaign author a TEXT post (#1215,
+	// text_post.go): plain text, one post and one ad.
+	TextBody string
 	// CallToAction is the button label on an AUTHORED post (see ImageURL). It must
 	// be one of Reddit's accepted CTA labels (case-insensitive, e.g. "Learn More",
 	// "Sign Up", "Buy Tickets"); empty defaults to defaultRedditCTA. Ignored when a
@@ -626,7 +629,7 @@ type CampaignInput struct {
 	Platforms       []string
 	ExpandTargeting *bool
 	// AllowComments is the allow_comments of the post this client authors (ImageURL,
-	// ImageURLSource, a video or a carousel; never an existing PostURL), #852. false, the default,
+	// ImageURLSource, a video, a carousel or TextBody; never an existing PostURL), #852. false, the default,
 	// keeps comments off as before. Reddit documents the field only as whether comments are allowed
 	// on the post (see createPromotedPost). The dispatcher sets it only behind
 	// REDDIT_ALLOW_COMMENTS_ENABLED.
@@ -2629,6 +2632,16 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, err
 		}
 	}
+	// A TEXT post (#1215) is exclusive too, and its body is checked here, before any request.
+	hasText := in.TextBody != ""
+	var textBody string
+	if hasText {
+		body, err := validateTextInput(in)
+		if err != nil {
+			return nil, err
+		}
+		textBody = body
+	}
 	if hasVideo {
 		// A VIDEO post (#549) is all-or-nothing and exclusive: Reddit requires a thumbnail for
 		// it, and an image or an existing post alongside would leave it ambiguous which
@@ -2640,11 +2653,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, domain.PreflightRefusalf("a Reddit video post cannot be combined with a post URL or an image")
 		}
 	}
-	if validatedPostID == "" && (strings.TrimSpace(in.ImageURL) != "" || in.ImageURLSource != nil || hasVideo || hasCarousel) {
+	if validatedPostID == "" && (strings.TrimSpace(in.ImageURL) != "" || in.ImageURLSource != nil || hasVideo || hasCarousel || hasText) {
 		if in.ImageURLSource != nil && strings.TrimSpace(in.ImageURL) != "" {
 			return nil, domain.PreflightRefusalf("supply ImageURL or ImageURLSource, not both")
 		}
-		if in.ImageURLSource == nil && !hasVideo && !hasCarousel {
+		if in.ImageURLSource == nil && !hasVideo && !hasCarousel && !hasText {
 			imageURL := strings.TrimSpace(in.ImageURL)
 			if err := validateImageURL(imageURL); err != nil {
 				return nil, err
@@ -2929,6 +2942,8 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return nil, cerr
 			}
 			media = promotedPostMedia{Type: postTypeCarousel, Cards: cards}
+		} else if hasText {
+			media = promotedPostMedia{Type: postTypeText, Text: textBody}
 		} else if hasVideo {
 			// Both late URLs are minted here, video first, immediately before the one request
 			// that hands them to Reddit; validateImageURL is the shape check for either.
@@ -3015,6 +3030,8 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			validatedPostID = postID
 			if hasCarousel {
 				steps = append(steps, fmt.Sprintf("Authored promoted carousel post: %s (%d cards, CTA: %s)", postID, len(in.CarouselCards), postCTA))
+			} else if hasText {
+				steps = append(steps, fmt.Sprintf("Authored promoted text post: %s (CTA: %s)", postID, postCTA))
 			} else if hasVideo {
 				steps = append(steps, fmt.Sprintf("Authored promoted video post: %s (CTA: %s)", postID, postCTA))
 			} else {
@@ -3123,16 +3140,18 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 					VariantAds:   variants.snapshot(),
 				}, err
 			}
-			// A VIDEO post (#549 gap 5) or a CAROUSEL post (#661) is likewise authored before
+			// A VIDEO post (#549 gap 5), a CAROUSEL post (#661) or a TEXT post (#1215) is likewise authored before
 			// the campaign: a definite refusal here leaves it unattached — or, when its authoring
 			// was UNCONFIRMED (a 5xx, a 2xx with no id), possibly existing. Either way return a
 			// partial result so the caller keeps the claim and records the post, instead of
 			// authoring another one on retry.
 			postUnconfirmed := authorFailure != nil && authorFailure.Outcome == PromoAuthorUnconfirmed
-			if (hasVideo || hasCarousel) && (validatedPostID != "" || postUnconfirmed) {
+			if (hasVideo || hasCarousel || hasText) && (validatedPostID != "" || postUnconfirmed) {
 				kind := "video"
 				if hasCarousel {
 					kind = "carousel"
+				} else if hasText {
+					kind = "text"
 				}
 				if validatedPostID != "" {
 					steps = append(steps, fmt.Sprintf("Campaign creation was refused; the promoted %s post %s above exists and is not attached to an ad", kind, validatedPostID))
@@ -3875,6 +3894,9 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // A CAROUSEL post (#661, media.Type == postTypeCarousel) has one content entry per card, each
 // with the card's image as media_url, its headline as caption, its UTM'd destination_url and the
 // post's call_to_action (carousel.go). REDDIT_CAROUSEL_ENABLED keeps it off until a probe.
+//
+// A TEXT post (#1215, media.Type == postTypeText) has the text as body, is_richtext false, and one
+// content entry without a media_url (text_post.go). REDDIT_TEXT_ADS_ENABLED keeps it off until a probe.
 func (c *Client) createPromotedPost(ctx context.Context, accountID string, in CampaignInput, variantIndex int, headline, cta string, media promotedPostMedia) (string, error) {
 	return c.authorPromotedPost(ctx, accountID, promotedPostSpec{
 		Headline:       headline,
@@ -3919,6 +3941,9 @@ func (c *Client) authorPromotedPost(ctx context.Context, accountID string, spec 
 			}
 		}
 	}
+	if media.Type == postTypeText {
+		delete(content[0], "media_url")
+	}
 	// The display URL (#856) goes on every content item, next to its destination_url.
 	if displayURL := strings.TrimSpace(spec.DisplayURL); displayURL != "" {
 		for i := range content {
@@ -3933,6 +3958,9 @@ func (c *Client) authorPromotedPost(ctx context.Context, accountID string, spec 
 	}
 	if media.Type == postTypeVideo {
 		data["thumbnail_url"] = media.ThumbnailURL
+	}
+	if media.Type == postTypeText {
+		data["body"], data["is_richtext"] = media.Text, false
 	}
 	body := map[string]any{"data": data}
 	resp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/profiles/"+accountID+"/posts", body)
@@ -3958,13 +3986,14 @@ const (
 )
 
 // promotedPostMedia is what an authored post shows: an IMAGE post's image URL, a VIDEO post's
-// video URL plus the thumbnail URL Reddit requires for it (#549), or a CAROUSEL post's cards
-// (#661).
+// video URL plus the thumbnail URL Reddit requires for it (#549), a CAROUSEL post's cards
+// (#661), or a TEXT post's body (#1215).
 type promotedPostMedia struct {
 	Type         string
 	MediaURL     string
 	ThumbnailURL string
 	Cards        []carouselContent
+	Text         string
 }
 
 // lateMediaURL obtains one late media URL (a VIDEO post's video or thumbnail, #549) and checks

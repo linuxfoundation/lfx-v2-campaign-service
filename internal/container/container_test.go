@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/postgres"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/membudget"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 	"github.com/stretchr/testify/assert"
@@ -1440,7 +1442,7 @@ func TestContainer_BothStartupPathsInjectTheOrchestrator(t *testing.T) {
 }
 
 // TestContainer_BothStartupPathsStartArchivedAssetRetention pins the archived-asset prune's call
-// sites (#171): the sweeper's own tests drive a hand-built Orchestrator, so deleting the call from
+// sites (#171), and the platform action log's (#1209): the sweeper's own tests drive a hand-built Orchestrator, so deleting the call from
 // either live path would leave them green while that path prunes nothing. Asserted on the source
 // for the reason the test above gives: both paths need a live pool.
 func TestContainer_BothStartupPathsStartArchivedAssetRetention(t *testing.T) {
@@ -1458,10 +1460,13 @@ func TestContainer_BothStartupPathsStartArchivedAssetRetention(t *testing.T) {
 	for _, sig := range []string{"func (c *Container) wireLiveBackends(", "func (c *Container) retryDatabaseInit("} {
 		assert.Contains(t, body(sig), "startArchivedAssetRetention(orch, pool)",
 			"%s must start the archived-asset retention sweeper, or a pod on that path never prunes", sig)
+		assert.Contains(t, body(sig), "startPlatformActionRetention(orch, pool)",
+			"%s must start the platform action log sweeper, or usernames are kept for ever", sig)
 	}
 	helper := body("func startArchivedAssetRetention(")
 	assert.Contains(t, helper, "orch.SetArchivedAssetPruner(postgres.NewCreativeAssetRepo(pool))")
 	assert.Contains(t, helper, "orch.StartArchivedAssetRetentionSweeper()")
+	assert.Contains(t, body("func startPlatformActionRetention("), "orch.StartPlatformActionRetentionSweeper(postgres.NewPlatformActionRepo(pool))")
 }
 
 // TestEventFetcherNAT64PrefixesReachTheDialer closes the END of the config chain.
@@ -1679,6 +1684,8 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 
 	require.False(t, s.EmailConfigRepoIsSet(), "premise: unbound before wiring")
 
+	require.False(t, s.PlatformActionRepoIsSet(), "premise: unbound before wiring")
+
 	bindBriefLiveBackends(s, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		service.NewAudienceExploreService(nil))
 
@@ -1709,6 +1716,17 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 	// answer an indistinguishable 503 for the life of the pod.
 	assert.True(t, s.EmailConfigRepoIsSet(),
 		"the shared live-wiring helper must bind the email-configuration repository; without it BOTH startup paths serve every email-config route a 503 forever")
+
+	assert.True(t, s.PlatformActionRepoIsSet(),
+		"the shared live-wiring helper must bind the platform action log; without it BOTH startup paths refuse every recorded action with a 503 forever")
+}
+
+// Both startup paths bind the connection service through this helper.
+func TestBindConnectionLiveBackends_BindsThePlatformActionLog(t *testing.T) {
+	s := service.NewConnectionService(nil, nil)
+	require.False(t, s.PlatformActionRepoIsSet(), "premise: unbound before wiring")
+	bindConnectionLiveBackends(s, nil, nil, nil)
+	assert.True(t, s.PlatformActionRepoIsSet(), "without the platform action log both startup paths refuse every recorded action with a 503 forever")
 }
 
 // TestSetCreativeAssetRepo_IgnoresNil guards the degraded path: a nil repo must leave the service
@@ -1879,6 +1897,10 @@ func (r *orderRecordingBriefSetter) SetEmailConfigBackend(domain.EmailConfigRepo
 	r.calls = append(r.calls, "email-config")
 }
 
+func (r *orderRecordingBriefSetter) SetPlatformActionRepo(domain.PlatformActionRepository) {
+	r.calls = append(r.calls, "platform-actions")
+}
+
 func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
 	r.calls = append(r.calls, "index-waiter")
 }
@@ -2001,5 +2023,26 @@ func TestRegisterDispatchers_AcceptsNAT64Prefixes(t *testing.T) {
 	}
 	if _, ok := registerDispatchers(nil, nil, nil, nil, nil)[model.ProviderHubSpot]; !ok {
 		t.Fatal("no HubSpot dispatcher was registered without prefixes")
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Only the exact "true" moves Meta to Graph v27.0 (#1223), read off the request a client with the options makes.
+// TestMetaDispatcherIsBuiltWithTheMetaOptions covers the dispatcher being given them.
+func TestMetaOptions_GraphV27(t *testing.T) {
+	for v, want := range map[string]string{"": "/v25.0/123", "TRUE": "/v25.0/123", "false": "/v25.0/123", "true": "/v27.0/123"} {
+		t.Setenv(constants.EnvMetaGraphV27Enabled, v)
+		var path string
+		transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+			path = r.URL.Path
+			return nil, errors.New("not sent")
+		})
+		c := meta.NewClient(meta.Credentials{AccessToken: "tok"}, meta.AccountConfig{}, append(metaOptions(), meta.WithHTTPClient(&http.Client{Transport: transport}))...)
+		if _, err := c.GetCampaign(context.Background(), "123"); err == nil || path != want {
+			t.Errorf("%q: called %q (%v), want %q", v, path, err, want)
+		}
 	}
 }

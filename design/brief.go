@@ -214,7 +214,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"Microsoft within 0.01–1,000 (a legacy microsoftConfig.cpcBid without `bidding` still means a manual "+
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
-		"at dispatch), and only for the traffic or leads objective (leads without leadFormId, conversionEvent or customConversionId); "+
+		"at dispatch), and only for the traffic or leads objective (leads without leadFormId, callPhoneNumber, conversionEvent or customConversionId); "+
 		"Reddit only with redditConfig.adGroupBudgets (#881, so REDDIT_ADGROUP_BUDGETS_ENABLED must be \"true\") and for the traffic objective (a target cost or cost "+
 		"cap: see REDDIT BID STRATEGIES; with REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
 		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
@@ -283,6 +283,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"(null counts as absent) are refused here with a 400, before any job exists. "+
 		"An absent instagramUserId is not refused, but Meta will not publish an Instagram placement without "+
 		"it. "+
+		"META PARTNER (#1224): metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an "+
+		"Instagram account id), either or both, name a partner on every ad beside the connection's Page. Both "+
+		"need global_marketing_ops on the project (403 without it; 503 when the role cannot be checked). Without "+
+		"the partner's permission Meta holds the ads pending and asks it. Refused with a 400 before any job exists: "+
+		"a value that is not a string of at most 20 digits, a partnerInstagramUserId equal to instagramUserId, either "+
+		"with format boost, or while META_PARTNERSHIP_ADS_ENABLED is not \"true\". The connection's own Page as "+
+		"partnerPageId fails the job with nothing created. "+
 		"LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each linkedInConfig.variants "+
 		"entry takes optional strings `name`, `callToAction` and `description`. `name` names the variant's "+
 		"creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted or "+
@@ -517,7 +524,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"included), is refused with 400 \"invalid campaign config: redditConfig.<field>: ...\" before any job "+
 		"exists. "+
 		"REDDIT COMMENTS (#852): redditConfig.allowComments (boolean) is the allow_comments of the post the "+
-		"service authors for the ad (imageUrl, imageAssetId, a video or a carousel); omitted keeps false. "+
+		"service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody); omitted keeps false. "+
 		"It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is exactly \"true\". A value that is not a boolean "+
 		"(null reads as absent), the field set while the flag is off (false included), or the field beside "+
 		"postUrl is refused with 400 \"invalid campaign config: redditConfig.allowComments: ...\" before any "+
@@ -571,7 +578,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"\"true\"; a bad value, a cap with a lifetime campaign budget, null, a case variant of the key, or the field "+
 		"while the flag is off is refused with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
 		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
-		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
+		"of the post the service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody), which "+
 		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
 		"REDDIT_DISPLAY_URL_ENABLED is exactly \"true\". A value that is not a non-blank string, not an "+
 		"absolute http(s) URL, carries credentials, sits beside postUrl, uses a case variant of the key, or is "+
@@ -621,6 +628,14 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"type, a card count or field outside those limits, a non-UUID id or signed asset URLs not configured "+
 		"is refused synchronously with 400 \"invalid campaign config: redditConfig: ...\" before any job "+
 		"exists; a card asset missing for this brief, empty or not PNG/JPEG fails the job before any Reddit call. "+
+		"REDDIT TEXT AD (#1215): redditConfig.textBody is the plain text (1 to 40,000 characters after trimming; "+
+		"line breaks kept) of one TEXT post and one ad, with the first variant's headline, the callToAction "+
+		"button and the registration URL as for an image post. Never with postUrl, imageUrl, imageAssetId, "+
+		"videoAssetId, thumbnailAssetId or carouselCards, nor with objective video_views, nor with two or more "+
+		"variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless REDDIT_TEXT_ADS_ENABLED is exactly "+
+		"\"true\": the post shape is from Reddit's public schema and has not been sent live. The flag off, a "+
+		"wrong JSON type or a broken rule is refused synchronously with 400 \"invalid campaign config: "+
+		"redditConfig...: ...\" before any job exists. "+
 		"X TARGETING (#564): twitterConfig takes `geoTargets` (ISO 3166-1 alpha-2 country codes, at most 50, "+
 		"uppercased and de-duplicated) and `languages` (X language values such as en, at most 20, lowercased "+
 		"and de-duplicated). "+
@@ -3564,7 +3579,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is not \"true\" (the only flag it needs), it is a synchronous 400. " +
 			"Likewise metaConfig.optimizationGoal is a synchronous 400 when the objective does not accept it: traffic " +
 			"takes LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH, IMPRESSIONS, AD_RECALL_LIFT " +
-			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and " +
+			"and THRUPLAY; leads with leadFormId LEAD_GENERATION and QUALITY_LEAD; engagement with messageApp CONVERSATIONS and LINK_CLICKS, which META_MESSAGE_ADS_ENABLED alone gates; conversions OFFSITE_CONVERSIONS and " +
 			"VALUE (#1187: the highest total purchase value); no other objective takes one. So is " +
 			"any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or " +
 			"IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a format other than single, " +
@@ -3630,7 +3645,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"placement on. Its FacebookRightColumn, FacebookMarketplace, FacebookVideoFeeds, FacebookSearch, " +
 			"FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed, FacebookNotification, InstagramExplore, " +
 			"InstagramExploreHome, InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed (#1145) " +
-			"are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not \"true\"; so is one true without the feed " +
+			"are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not \"true\"; so are InstagramExplore true, which Meta removed (#1223), and one true without the feed " +
 			"Meta needs beside it (ThreadsFeed needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and " +
 			"Notification need FacebookFeed; both feeds are on by default), FacebookRightColumn on awareness, " +
 			"engagement or a lead form, or as the only placement of a video ad, and FacebookInstreamVideo on conversions. " +
@@ -3640,6 +3655,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is read before anything is created (another Page's or an inactive form fails the job with nothing " +
 			"created). A video variant or a carousel beside it (#1166) is a 400 while META_LEAD_FORM_MEDIA_ENABLED is " +
 			"not \"true\"; a carousel with it takes only image cards, without a linkUrl. " +
+			"So is a metaConfig.callPhoneNumber (#1226: the number the ads' button calls, such as +14155550100) while " +
+			"META_CALL_ADS_ENABLED is not \"true\", on an objective other than leads, that is not a number with its country " +
+			"code, that is not from the one country the campaign targets, with a placement Meta does not show such ads " +
+			"in, a desktop device, manual bidding, or an option that makes another kind of ad. " +
+			"So is a metaConfig.messageApp (#1228: messenger or instagram, the app the ads' button opens a chat in) while " +
+			"META_MESSAGE_ADS_ENABLED is not \"true\", on an objective other than engagement, with another value, a format " +
+			"other than single, dynamicCreative or callToAction, or for instagram without instagramUserId, a placement on " +
+			"Instagram, or an image or video in every variant. " +
 			"So is a metaConfig.format boost (#1136: one ad promoting boostPost, an existing post of the connection's " +
 			"Page as <page id>_<post id>) without a valid boostPost or boostInstagramMedia, with variants, leadFormId, callToAction, " +
 			"conversionEvent, customConversionId, pixelId, manual bidding or advantageCreative true, or on an objective other than " +
@@ -4363,13 +4386,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"the create recorded; with several, the one `meta_targeting.ad_set_id` names, judged on its own locations and audience. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list " +
 			"clears it. Meta replaces an ad set's whole targeting on every update, so the ad set is read first and every other " +
 			"member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one " +
-			"POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set's learning phase after an audience change. " +
+			"POST /{ad_set_id} of targeting only, never retried in-call. With META_GRAPH_V27_ENABLED the Instagram Explore feed, which " +
+			"Meta no longer takes, is left out, and an ad set whose only Instagram placement it is gets a 400. Meta may restart the ad set's learning phase after an audience change. " +
 			"custom_audiences and excluded_custom_audiences require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, " +
 			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
 			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
-			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
+			"category (#1029) any location change or targeting the category does not allow, any location change on a phone call campaign (#1226), or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted), records several ad sets (metaConfig.adSets) and `meta_targeting.ad_set_id` does not say which, or does not record the one it names, or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
@@ -5193,9 +5217,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	})
 
 	Method("add-meta-ad", func() {
-		Description("Add ONE new ad to the ad set this service created for a Meta campaign (#1105), optionally activated and optionally replacing another ad. The creative and the ad are built as the create builds a variant: the same copy limits, the brief's event name and registration URL with the create's UTM parameters (utm_content variant-<n>, n the ads Meta lists in the ad set + 1), and a stored image or MP4 of THIS brief uploaded the create's way. The button, lead form, Instagram identity and Advantage+ creative setting come from the campaign's recorded configuration, so they are not in the request. The new ad has one image for every placement: a separate Stories image (#1167) can only be set at create. " +
+		Description("Add ONE new ad to the ad set this service created for a Meta campaign (#1105), optionally activated and optionally replacing another ad. The creative and the ad are built as the create builds a variant: the same copy limits, the brief's event name and registration URL with the create's UTM parameters (utm_content variant-<n>, n the ads Meta lists in the ad set + 1), and a stored image or MP4 of THIS brief uploaded the create's way. The button, lead form, message app, Instagram identity, Advantage+ creative setting and partner come from the campaign's recorded configuration, so they are not in the request. When that configuration names a partner (#1224), the ad names it too, Meta may hold the ad pending until the partner agrees, and the call needs global_marketing_ops on the project (403 without it, 503 when the role cannot be checked). The new ad has one image for every placement: a separate Stories image (#1167) can only be set at create. " +
 			"Refused with 400 before anything else unless the deployment sets META_AD_ADD_ENABLED to exactly \"true\" (off by default: it has not run against a live ad account). A MUTATION on a live paid campaign, guarded like toggle-meta-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
-			"EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off, or on a lead form campaign while META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign created to optimize for THRUPLAY, an image beside videos or a video beside images on one created to optimize for AD_RECALL_LIFT, a brief that is not approved, or has no event name or usable registration URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED, carousel, boost or dynamic creative campaign, one made with several ad sets (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not create for the campaign, one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection's, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection's Page's. " +
+			"EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off, or on a lead form campaign while META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign created to optimize for THRUPLAY, an image beside videos or a video beside images on one created to optimize for AD_RECALL_LIFT, an ad with neither on a campaign whose ads open an Instagram chat (metaConfig.messageApp, #1228), a brief that is not approved, or has no event name or usable registration URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED, carousel, boost or dynamic creative campaign, one made with several ad sets (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not create for the campaign, one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection's, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection's Page's. " +
 			"The new ad is created PAUSED. `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with the campaign's other ads, unless it is paused through toggle-meta-ad-status. REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise) and is READ before anything is created (409 when Meta reports it under another ad set, campaign or account, or DELETED or ARCHIVED). After the new ad is confirmed ACTIVE, the old one is paused exactly as toggle-meta-ad-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-meta-ad-status's status code (409 for a stale row) and a message that says the new ad WAS added and is ACTIVE. " +
 			"Every write is sent once and never retried. Too little time left before the first write, or no memory free for the image or video, is 503 saying nothing was created. After it, a failure on Meta is 503 naming what exists (the uploaded video, the creative, the ad) and saying when an outcome is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another request modified or deleted the campaign row meanwhile: its message says the new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the write lock is held for a cooldown, and Meta Ads Manager must be checked before retrying, because a retry adds another ad. No Meta connection is 404; an unusable connection or one with no ad account or Page is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Meta is 400.")
 		Payload(func() {
@@ -5215,7 +5239,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				Example("KubeCon + CloudNativeCon Europe")
 			})
 			Attribute("description", String, "Optional link description, at most 30 characters.", func() { MaxLength(30) })
-			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). With `video_asset_id` it is the video's thumbnail. Without either, the ad is a link ad, as at create.", func() { Format(FormatUUID) })
+			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). With `video_asset_id` it is the video's thumbnail. Without either, the ad is a link ad, as at create; on a campaign whose ads open an Instagram chat one of the two is required (400, #1228).", func() { Format(FormatUUID) })
 			Attribute("video_asset_id", String, "Optional MP4 stored for THIS brief. On a lead form campaign it needs META_LEAD_FORM_MEDIA_ENABLED.", func() { Format(FormatUUID) })
 			Attribute("activate", Boolean, "Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.", func() { Default(false) })
 			Attribute("ad_set_id", String, "Optional ad set the ad goes into (#1163), one this service created for the campaign. Required on a campaign with several ad sets (409 without it); the ads of the others are not touched.", func() {
@@ -5234,6 +5258,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(MetaAdAdd)
 		commonBriefErrors()
+		Error("Forbidden", ForbiddenError, "The caller lacks the role a partner campaign requires")
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -5242,10 +5267,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			Response("Forbidden", StatusForbidden)
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
 	})
+
+	metaRuleMethods()
+	metaLeadMethods()
 
 	Method("list-reddit-campaign-entities", func() {
 		Description("List the ad groups and ads this service RECORDED for a Reddit campaign when it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status and toggle-reddit-ad-status accept — each with its live configured_status and whether the campaign row holds a deliberate pause of it. STRICTLY READ-ONLY: Reddit is only read and nothing is written. " +

@@ -537,8 +537,8 @@ app:
       value: "false"
 
     # Opts this deployment IN to redditConfig.allowComments (#852), sent as the
-    # allow_comments of the post the service authors for the ad (image, video
-    # or carousel) instead of the fixed false. Not role-gated: it names no
+    # allow_comments of the post the service authors for the ad (image, video,
+    # carousel or text) instead of the fixed false. Not role-gated: it names no
     # account resource. While off, a create naming it (either value) is refused
     # with a 400 before any job exists. Any value other than "true" is treated
     # as off. Comments left on a sponsored post are public: turn it on only
@@ -621,8 +621,8 @@ app:
       value: "false"
 
     # Opts this deployment IN to redditConfig.displayUrl (#856), sent as the
-    # display_url of the post the service authors for the ad (image, video or
-    # carousel): Reddit shows it in place of the destination URL, and it must
+    # display_url of the post the service authors for the ad (image, video,
+    # carousel or text): Reddit shows it in place of the destination URL, and it must
     # be on the destination's domain. Not role-gated: it names no account
     # resource. While off, a create naming it is refused with a 400 before any
     # job exists. Any value other than "true" is treated as off.
@@ -721,6 +721,15 @@ app:
     # 400 before any job exists. Any value other than "true" is treated as
     # off, so a typo fails closed.
     REDDIT_CAROUSEL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.textBody (#1215): one Reddit TEXT
+    # post, a free-form ad with a headline and a plain text body and no media.
+    # Default off: the post shape is from Reddit's published v3 schema and no
+    # live create has sent it, so run a paused create first. While off, a create
+    # naming textBody is refused with a 400 before any job exists. Any value
+    # other than "true" is treated as off, so a typo fails closed.
+    REDDIT_TEXT_ADS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to twitterConfig.geoTargets, languages, keywords,
@@ -1311,6 +1320,15 @@ app:
     META_ADVANTAGE_PLACEMENTS_ENABLED:
       value: "false"
 
+    # Moves every Meta call from Graph API v25.0 to v27.0 (#1223). Meta ends
+    # Marketing API v25.0 on 23 February 2027: this must be "true" in every
+    # environment, or v27.0 the service's default, before then. Off by default
+    # until paused creates and updates have been tried on v27.0; set exactly
+    # "true" in lfx-v2-argocd. It names no account resource. Any value other than
+    # "true" is treated as off.
+    META_GRAPH_V27_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the remaining manual placements of
     # metaConfig.placements (#1145): the other Facebook and Instagram positions
     # and Threads. Off by default until it is verified against a live ad account;
@@ -1337,6 +1355,15 @@ app:
     # is verified against a live ad account. Any value other than "true" is
     # treated as off.
     META_AD_ADD_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to creating, turning on or off and deleting the Meta
+    # automated rules of one campaign (#1209): rules Meta runs on a schedule, which
+    # can only pause that campaign, its ad sets or its ads. Off, those routes answer
+    # 400; listing the rules is not gated. Set exactly "true" in lfx-v2-argocd once
+    # one rule has been created, turned off and deleted on a live ad account. Any
+    # value other than "true" is treated as off.
+    META_AD_RULES_ENABLED:
       value: "false"
 
     # Opts this deployment IN to preview-meta-ad-draft (#1185): Meta's preview of
@@ -1386,6 +1413,67 @@ app:
     # and never run live. While off, the create answers 400 before the body is
     # read. Any value other than "true" is treated as off.
     META_LEAD_FORM_CREATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta custom audience create (#1207),
+    # POST /projects/{project_id}/meta-ads/custom-audience-creations (Meta
+    # POST /act_{id}/customaudiences): website visitors, people who engaged with
+    # the Page, an Instagram account or an Instant Form, and lookalikes, in the
+    # ad account a Meta create uses. Its id then goes into
+    # metaConfig.targeting.customAudiences (which needs
+    # META_AUDIENCE_TARGETING_ENABLED too). Gated on global_marketing_ops at the
+    # gateway (marketing-ops-write-api) and in the service. The ad account must
+    # have accepted Meta's Custom Audience terms. Built from Meta's docs and
+    # never run live. While off, the create answers 400 before the body is read.
+    # Any value other than "true" is treated as off.
+    META_AUDIENCE_CREATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to list-meta-leads (#1210): the leads people sent
+    # through the Instant Forms of one Meta campaign's ads. PERSONAL DATA: the
+    # service requires global_marketing_ops, stores no lead, logs only a count,
+    # records who asked in platform_action_log before it reads, and answers with Cache-Control no-store. The Meta connection needs Meta's
+    # leads_retrieval permission. Off, the route answers 400. Any value other than
+    # "true" is treated as off.
+    META_LEADS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to sending website conversions to Meta (#1211),
+    # POST /projects/{project_id}/meta-ads/conversion-events (Meta's Conversions
+    # API, POST /{pixel_id}/events). It sends data about people: contact details
+    # as SHA-256 hashes only, and the browser's IP address, user agent and Meta
+    # cookies as they are. Nothing from an event is stored or logged. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. Get a privacy review before turning it on. Built from Meta's docs
+    # and never run live. While off, the route answers 400 before the body is
+    # read. Any value other than "true" is treated as off.
+    META_CONVERSION_EVENTS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to sending website conversions to Reddit (#1213),
+    # POST /projects/{project_id}/reddit-ads/conversion-events (Reddit's
+    # Conversions API, POST /pixels/{pixel_id}/conversion_events). It sends data
+    # about people: contact details as SHA-256 hashes only, and the browser's IP
+    # address, user agent, click id and Reddit cookie as they are. Nothing from
+    # an event is stored or logged. Gated on global_marketing_ops at the gateway
+    # (marketing-ops-write-api) and in the service. Before turning it on: a
+    # privacy review, and a Reddit connection with the adsconversions scope.
+    # Built from Reddit's API description and never run live. While off, the
+    # route answers 400 before the body is read. Any value other than "true" is
+    # treated as off.
+    REDDIT_CONVERSION_EVENTS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to Reddit customer list audiences (#1214): making
+    # an empty one, POST /projects/{project_id}/reddit-ads/customer-lists, and
+    # adding or removing people, POST
+    # /projects/{project_id}/reddit-ads/customer-list-changes. A change sends the
+    # SHA-256 hashes of people's emails to Reddit; no hash is stored or logged.
+    # Gated on global_marketing_ops at the gateway (marketing-ops-write-api) and
+    # in the service. Before turning it on: a privacy review. Built from Reddit's
+    # API description and never run live. While off, both routes answer 400
+    # before the body is read. Any value other than "true" is treated as off.
+    REDDIT_CUSTOMER_LISTS_ENABLED:
       value: "false"
 
     # Opt this deployment IN to Meta video ads (#550 gap 9):
@@ -1467,6 +1555,17 @@ app:
     META_BOOST_INSTAGRAM_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.partnerPageId and
+    # partnerInstagramUserId (#1224): every creative of a Meta create names a
+    # partner beside the connection's Page. The create also needs
+    # global_marketing_ops. Off by default until the creative is verified
+    # against a live ad account: without the partner's permission Meta holds the
+    # ad pending and asks them. Set exactly "true" in lfx-v2-argocd. While off, a
+    # create carrying either is refused with a 400 before any job exists. Any
+    # value other than "true" is off.
+    META_PARTNERSHIP_ADS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.dynamicCreative (#1154): ONE Meta ad
     # carrying up to 10 images and 5 of each text, from which Meta picks the
     # combination, instead of metaConfig.variants. Off by default until the ad
@@ -1474,6 +1573,24 @@ app:
     # "true" in lfx-v2-argocd. While off, a create carrying one is refused with
     # a 400 before any job exists. Any value other than "true" is off.
     META_DYNAMIC_CREATIVE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.callPhoneNumber (#1226): Meta ads
+    # on the leads objective whose button calls that number. Off by default
+    # until the PHONE_CALL ad set and the creative are verified against a live
+    # ad account; set exactly "true" in lfx-v2-argocd. While off, a create
+    # carrying one is refused with a 400 before any job exists. Any value other
+    # than "true" is off.
+    META_CALL_ADS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.messageApp (#1228): Meta ads on the
+    # engagement objective whose button opens a Messenger or Instagram chat.
+    # Off by default until one ad for each app is verified against a live ad
+    # account and someone answers the messages; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying one is refused with a 400
+    # before any job exists. Any value other than "true" is off.
+    META_MESSAGE_ADS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,

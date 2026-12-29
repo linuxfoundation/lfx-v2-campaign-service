@@ -25,6 +25,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,7 +45,10 @@ import (
 
 const (
 	// DefaultBaseURL is the Meta Graph API base URL (mirrors META_BASE_URL).
+	// Meta ends Marketing API v25.0 on 23 February 2027 (#1223); WithGraphV27 moves a client off it.
 	DefaultBaseURL = "https://graph.facebook.com/v25.0"
+	// graphV27BaseURL is the version WithGraphV27 calls.
+	graphV27BaseURL = "https://graph.facebook.com/v27.0"
 	// DefaultAdsManagerURL is the Meta Ads Manager base URL (mirrors META_ADS_MANAGER_URL).
 	DefaultAdsManagerURL = "https://adsmanager.facebook.com"
 	// DefaultRequestTimeout mirrors META_REQUEST_TIMEOUT_MS (30s).
@@ -304,6 +308,8 @@ type Client struct {
 	httpClient    *http.Client
 	baseURL       string
 	adsManagerURL string
+	// graphV27 is set by WithGraphV27: rules Meta applies from a later version than v25.0 follow it.
+	graphV27 bool
 	// timeNow is this client's clock: 429 backoff timing and, since the account-monitor
 	// endpoints landed, the production time_range window fetchAccountCampaignInsights
 	// builds for every insights query. Defaults to time.Now; tests override it to control
@@ -366,6 +372,11 @@ func WithHTTPClient(h *http.Client) Option {
 // WithBaseURL overrides the Graph API base URL (useful for tests).
 func WithBaseURL(u string) Option {
 	return func(c *Client) { c.baseURL = strings.TrimRight(u, "/") }
+}
+
+// WithGraphV27 makes every call on Graph API v27.0 (#1223).
+func WithGraphV27() Option {
+	return func(c *Client) { c.baseURL, c.graphV27 = graphV27BaseURL, true }
 }
 
 // WithAdsManagerURL overrides the Ads Manager base URL.
@@ -2877,7 +2888,8 @@ type CampaignInput struct {
 	// not build an on-Facebook instant lead form; with LeadFormID it attaches an
 	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
 	// PixelID, or with CustomConversionID, it optimizes for that conversion on the website
-	// (OUTCOME_LEADS, #1134, #1139).
+	// (OUTCOME_LEADS, #1134, #1139). With CallPhoneNumber its ads call that number (OUTCOME_LEADS, #1226).
+	// "engagement" with MessageApp makes ads that open a chat (#1228).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.
@@ -2906,6 +2918,10 @@ type CampaignInput struct {
 	// creatives are unchanged. An absent value is not refused (CheckPublishIdentity).
 	// (Legacy Graph field name: instagram_actor_id.)
 	InstagramUserID string
+	// PartnerPageID and PartnerInstagramUserID are the partner every creative names beside the Page
+	// (metaConfig.partnerPageId and partnerInstagramUserId, #1224; partnership.go). Either is enough.
+	PartnerPageID          string
+	PartnerInstagramUserID string
 	// DSABeneficiary and DSAPayor are the EU Digital Services Act "advertiser" and
 	// "payer" disclosures set on the ad set. Meta holds the ad set unpublishable
 	// ("Please add Advertiser" / "Please add Payer") for EU targets until both are
@@ -3010,6 +3026,16 @@ type CampaignInput struct {
 	// checked before any request (NormalizeLeadForm) and the form is read before the first write
 	// (checkLeadForm).
 	LeadFormID string
+	// CallPhoneNumber is the number the ads' button calls (metaConfig.callPhoneNumber, #1226), in E.164
+	// form. Only with the leads objective: the campaign is then OUTCOME_LEADS, the ad set a QUALITY_CALL
+	// ad set with destination PHONE_CALL on mobile devices. Empty changes nothing. Checked before any
+	// request (NormalizeCallAd, checkCallCountry).
+	CallPhoneNumber string
+	// MessageApp is the app the ads' button opens a chat in (metaConfig.messageApp, #1228), messenger or
+	// instagram. Only with the engagement objective: the ad set then has the app's destination and the
+	// CONVERSATIONS goal, or LINK_CLICKS when OptimizationGoal says so. Empty changes nothing. Checked
+	// before any request (NormalizeMessageAd, CheckMessageCreatives).
+	MessageApp string
 	// FrequencyCap is the awareness ad set's impressions-per-person cap (metaConfig.frequencyCap,
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
@@ -3116,6 +3142,10 @@ type CampaignResult struct {
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
 	LeadFormID string `json:",omitempty"`
+	// CallPhoneNumber is the number this run's ads call (#1226), "" without one, set by LeadFormID's rule.
+	CallPhoneNumber string `json:",omitempty"`
+	// MessageApp is the app this run's ads open a chat in (#1228), "" without one, set by LeadFormID's rule.
+	MessageApp string `json:",omitempty"`
 	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
 	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
 	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
@@ -3129,6 +3159,10 @@ type CampaignResult struct {
 	// "boost" when it promotes an existing post (#1136); empty for one ad per variant. The full count
 	// of either is one ad.
 	Format string `json:",omitempty"`
+	// PartnerPageID and PartnerInstagramUserID are the partner the campaign's creatives were made to name
+	// (#1224). Set on a partial result too.
+	PartnerPageID          string `json:",omitempty"`
+	PartnerInstagramUserID string `json:",omitempty"`
 	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
 	BoostedPostID string `json:",omitempty"`
 	// BoostedInstagramMediaID is the existing Instagram post it was made to promote instead (#1202).
@@ -3220,6 +3254,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if err := CheckBoost(in); err != nil {
+		return nil, err
+	}
+	if in.PartnerPageID, in.PartnerInstagramUserID, err = NormalizePartner(in, c.account.PageID); err != nil {
 		return nil, err
 	}
 	// A dynamic creative (#1154) takes the place of the variants.
@@ -3479,6 +3516,24 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, err
 		}
 	}
+	// A phone number (#1226) turns the leads objective into a phone call campaign.
+	if in.CallPhoneNumber, err = NormalizeCallAd(in); err != nil {
+		return nil, err
+	}
+	if in.CallPhoneNumber != "" {
+		objParams, promotedObject = callObjectiveParams, map[string]any{"page_id": c.account.PageID}
+		callPlacementTargeting(placementTargeting)
+	}
+	// A message app (#1228) makes an engagement campaign's ads open a chat.
+	if in.MessageApp, err = NormalizeMessageAd(in); err != nil {
+		return nil, err
+	}
+	if err := CheckMessageCreatives(in.MessageApp, in.InstagramUserID, in.Variants); err != nil {
+		return nil, err
+	}
+	if in.MessageApp != "" {
+		objParams = messageObjectiveParams
+	}
 	// The call-to-action button and the conversion event (#550), both checked here with the rest
 	// of the deterministic inputs, before any request.
 	if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
@@ -3558,7 +3613,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The ad set's optimization goal: the objective's own unless metaConfig.optimizationGoal picks
 	// another one the objective accepts (#550, gap 11), checked here before any request.
 	optimizationGoal := objParams.OptimizationGoal
-	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal)
+	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.MessageApp, in.OptimizationGoal)
 	if err != nil {
 		return nil, err
 	}
@@ -3600,6 +3655,15 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if p.geoCountries, p.droppedGeos, p.skippedGeos, err = resolveGeoCountries(p.geoTargets, p.audience); err != nil {
 			return nil, p.refuse(err)
 		}
+		if in.CallPhoneNumber == "" {
+			continue
+		}
+		if len(p.geoCountries) > 0 {
+			if err := checkCallCountry(in.CallPhoneNumber, p.geoCountries); err != nil {
+				return nil, p.refuse(err)
+			}
+		}
+		p.audience = callTargeting(p.audience)
 	}
 	// A labelled or later-slot campaign's composed name is bounded (cs-3), BEFORE Step 1's GET:
 	// its inputs are all settled above, so an over-long name costs no upstream round trip and is
@@ -3654,6 +3718,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		dsaDisclosed: in.DSABeneficiary != "" && in.DSAPayor != "", adCategories: adCategories, adCategoryCountries: adCategoryCountries,
 	})
 	if err != nil {
+		return nil, err
+	}
+	// A place smaller than a country has named its country now (#1226).
+	if err := checkCallCountry(in.CallPhoneNumber, slices.Concat(plans[0].geoCountries, plans[0].geoParents)); err != nil {
 		return nil, err
 	}
 	// The post a boost promotes is read here too (#1136), before the first write.
@@ -3953,6 +4021,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		steps = append(steps, fmt.Sprintf("Campaign created: %s (%s, PAUSED)", campaignID, objectiveLabel(objective)))
 	}
+	if in.PartnerPageID != "" || in.PartnerInstagramUserID != "" {
+		steps = append(steps, partnerStep)
+	}
 
 	// Step 3: Ad set (budget, placements, and promoted object were validated up
 	// front, before the campaign was created).
@@ -4008,6 +4079,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			DynamicCreative:  in.DynamicCreative != nil,
 			OptimizationGoal: createdGoal,
 			CampaignBudget:   in.CampaignBudget,
+
+			PartnerPageID:          in.PartnerPageID,
+			PartnerInstagramUserID: in.PartnerInstagramUserID,
 		}
 	}
 
@@ -4017,7 +4091,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"status":            "PAUSED",
 		"billing_event":     "IMPRESSIONS",
 		"optimization_goal": optimizationGoal,
-		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety),
+		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety, holdsUserOS(in.Objective, adCategories)),
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
 		"end_time":          in.EndDate + adSetEndSuffix,
 	}
@@ -4028,6 +4102,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// An instant-form lead ad opens the form on the ad itself (#550, gap 8).
 	if in.LeadFormID != "" {
 		adSetBody["destination_type"] = DestinationOnAd
+	}
+	if in.CallPhoneNumber != "" {
+		adSetBody["destination_type"] = DestinationPhoneCall
+	}
+	if in.MessageApp != "" {
+		adSetBody["destination_type"] = messageApps[in.MessageApp].destination
 	}
 	if websiteLeads {
 		adSetBody["destination_type"] = DestinationWebsite
@@ -4093,7 +4173,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := c.createSeveralAdSets(ctx, in, accountID, adSetBody, plans, brandSafety, placementTargeting, r); err != nil {
 			return r, err
 		}
-		r.BidApplied, r.CustomConversionID, r.LeadFormID = true, in.CustomConversionID, in.LeadFormID
+		r.BidApplied, r.CustomConversionID, r.LeadFormID, r.MessageApp = true, in.CustomConversionID, in.LeadFormID, in.MessageApp
 		r.ConversionEvent, _ = promotedObject["custom_event_type"].(string)
 		return r, nil
 	}
@@ -4338,6 +4418,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		r.ConversionEvent = ev
 		r.CustomConversionID = in.CustomConversionID
 		r.LeadFormID = in.LeadFormID
+		r.CallPhoneNumber = in.CallPhoneNumber
+		r.MessageApp = in.MessageApp
 	}
 	return r, nil
 }
@@ -4989,6 +5071,12 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	if in.LeadFormID != "" {
 		withLeadForm(creativeBody["object_story_spec"].(map[string]any), in.LeadFormID)
 	}
+	if in.CallPhoneNumber != "" {
+		withCallButton(creativeBody["object_story_spec"].(map[string]any), in.CallPhoneNumber)
+	}
+	if in.MessageApp != "" {
+		withMessageButton(creativeBody["object_story_spec"].(map[string]any), in.MessageApp)
+	}
 	// Bind the Instagram identity so an ad set requesting an Instagram placement (the
 	// default includes Instagram Feed) is publishable. Without it Meta flags "Please add
 	// Instagram account" and blocks publish. instagram_user_id is a top-level adcreative
@@ -5006,6 +5094,8 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	}
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")
+	c.optOutCatalogProducts(creativeBody)
+	applyPartner(creativeBody, in)
 
 	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
 	if err != nil {

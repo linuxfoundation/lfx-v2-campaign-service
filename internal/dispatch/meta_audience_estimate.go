@@ -101,6 +101,10 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return none, err
 	}
+	// Not part of the audience, but the service's role check counts it, so it is judged too (#1224).
+	if err := checkMetaPartner(cfg); err != nil {
+		return none, err
+	}
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
 		return none, err
 	}
@@ -116,9 +120,16 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, t); err != nil {
 		return none, err
 	}
+	if _, err := checkMetaMessageAd(cfg); err != nil {
+		return none, err
+	}
+	if err := checkMetaCallAd(cfg, t, cfg.AdSets, false); err != nil {
+		return none, err
+	}
 	return meta.CampaignInput{
 		Objective: cfg.Objective, OptimizationGoal: cfg.OptimizationGoal,
 		PixelID: cfg.PixelID, ConversionEvent: cfg.ConversionEvent, CustomConversionID: cfg.CustomConversionID, LeadFormID: cfg.LeadFormID,
+		CallPhoneNumber: cfg.CallPhoneNumber, MessageApp: cfg.MessageApp,
 		GeoTargets: cfg.GeoTargets, Placements: metaPlacements(cfg), Targeting: t, BrandSafety: bs,
 		SpecialAdCategories: cfg.SpecialAdCategories, SpecialAdCategoryCountries: cfg.SpecialAdCategoryCountries,
 	}, nil

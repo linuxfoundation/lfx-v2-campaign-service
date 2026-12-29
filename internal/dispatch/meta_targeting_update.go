@@ -54,7 +54,8 @@ var metaUpdateWording = strings.NewReplacer(
 //
 // Meta replaces an ad set's whole targeting object on every update, so the ad set's current
 // targeting is read first and every member the request does not name (placements, devices, operating
-// systems, brand safety, anything set in Ads Manager) goes back as read.
+// systems, brand safety, anything set in Ads Manager) goes back as read. On Graph v27.0 the Instagram
+// Explore feed is the exception (#1223): it is left out, and refused as the only Instagram position.
 //
 // GUARDS, all before the write: the gate, the flags create gates each member behind, and create's
 // rules (400); openMetaAdSet's identity checks; the campaign and the ad set reported and neither
@@ -86,6 +87,9 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	req, err := meta.NormalizeTargetingUpdate(req)
 	if err != nil {
 		return metaTargetingFailure(err)
+	}
+	if err := checkMetaCallTargetingUpdate(campaign, change.Meta); err != nil {
+		return err
 	}
 	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, metaAdSetEdit{
 		op: opMetaTargetingUpdate, what: "targeting", adSetID: change.Meta.AdSetID, refuse: metaTargetingUnwritable,

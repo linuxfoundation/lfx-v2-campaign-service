@@ -346,13 +346,35 @@ refused, and so is a brief that is not approved, because the brief supplies the 
   PAUSED is activated by the next campaign resume like the campaign's other ads.
 - `replaces_ad_id` pauses an ad of the same ad set after the new one is confirmed ACTIVE, through the
   per-ad lever above, which records the deliberate pause.
-- The button, lead form, Instagram identity and Advantage+ creative setting come from the row's config
-  snapshot. A HubSpot token sent on the create request alone is not in it: the new ad's `utm_campaign`
+- The button, lead form, Instagram identity, Advantage+ creative setting and partner (#1224) come from the row's
+  config snapshot. A partner campaign also needs `global_marketing_ops` for this call, as for its create. A HubSpot token sent on the create request alone is not in it: the new ad's `utm_campaign`
   uses the brief's token, else its event slug.
 - `utm_content` is `variant-<n>`, n the ads Meta lists in the ad set plus one. A number can repeat if Meta
   leaves deleted or archived ads out of that list (not verified live).
 
 The whole flow is unverified against a live ad account.
+
+## Automated rules (#1209)
+
+`GET` and `POST …/campaigns/{id}/meta-rules`, `POST …/meta-rules/{rule_id}/status` and `DELETE …/meta-rules/{rule_id}`,
+all `campaign_manager`. Meta checks a rule every half hour, every hour or daily, and pauses the campaign, its ad sets
+or its ads when every condition holds. The writes are behind `META_AD_RULES_ENABLED`, default off.
+
+- The ad account is shared, so a rule always names this campaign, and only a rule limited to it is shown or changed.
+- Pausing is the only action made. A rule from Ads Manager that does something else can be turned off or deleted here,
+  not turned on.
+- LFX is not told when a rule pauses something. The row's status stays as it was, and no deliberate pause is recorded,
+  so a campaign resume here also resumes the recorded ad sets and ads a rule paused.
+- Who asked for each write is in `platform_action_log`, written before Meta is called. A write that cannot be recorded
+  is not made.
+
+No rule has been written against a live ad account.
+
+## Leads (#1210)
+
+`GET …/campaigns/{id}/meta-leads` returns what people sent through the Instant Forms of the campaign's own ads, with
+each consent box. It is behind `META_LEADS_ENABLED`, default off, and needs `global_marketing_ops`, because the answers
+are personal data. LFX keeps no copy and sends the leads nowhere else.
 
 ## Verified from Meta's docs only (not against a live account)
 

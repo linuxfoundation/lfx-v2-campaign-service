@@ -38,8 +38,9 @@ const (
 
 // optimizationGoals returns the goals metaConfig.optimizationGoal accepts for a normalized objective,
 // its own goal first, or nil when the objective takes no choice. leads has one only with an Instant
-// Form: without it, it runs as traffic on link clicks or optimizes for a website conversion.
-func optimizationGoals(objective string, leadForm bool) []string {
+// Form: without it, it runs as traffic on link clicks or optimizes for a website conversion. engagement has
+// one only with a message app (#1228).
+func optimizationGoals(objective string, leadForm, messageApp bool) []string {
 	switch {
 	case objective == "traffic":
 		return []string{OptimizationLinkClicks, OptimizationLandingPageViews, OptimizationReach, OptimizationImpressions}
@@ -47,6 +48,8 @@ func optimizationGoals(objective string, leadForm bool) []string {
 		return []string{OptimizationReach, OptimizationImpressions, OptimizationAdRecallLift, OptimizationThruPlay}
 	case objective == "leads" && leadForm:
 		return []string{OptimizationLeadGeneration, OptimizationQualityLead}
+	case objective == "engagement" && messageApp:
+		return []string{OptimizationConversations, OptimizationLinkClicks}
 	case objective == "conversions":
 		return []string{OptimizationOffsiteConversions, OptimizationValue}
 	}
@@ -57,15 +60,15 @@ func optimizationGoals(objective string, leadForm bool) []string {
 // for: "" for a blank value (the objective's own goal, unchanged), else the upper-cased goal when the
 // objective (as CreateCampaign reads it, empty meaning traffic) accepts it. Any other goal is a refusal
 // raised before any request.
-func NormalizeOptimizationGoal(objective, leadFormID, goal string) (string, error) {
+func NormalizeOptimizationGoal(objective, leadFormID, messageApp, goal string) (string, error) {
 	v := strings.ToUpper(strings.TrimSpace(goal))
 	if v == "" {
 		return "", nil
 	}
 	obj := defaultObjective(strings.ToLower(strings.TrimSpace(objective)))
-	allowed := optimizationGoals(obj, strings.TrimSpace(leadFormID) != "")
+	allowed := optimizationGoals(obj, strings.TrimSpace(leadFormID) != "", strings.TrimSpace(messageApp) != "")
 	if allowed == nil {
-		return "", creativeOptionInvalid("optimizationGoal", "applies only to the traffic, awareness and conversions objectives, and to leads with a leadFormId (objective is %s); omit it", domain.CallerValue(obj))
+		return "", creativeOptionInvalid("optimizationGoal", "applies only to the traffic, awareness and conversions objectives, to leads with a leadFormId and to engagement with a messageApp (objective is %s); omit it", domain.CallerValue(obj))
 	}
 	if !slices.Contains(allowed, v) {
 		return "", creativeOptionInvalid("optimizationGoal", "%s is not one of %s", domain.CallerValue(goal), strings.Join(allowed, ", "))

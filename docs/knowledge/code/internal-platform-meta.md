@@ -25,13 +25,14 @@ objective->parameter mapping (awareness/traffic/engagement/leads/conversions),
 placement/promoted-object building, and UTM URL construction that preserves any
 URL fragment.
 
-The `leads` objective has three paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
+The `leads` objective has four paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
 #550 gap 8, `lead_forms.go`) it is a real lead ad: OUTCOME_LEADS, a LEAD_GENERATION ad set with
 destination ON_AD and a page_id promoted object, and every creative's button opens the form — see
 `CampaignInput.LeadFormID` under "Delivery options" below. With `CampaignInput.ConversionEvent` and
 `PixelID` (#1134, `website_leads.go`) it is a website leads campaign: OUTCOME_LEADS, an
 OFFSITE_CONVERSIONS ad set with destination WEBSITE and a pixel promoted object — see "Website leads"
-below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With
+`CampaignInput.CallPhoneNumber` (#1226, `call_ads.go`) its ads call a number — see "Phone call ads" below. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
 contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
 which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
 optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.
@@ -1474,6 +1475,37 @@ live: whether the connection's token may read the form node (it may need `pages_
 `leads_retrieval`), the lead-ad CTA subset, the ON_AD ad set payload, and lead ads on the Audience
 Network placement.
 
+**Phone call ads (#1226, `call_ads.go`, `calling_codes.go`).** `CallPhoneNumber` on the leads objective makes ads
+whose button calls that number. `CreateCampaign` and `PrepareAudienceEstimate` swap in `callObjectiveParams`
+(OUTCOME_LEADS, QUALITY_CALL) and a `page_id` promoted object, and target mobile devices; the create also sends
+`destination_type: PHONE_CALL`, and `withCallButton` sets each creative's button to `CALL_NOW` with
+`{"link": "tel:+…"}`. An image ad's own link stays the tracked registration URL; UTM parameters do not measure
+calls. `NormalizeCallAd` refuses, before any request, a number not in E.164 form, another objective, a carousel,
+boost, dynamic creative, several ad sets, Stories image, form, conversion, chosen goal or button, a bid cap,
+desktop devices, and any placement Meta does not list for these ads. `callPlacementTargeting` drops two
+positions the Stories and Reels switches add that Meta does not list: Facebook Stories and Instagram Reels.
+The ad set must target exactly one country, and `callCountries` must find the number's calling code in it
+(`CheckCallTargets` for whole countries, before any request; `checkCallCountry` again once Meta has named a
+region's or city's country, before the first write). Countries that share a code, such as the United States and
+Canada, cannot be told apart. The number is recorded in `CampaignResult.CallPhoneNumber`: a new ad on the
+campaign calls the same number, and `update-campaign-targeting` refuses to change its locations. The dispatcher
+gates it behind `META_CALL_ADS_ENABLED` (default off). Not verified live: Meta's ad set reference leaves
+`PHONE_CALL` out of its `destination_type` list, and its Call Ads page lists `bid_amount` as required, which
+automatic bidding does not send.
+
+**Ads that open a chat (#1228, `message_ads.go`).** `MessageApp` (`messenger` or `instagram`) on the engagement
+objective makes ads whose button opens a chat with the Page or with `InstagramUserID`. `CreateCampaign` and
+`PrepareAudienceEstimate` swap in `messageObjectiveParams`: OUTCOME_ENGAGEMENT and CONVERSATIONS, or LINK_CLICKS
+through `OptimizationGoal`, with a `page_id` promoted object; the create also sends `destination_type` MESSENGER or
+INSTAGRAM_DIRECT. `withMessageButton` sets the button (`MESSAGE_PAGE` or `INSTAGRAM_MESSAGE`) and what it opens. A
+Messenger image ad keeps the tracked registration URL as its link; an Instagram one carries no link, as in Meta's
+guide, so `CheckMessageCreatives` asks for an image or video in every variant, and for the Instagram account.
+`NormalizeMessageAd` refuses, before any request, another objective, app, format or button, a dynamic creative, and
+Instagram without a placement there. The app is recorded in `CampaignResult.MessageApp`, and a new ad on the campaign
+opens the same one. No greeting is sent, so Meta shows its default. The dispatcher gates it, its goals included,
+behind `META_MESSAGE_ADS_ENABLED` (default off). Not verified live: either ad, whether `instagram_user_id` is taken
+where Meta's guide writes `instagram_actor_id`, and whether Meta still limits CONVERSATIONS in Europe and Japan.
+
 **Website leads (#1134, `website_leads.go`).** `ConversionEvent` on the leads objective makes a website
 leads campaign (`IsWebsiteLeads`). `CreateCampaign` and `PrepareAudienceEstimate` swap in
 `websiteLeadObjectiveParams` (OUTCOME_LEADS, OFFSITE_CONVERSIONS) and a promoted object of the pixel and
@@ -1560,6 +1592,24 @@ loop: one creative by `object_story_id` with `url_tags`, read back by `checkBoos
 In an ad set reused by name `findBoostAd` returns the ad already promoting the post, so none is added.
 `CampaignResult.Format` and `BoostedPostID` record it. `BoostInstagramMedia` (#1202) promotes an Instagram post the
 same way, read by `checkBoostInstagramMedia` and recorded as `BoostedInstagramMediaID`. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+
+## Partnership ads (`partnership.go`, #1224)
+
+`CampaignInput.PartnerPageID` and `PartnerInstagramUserID` name a partner beside the connection's Page.
+`NormalizePartner` holds the rules (numeric, not the connection's own Page or the create's own Instagram account, not
+on a boost) and `applyPartner` puts `facebook_branded_content.sponsor_page_id` and
+`instagram_branded_content.sponsor_id` on variant, carousel and dynamic creatives. `CampaignResult` records both, and
+`partnerStep` says the ads may be held pending. `AddAd` sends the campaign's own partner: the dispatcher refuses a
+config snapshot whose partner is not the result's, because replacing a snapshot does not check the role, and the service
+asks for the role again, since the new copy runs under the partner's name.
+
+The fields need `global_marketing_ops` (`MetaMarketingOpsInputs`): they put another organization's name on the ad, and Meta
+may ask it for permission in the name of the shared Page.
+
+From Meta's partnership ads guides, read 2026-12-30, never run live. Open: whether our token holds
+`instagram_branded_content_ads_brand` and the other permissions the guide lists, and whether the creative is accepted
+without `standard_enhancements`, which the guide's example calls required and Meta withdrew in v22.0. The partner being
+the primary name, ad codes and boosting a partner's post are not built. The draft preview does not show the partner.
 
 ## Dynamic creative (`dynamic_creative.go`, #1154)
 
@@ -1874,6 +1924,100 @@ be archived but never edited or deleted, so everything is checked first and the 
   failure, 3xx, 429, 5xx, a rate limit (`leadFormThrottleCodes` adds Meta's Page and lead form codes,
   80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
   2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
+
+## Graph API version (`WithGraphV27`, #1223)
+
+The client calls v25.0 (`DefaultBaseURL`). Meta's Marketing API version history, read 2026-12-30, ends v25.0 on
+23 February 2027. `WithGraphV27`, set by the container and `verify-metrics` where `META_GRAPH_V27_ENABLED` is `"true"`,
+moves every call to v27.0. The reads compared on 2026-12-30 against the LF account (GET only) answered with the same
+fields on both versions. No write has been tried on v27.0. What the v26.0 and v27.0 changelogs change here:
+
+- **Instagram Explore feed.** From v26.0 a request naming the `explore` position is an error. `CheckPlacements` refuses
+  `InstagramExplore: true` on either version. Ad sets made before still report it (55 of 200 read), and a targeting
+  update sends the whole object back, so on v27.0 `CheckPlannedTargeting` takes it out (`dropExplore`). An ad set with
+  no other Instagram position is refused, since Meta reads an absent list as every position.
+- **Operating systems.** From v27.0, and later on every version, a Sales ad set naming `user_os` also reaches other
+  mobile devices unless `targeting_automation.individual_setting.device` is 0. `holdsUserOS` sends the 0 on either
+  version, except in a special ad category, where Meta does not offer the setting. An existing ad set keeps its own.
+- **Catalog products.** From v27.0 Meta may add products of the account's catalog to a creative that does not set
+  `product_extensions`. On v27.0 `optOutCatalogProducts` sets it `OPT_OUT` on variant, carousel and dynamic
+  creatives, whatever `advantageCreative` says. A boosted post's creative does not: Meta documents no such field
+  beside an existing post, so check the first boost made on v27.0.
+- **Lookalikes** name no country, on either version (below).
+
+## Custom audience create (`custom_audience_create.go`, #1207)
+
+`CreateCustomAudience(ctx, accountID, spec)` makes one audience with `POST /act_<id>/customaudiences`. From Meta's
+audience guides, never run live. No personal data is sent.
+
+- `NormalizeCustomAudienceSpec` is the pure rule set the service, dispatcher and client all run. `Kind` decides which
+  fields apply, and another kind's field is refused. `audienceSources` holds each rule-based kind's Meta source type,
+  longest retention (website 180 days, Page and Instagram 730, lead form 90) and events. Meta's guides also name 365
+  days for a website rule; 180 is what they give for the audience's retention and prefill. `page_liked` is left out: it
+  takes a retention of 0 and no other event.
+- `rule` and `lookalike_spec` are sent as JSON text, as Meta types them. A website filter is an `or` of `url`
+  `i_contains`; Meta documents no rule for every visitor, so the caller gives the site's domain. `prefill` is sent as
+  true, its default. `subtype` is sent for a lookalike only. A lookalike
+  names no country: Meta has ignored `location_spec` since 1 September 2026 and v27.0 refuses it, so the ad set's own
+  locations decide (#1223).
+- `checkAudienceSource` first reads a lookalike's origin (a custom audience of the account) or a lead form (on the
+  connection's Page, active or not). Something else's is a `PreflightRefusal`; a failed read is a
+  `CustomAudienceNotCreatedError`, which never unwraps, so it is not taken for an audience that may exist.
+- The POST is sent once and classified as the Instant Form create's is, with Meta's custom audience rate limit (80003)
+  read as unconfirmed. Meta's text is withheld from the errors.
+
+## Automated rules (`ad_rules.go`, #1209)
+
+The rules of one campaign on `/act_<id>/adrules_library`, from Meta's Ad Rules guides. The LF account's two rules made
+in Ads Manager, read on 29 Dec 2026, fix what the guides leave open: a campaign rule is `entity_type` CAMPAIGN with a
+`campaign.id` filter, the lifetime window is `MAXIMUM`, and values come back as text. No rule has been written through
+this code.
+
+- `NormalizeRuleSpec` is the pure rule set the service, dispatcher and client run. At least one condition must be
+  `greater_than`, because a new campaign has no delivery and "below" alone would pause it at the first check.
+- `ruleCreateBody` always filters on the one campaign and sends `PAUSE` and `ENABLED`. Spend and cost values are in the
+  account currency's minor units, as Meta documents; a fraction of one is refused. `cost_per` is taken to be the cost
+  per result, which Meta does not document.
+- Click-through rate is not offered: Meta does not say whether it is a percentage or a fraction.
+- `decodeAdRule` sets `CampaignID` only when an exact `campaign.id` filter, or an `id` filter on `CAMPAIGN`, holds one
+  id. `ListCampaignRules` leaves every other rule out, and fails on a row of another account.
+- `CreateRule`, `UpdateRuleStatusOnce` and `DeleteRuleOnce` are sent once and classified by `ClassifyAdSetWrite`.
+  `confirmedOnce` is `postConfirmedOnce` for any method. Code 2703 is Meta's refusal of a cost condition on a rule that
+  turns ads off; its own guide has such a rule, so none is refused here.
+
+## Leads (`leads.go`, #1210)
+
+`ListCampaignLeads` reads the leads of one campaign, all or nothing, from Meta's lead retrieval guide. There is no
+campaign edge, and a form can serve many campaigns, so it lists the campaign's ads and reads `/{ad_id}/leads` of each.
+
+- An ad must report this campaign and this ad account, and a lead must not name another ad.
+- Archived ads are asked for by status: read on the LF account on 29 Dec 2026, Meta leaves them out otherwise and
+  refuses a filter that names `DELETED`. A deleted ad's leads cannot be read this way.
+- The time range goes to Meta as `time_created` filters and is checked again on every row, because Meta's guide and
+  its reference disagree on whether the edge takes a filter.
+- Bounds: 2000 leads in the range (`LeadsMax`), 200 ads, and 20000 rows whatever the range. Past any the read fails.
+  Five ads are read at once, because each costs a request.
+- `is_checked` is `"1"` or `""` in Meta's guide. Any value it does not show fails the read: a consent is not guessed.
+- No error holds a value from a lead. No lead has been read through this code.
+
+## Conversion events (`conversion_events.go`, #1211)
+
+`SendConversionEvents(ctx, accountID, spec)` sends website conversions with Meta's Conversions API,
+`POST /{pixel_id}/events`. From Meta's guides, never run live.
+
+- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run; the hash, page address and
+  IP address checks are [conversiondata](internal-platform-conversiondata.md)'s. Contact details are
+  accepted only as 64 lower-case hex characters, and the hash of an empty text is refused. No error holds a value from
+  an event. A page address with a query, fragment, login or `@` (encoded or not), or an `@` in an event's name or id, is refused,
+  since those can hold personal details.
+- Meta refuses a whole request over one event 7 days old, and an event with only a user agent and a rough place. Both
+  are refused here first; at least one of an IP address, `fbc`, `fbp`, or a hashed email, phone or external id is needed.
+- Limited Data Use is sent as `["LDU"]` with country 0 and state 0, which ask Meta to take the place from the IP address.
+- `checkConversionPixel` first lists the ad account's pixels. A pixel that is not there is a `PreflightRefusal`; a
+  failed read is a `ConversionEventsNotSentError`, which never unwraps.
+- The POST is sent once. After a refusal Meta still keeps the valid events, so neither a refusal nor an unclear outcome
+  says nothing was taken. Sending again is safe because Meta keeps the first copy of an `event_name` and `event_id`.
+  Meta's text is withheld from the errors: it may quote an event.
 
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 

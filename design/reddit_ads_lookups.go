@@ -217,8 +217,8 @@ func redditAdsLookupMethods() {
 			"connection's conversion pixel (the pixel is always the connection's conversion_pixel_id, never the " +
 			"caller's; a connection without one is a 400); and ENGAGEMENT_RETARGETING, people who engaged " +
 			"(`tracking_types`) with the listed campaigns (`campaign_ids`, 1-500 of this ad account's campaigns, which " +
-			"Reddit checks) within `lookback_window_days` (1-180). Customer lists are not offered: they upload personal " +
-			"data. Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. " +
+			"Reddit checks) within `lookback_window_days` (1-180). Customer lists have their own method, create-reddit-ads-customer-list. " +
+			"Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. " +
 			"Credentials resolve as for a create: the project's own Reddit connection, or the LF system account when the " +
 			"deployment forces it. The ad account is shared by every foundation, so like list-reddit-ads-custom-audiences " +
 			"it is gated on global_marketing_ops of {project_id}, not campaign_manager. Disabled (400 not supported) " +

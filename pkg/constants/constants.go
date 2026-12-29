@@ -387,8 +387,8 @@ const (
 	EnvRedditPlacementTargetingEnabled = "REDDIT_PLACEMENT_TARGETING_ENABLED"
 
 	// EnvRedditAllowCommentsEnabled opts a deployment IN to redditConfig.allowComments (#852), sent
-	// as the allow_comments of the post this service authors for the ad (image, video or carousel)
-	// in place of the fixed false. Only the exact value "true" enables it; unset or any other value
+	// as the allow_comments of the post this service authors for the ad (image, video, carousel or
+	// text) in place of the fixed false. Only the exact value "true" enables it; unset or any other value
 	// fails closed, and a create that sets the field (either value) is refused with a 400 before any
 	// job exists (and again at dispatch, before anything upstream), so Self Serve can offer the
 	// choice only where it is sent. It names no account resource, so it is not role-gated. Turn it
@@ -424,8 +424,8 @@ const (
 	EnvRedditSpendCapEnabled = "REDDIT_SPEND_CAP_ENABLED"
 
 	// EnvRedditDisplayURLEnabled opts a deployment IN to redditConfig.displayUrl (#856), sent as the
-	// display_url of every content item of the post this service authors for the ad (image, video
-	// or carousel), which Reddit shows in place of the destination URL. Only the exact value "true"
+	// display_url of every content item of the post this service authors for the ad (image, video,
+	// carousel or text), which Reddit shows in place of the destination URL. Only the exact value "true"
 	// enables it; unset or any other value fails closed, and a create that sets the field is
 	// refused with a 400 before any job exists (and again at dispatch, before anything upstream), so
 	// Self Serve can offer the field only where it is sent. It names no account resource, so it is
@@ -532,6 +532,13 @@ const (
 	// live create has sent it) off the shared ad account until a paused live probe in a test
 	// account confirms it. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditCarouselEnabled = "REDDIT_CAROUSEL_ENABLED"
+
+	// EnvRedditTextAdsEnabled opts a deployment IN to redditConfig.textBody (#1215): one Reddit TEXT post, a free-form ad
+	// with a headline and a plain text body and no media. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create naming textBody is refused with a 400 before any job exists. It names no account
+	// resource. The post shape is from Reddit's published v3 OpenAPI schema and no live create has sent it; turn it on,
+	// in lfx-v2-argocd, only after a paused create passes.
+	EnvRedditTextAdsEnabled = "REDDIT_TEXT_ADS_ENABLED"
 
 	// EnvTwitterCreateTargetingEnabled opts a deployment IN to twitterConfig.geoTargets and
 	// twitterConfig.languages (#564): country and language targeting criteria added to the line
@@ -1227,6 +1234,26 @@ const (
 	// against a live ad account.
 	EnvMetaBoostInstagramEnabled = "META_BOOST_INSTAGRAM_ENABLED"
 
+	// EnvMetaPartnershipAdsEnabled opts a deployment IN to metaConfig.partnerPageId and
+	// partnerInstagramUserId (#1224): every creative names a partner beside the connection's Page. Only the
+	// exact value "true" enables it; unset or any other value fails closed, and a create carrying either is
+	// refused with a 400 before any job exists. The create also needs global_marketing_ops. Off until the
+	// creative is verified against a live ad account: Meta may ask the named partner for permission.
+	EnvMetaPartnershipAdsEnabled = "META_PARTNERSHIP_ADS_ENABLED"
+
+	// EnvMetaCallAdsEnabled opts a deployment IN to metaConfig.callPhoneNumber (#1226): Meta ads on the leads
+	// objective whose button calls that number. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create carrying one is refused with a 400 before any job exists. Off until
+	// the ad set and the creative are verified against a live ad account.
+	EnvMetaCallAdsEnabled = "META_CALL_ADS_ENABLED"
+
+	// EnvMetaMessageAdsEnabled opts a deployment IN to metaConfig.messageApp (#1228): Meta ads on the
+	// engagement objective whose button opens a Messenger or Instagram chat, and the two optimization goals
+	// that come with it. Only the exact value "true" enables it; unset or any other value fails closed, and a
+	// create carrying one is refused with a 400 before any job exists. Off until one of each is verified
+	// against a live ad account and someone answers the messages.
+	EnvMetaMessageAdsEnabled = "META_MESSAGE_ADS_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a
@@ -1329,6 +1356,46 @@ const (
 	// run live. Using the form in a create needs EnvMetaLeadFormsEnabled too.
 	EnvMetaLeadFormCreateEnabled = "META_LEAD_FORM_CREATE_ENABLED"
 
+	// EnvMetaAudienceCreateEnabled opts a deployment IN to the Meta custom audience create (#1207),
+	// POST /projects/{project_id}/meta-ads/custom-audience-creations (Meta POST /act_{id}/customaudiences):
+	// website visitors, people who engaged with the Page, an Instagram account or an Instant Form, and
+	// lookalikes. Only the exact value "true" enables it; unset or any other value answers 400 before the
+	// body is read, without contacting Meta. The route is global_marketing_ops only, at the gateway and in
+	// the service. Built from Meta's docs and never run live. Using the audience in a create needs
+	// EnvMetaAudienceTargetingEnabled too.
+	EnvMetaAudienceCreateEnabled = "META_AUDIENCE_CREATE_ENABLED"
+
+	// EnvMetaLeadsEnabled opts a deployment IN to list-meta-leads (#1210): the leads people sent through the
+	// Instant Forms of one Meta campaign's ads, which are personal data. Only the exact value "true" enables
+	// it; otherwise it answers 400 before anything is read. global_marketing_ops only, checked in the service.
+	// Off by default: no lead has been read through this service.
+	EnvMetaLeadsEnabled = "META_LEADS_ENABLED"
+
+	// EnvMetaConversionEventsEnabled opts a deployment IN to sending website conversions to Meta (#1211),
+	// POST /projects/{project_id}/meta-ads/conversion-events (Meta's Conversions API, POST /{pixel_id}/events).
+	// It sends data about people: contact details as SHA-256 hashes only, and the browser's IP address, user agent
+	// and Meta cookies as they are. Only the exact value "true" enables it; unset or any other value answers 400
+	// before the body is read, without contacting Meta. The route is global_marketing_ops only, at the gateway and
+	// in the service. Built from Meta's docs and never run live. Needs a privacy review before it is turned on.
+	EnvMetaConversionEventsEnabled = "META_CONVERSION_EVENTS_ENABLED"
+
+	// EnvRedditConversionEventsEnabled opts a deployment IN to sending website conversions to Reddit (#1213),
+	// POST /projects/{project_id}/reddit-ads/conversion-events (Reddit's Conversions API,
+	// POST /pixels/{pixel_id}/conversion_events). It sends data about people: contact details as SHA-256 hashes only,
+	// and the browser's IP address, user agent, click id and Reddit cookie as they are. Only the exact value "true"
+	// enables it; unset or any other value answers 400 before the body is read, without contacting Reddit. The route is
+	// global_marketing_ops only, at the gateway and in the service. Built from Reddit's API description and never run
+	// live. Needs a privacy review, and a Reddit connection with the adsconversions scope, before it is turned on.
+	EnvRedditConversionEventsEnabled = "REDDIT_CONVERSION_EVENTS_ENABLED"
+
+	// EnvRedditCustomerListsEnabled opts a deployment IN to Reddit customer list audiences (#1214): creating an empty
+	// one, POST /projects/{project_id}/reddit-ads/customer-lists, and adding or removing people, POST
+	// /projects/{project_id}/reddit-ads/customer-list-changes. A change sends the SHA-256 hashes of people's emails to
+	// Reddit. Only the exact value "true" enables both; unset or any other value answers 400 before the body is read,
+	// without contacting Reddit. Both routes are global_marketing_ops only, at the gateway and in the service. Built
+	// from Reddit's API description and never run live. Needs a privacy review before it is turned on.
+	EnvRedditCustomerListsEnabled = "REDDIT_CUSTOMER_LISTS_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is
@@ -1368,6 +1435,11 @@ const (
 	// it. It names no account resource.
 	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
 
+	// EnvMetaGraphV27Enabled moves every Meta call from Graph API v25.0 to v27.0 (#1223). Meta ends
+	// Marketing API v25.0 on 23 February 2027, so this must be on everywhere, or v27.0 the default, before
+	// then. Only the exact value "true" enables it. Read once at startup. It names no account resource.
+	EnvMetaGraphV27Enabled = "META_GRAPH_V27_ENABLED"
+
 	// EnvMetaMorePlacementsEnabled opts a deployment IN to the remaining manual placements of
 	// metaConfig.placements (#1145, meta.MorePlacements). Off, naming one, true or false, is refused
 	// with a 400 before any job exists. Only the exact value "true" enables it. It names no account
@@ -1387,6 +1459,12 @@ const (
 	// enables it; otherwise it answers 400 before anything is read or written. Off by default: the
 	// flow has not run against a live ad account.
 	EnvMetaAdAddEnabled = "META_AD_ADD_ENABLED"
+
+	// EnvMetaAdRulesEnabled opts a deployment IN to creating, turning on or off and deleting the Meta
+	// automated rules of one campaign (#1209). Only the exact value "true" enables it; otherwise those three
+	// routes answer 400 before anything is read. Listing the rules is not gated. Off by default: no rule has
+	// been written against a live ad account.
+	EnvMetaAdRulesEnabled = "META_AD_RULES_ENABLED"
 
 	// EnvMetaAdDraftPreviewEnabled opts a deployment IN to preview-meta-ad-draft (#1185): Meta's preview
 	// of an ad that does not exist yet. It creates no ad, but uploads a stored image to the ad account's

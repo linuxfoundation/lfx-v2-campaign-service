@@ -290,7 +290,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 		name := redact.SnapshotText(p.name)
 		body := maps.Clone(shared)
 		body["name"] = p.name
-		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety)
+		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety, holdsUserOS(in.Objective, in.SpecialAdCategories))
 		budget := "budget on the campaign"
 		if !in.CampaignBudget {
 			body[budgetField(in.LifetimeBudget)] = p.budgetMinor

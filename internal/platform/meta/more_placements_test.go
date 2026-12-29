@@ -22,6 +22,7 @@ func allMorePlacements() MorePlacements {
 	for i := range v.NumField() {
 		v.Field(i).Set(reflect.ValueOf(boolp(true)))
 	}
+	m.InstagramExplore = nil // removed by Meta, refused when true
 	return m
 }
 
@@ -57,7 +58,6 @@ func TestBuildPlacementTargeting_Exact(t *testing.T) {
 		{`{"FacebookReelsOverlay":true}`, fb("facebook_reels_overlay")},
 		{`{"FacebookProfileFeed":true}`, fb("profile_feed")},
 		{`{"FacebookNotification":true}`, fb("notification")},
-		{`{"InstagramExplore":true}`, ig("explore")},
 		{`{"InstagramExploreHome":true}`, ig("explore_home")},
 		{`{"InstagramProfileFeed":true}`, ig("profile_feed")},
 		{`{"InstagramSearch":true}`, ig("ig_search")},
@@ -66,7 +66,7 @@ func TestBuildPlacementTargeting_Exact(t *testing.T) {
 			`{"facebook_positions":["feed"],"instagram_positions":["stream"],"publisher_platforms":["facebook","instagram","threads"],"threads_positions":["threads_stream"]}`},
 		{`{"FacebookFeed":false,"ThreadsFeed":true}`,
 			`{"instagram_positions":["stream"],"publisher_platforms":["instagram","threads"],"threads_positions":["threads_stream"]}`},
-		{`{"FacebookFeed":false,"InstagramFeed":false,"InstagramExplore":true}`, `{"instagram_positions":["explore"],"publisher_platforms":["instagram"]}`},
+		{`{"FacebookFeed":false,"InstagramFeed":false,"InstagramExploreHome":true}`, `{"instagram_positions":["explore_home"],"publisher_platforms":["instagram"]}`},
 		{`{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true}`, `{"facebook_positions":["right_hand_column"],"publisher_platforms":["facebook"]}`},
 	} {
 		got, err := buildPlacementTargeting(placementJSON(t, tc.in))
@@ -85,7 +85,7 @@ func TestBuildPlacementTargeting_Exact(t *testing.T) {
 		"publisher_platforms": []string{"facebook", "instagram", "audience_network", "threads"},
 		"facebook_positions": []string{"feed", "story", "facebook_reels", "right_hand_column", "marketplace", "video_feeds", "search",
 			"instream_video", "facebook_reels_overlay", "profile_feed", "notification"},
-		"instagram_positions": []string{"stream", "story", "reels", "explore", "explore_home", "profile_feed", "ig_search", "profile_reels"},
+		"instagram_positions": []string{"stream", "story", "reels", "explore_home", "profile_feed", "ig_search", "profile_reels"},
 		"threads_positions":   []string{"threads_stream"},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -117,6 +117,7 @@ func TestCreateCampaign_PlacementRefusalsSendNothing(t *testing.T) {
 		{`{"FacebookFeed":false,"Stories":true,"FacebookProfileFeed":true}`, nil, "placements.FacebookProfileFeed: "},
 		{`{"FacebookFeed":false,"FacebookNotification":true}`, nil, "placements.FacebookNotification: "},
 		{`{"InstagramFeed":false,"ThreadsFeed":true}`, nil, "placements.ThreadsFeed: "},
+		{`{"InstagramExplore":true}`, nil, "placements.InstagramExplore: "},
 		{`{"FacebookRightColumn":true}`, objective("Awareness", ""), "placements.FacebookRightColumn: "},
 		{`{"FacebookRightColumn":true}`, objective("engagement", ""), "placements.FacebookRightColumn: "},
 		{`{"FacebookRightColumn":true}`, objective("leads", "555"), "placements.FacebookRightColumn: "},
@@ -152,7 +153,7 @@ func TestPlacementRules_Accept(t *testing.T) {
 		{`{"FacebookRightColumn":true,"FacebookInstreamVideo":true}`, "leads", "", nil},
 		{`{"FacebookInstreamVideo":true}`, "awareness", "", nil},
 		{`{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true}`, "traffic", "", []AdVariant{{ImageURL: "https://x.example/a.png"}}},
-		{`{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true,"InstagramExplore":true}`, "traffic", "", video},
+		{`{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true,"InstagramExploreHome":true}`, "traffic", "", video},
 		{`{"FacebookFeed":false,"InstagramFeed":false,"AudienceNetwork":true,"InstagramSearch":true}`, "traffic", "", nil},
 		{`{"FacebookFeed":false,"InstagramFeed":false,"AudienceNetwork":true,"FacebookVideoFeeds":true}`, "traffic", "", nil},
 	} {
