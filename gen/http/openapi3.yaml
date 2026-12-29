@@ -31695,6 +31695,232 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/reddit-ads/customer-list-changes:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: change-reddit-ads-customer-list lfx-v2-campaign-service-connections
+            description: 'Add people to a Reddit customer list, or remove them (#1214): PATCH /custom_audiences/{audience_id}/users. People are named only by the SHA-256 hash of their email, which the caller makes; a plain email is a 400, and so is an unknown, repeated or null field. No hash is stored or logged; only the project, the ad account, the list, the action and the count are logged. Adding needs `consent_confirmed` true: the caller states that every person agreed to this use, or that the law does not require it. Removing does not. The list must be a customer list of the ad account a Reddit create for this project uses, read from Reddit first; otherwise a 400 and nothing is changed. global_marketing_ops only. Behind REDDIT_CUSTOMER_LISTS_ENABLED, a 400 unless exactly "true". Never retried here: after a 503 or a refusal by Reddit (a 400 naming only its status, code and field names) some of the change may have been made, so send it again. Built from Reddit''s API description and never run live.'
+            operationId: lfx-v2-campaign-service-connections#change-reddit-ads-customer-list
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for change-reddit-ads-customer-list.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ChangeRedditAdsCustomerListRequestBody'
+                        example:
+                            action: ADD
+                            audience_id: ca.129482487242828
+                            consent_confirmed: true
+                            hashed_emails:
+                                - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RedditAdsCustomerListChanged'
+                            example:
+                                account_id: t2_gv9wtbfa
+                                action: ADD
+                                audience_id: ca.129482487242828
+                                hashes_sent: 1
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/reddit-ads/customer-lists:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-reddit-ads-customer-list lfx-v2-campaign-service-connections
+            description: 'Create an EMPTY customer list audience on the Reddit ad account a create for this project uses (#1214): POST /ad_accounts/{ad_account_id}/custom_audiences with type CUSTOMER_LIST. Add people with change-reddit-ads-customer-list, then target or exclude the list with redditConfig.customAudienceIds or excludedCustomAudienceIds. global_marketing_ops only: the LF ad account is shared by every foundation. Behind REDDIT_CUSTOMER_LISTS_ENABLED, a 400 unless exactly "true". Sent once, never retried here: a 503 that cannot confirm the create means the list may exist, so check list-reddit-ads-custom-audiences first. Built from Reddit''s API description and never run live.'
+            operationId: lfx-v2-campaign-service-connections#create-reddit-ads-customer-list
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-reddit-ads-customer-list.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateRedditAdsCustomerListRequestBody'
+                        example:
+                            name: KubeCon NA registrants
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RedditAdsCustomerList'
+                            example:
+                                account_id: t2_gv9wtbfa
+                                id: ca.129482487242828
+                                name: KubeCon NA registrants
+                                status: PENDING
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/reddit-ads/keywords:
         get:
             tags:
@@ -31919,7 +32145,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: create-reddit-ads-retargeting-audience lfx-v2-campaign-service-connections
-            description: 'Create a Reddit custom audience on the ad account a Reddit create for this project uses (#947), with Reddit Ads API v3 POST /ad_accounts/{ad_account_id}/custom_audiences (create_custom_audience), so its id can go into redditConfig.customAudienceIds or excludedCustomAudienceIds. Two types: PIXEL_RETARGETING, website visitors who fired one of `conversion_events` within `lookback_window_days` (1-90) on the connection''s conversion pixel (the pixel is always the connection''s conversion_pixel_id, never the caller''s; a connection without one is a 400); and ENGAGEMENT_RETARGETING, people who engaged (`tracking_types`) with the listed campaigns (`campaign_ids`, 1-500 of this ad account''s campaigns, which Reddit checks) within `lookback_window_days` (1-180). Customer lists are not offered: they upload personal data. Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. Credentials resolve as for a create: the project''s own Reddit connection, or the LF system account when the deployment forces it. The ad account is shared by every foundation, so like list-reddit-ads-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. Disabled (400 not supported) unless REDDIT_AUDIENCE_CREATE_ENABLED is "true": the create is built from Reddit''s public OpenAPI document and has not been exercised against a live ad account. Not idempotent and never retried: a 503 says whether the audience may have been created, and the caller should then check list-reddit-ads-custom-audiences before trying again. A definite refusal by Reddit is a 400 naming only Reddit''s error code and refused fields. Nothing is persisted in this service.'
+            description: 'Create a Reddit custom audience on the ad account a Reddit create for this project uses (#947), with Reddit Ads API v3 POST /ad_accounts/{ad_account_id}/custom_audiences (create_custom_audience), so its id can go into redditConfig.customAudienceIds or excludedCustomAudienceIds. Two types: PIXEL_RETARGETING, website visitors who fired one of `conversion_events` within `lookback_window_days` (1-90) on the connection''s conversion pixel (the pixel is always the connection''s conversion_pixel_id, never the caller''s; a connection without one is a 400); and ENGAGEMENT_RETARGETING, people who engaged (`tracking_types`) with the listed campaigns (`campaign_ids`, 1-500 of this ad account''s campaigns, which Reddit checks) within `lookback_window_days` (1-180). Customer lists have their own method, create-reddit-ads-customer-list. Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. Credentials resolve as for a create: the project''s own Reddit connection, or the LF system account when the deployment forces it. The ad account is shared by every foundation, so like list-reddit-ads-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. Disabled (400 not supported) unless REDDIT_AUDIENCE_CREATE_ENABLED is "true": the create is built from Reddit''s public OpenAPI document and has not been exercised against a live ad account. Not idempotent and never retried: a 503 says whether the audience may have been created, and the caller should then check list-reddit-ads-custom-audiences before trying again. A definite refusal by Reddit is a 400 naming only Reddit''s error code and refused fields. Nothing is persisted in this service.'
             operationId: lfx-v2-campaign-service-connections#create-reddit-ads-retargeting-audience
             parameters:
                 - name: project_id
@@ -38396,6 +38622,48 @@ components:
                 image_asset_id: 0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11
             required:
                 - headline
+        ChangeRedditAdsCustomerListRequestBody:
+            type: object
+            properties:
+                action:
+                    type: string
+                    description: ADD puts the people on the list, REMOVE takes them off
+                    example: ADD
+                    enum:
+                        - ADD
+                        - REMOVE
+                audience_id:
+                    type: string
+                    description: The customer list to change (see list-reddit-ads-custom-audiences, type CUSTOMER_LIST)
+                    example: ca.129482487242828
+                    pattern: ^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$
+                    maxLength: 64
+                consent_confirmed:
+                    type: boolean
+                    description: 'Must be true for ADD: every person agreed to their data being sent to Reddit for advertising, or the law does not require it. Not needed for REMOVE.'
+                    example: true
+                hashed_emails:
+                    type: array
+                    items:
+                        type: string
+                        example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                        pattern: ^[0-9a-f]{64}$
+                    description: '1-2,500 different SHA-256 hashes (Reddit''s limit), each 64 lower-case hex characters. Before hashing: trim and lower-case the email.'
+                    example:
+                        - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                    minItems: 1
+                    maxItems: 2500
+            description: Request body for change-reddit-ads-customer-list.
+            example:
+                action: ADD
+                audience_id: ca.129482487242828
+                consent_confirmed: true
+                hashed_emails:
+                    - f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+            required:
+                - audience_id
+                - action
+                - hashed_emails
         ChannelResultRow:
             type: object
             properties:
@@ -39382,6 +39650,19 @@ components:
             required:
                 - config
                 - credentials
+        CreateRedditAdsCustomerListRequestBody:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: 'The list''s name, 3-100 characters after trimming (Reddit''s minimum, this service''s maximum). An @ is a 400: a name must not hold an email address.'
+                    example: KubeCon NA registrants
+                    minLength: 3
+            description: Request body for create-reddit-ads-customer-list.
+            example:
+                name: KubeCon NA registrants
+            required:
+                - name
         CreateRedditAdsRequestBody:
             type: object
             properties:
@@ -53958,6 +54239,69 @@ components:
                 - audiences
                 - audience_count
                 - truncated
+        RedditAdsCustomerList:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The Reddit ad account the list was created on: the account a Reddit create for this project uses'
+                    example: t2_gv9wtbfa
+                id:
+                    type: string
+                    description: The new list's id, in the form audience_id, redditConfig.customAudienceIds and excludedCustomAudienceIds accept. Send it as-is.
+                    example: ca.129482487242828
+                    pattern: ^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$
+                    maxLength: 64
+                name:
+                    type: string
+                    description: The list's name as Reddit reported it, or as sent when Reddit echoed none
+                    example: KubeCon NA registrants
+                status:
+                    type: string
+                    description: Reddit's processing status, verbatim; absent when Reddit sent none. A list needs about 1,000 matched people before Reddit can use it.
+                    example: PENDING
+            example:
+                account_id: t2_gv9wtbfa
+                id: ca.129482487242828
+                name: KubeCon NA registrants
+                status: PENDING
+            required:
+                - account_id
+                - id
+                - name
+        RedditAdsCustomerListChanged:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: The Reddit ad account the list is on
+                    example: t2_gv9wtbfa
+                action:
+                    type: string
+                    description: What was done
+                    example: ADD
+                    enum:
+                        - ADD
+                        - REMOVE
+                audience_id:
+                    type: string
+                    description: The list that was changed
+                    example: ca.129482487242828
+                hashes_sent:
+                    type: integer
+                    description: How many hashes were sent. Reddit does not say how many it matched to a person; the size range in list-reddit-ads-custom-audiences shows that later.
+                    example: 1
+                    format: int64
+            example:
+                account_id: t2_gv9wtbfa
+                action: ADD
+                audience_id: ca.129482487242828
+                hashes_sent: 1
+            required:
+                - account_id
+                - audience_id
+                - action
+                - hashes_sent
         RedditAdsKeyword:
             type: object
             properties:

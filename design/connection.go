@@ -2075,6 +2075,9 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 
 	// Sending conversion events to Reddit (#1213) is declared in design/reddit_conversion_events.go.
 	redditAdsConversionEventsMethod()
+
+	// Making and changing Reddit customer lists (#1214) is declared in design/reddit_customer_lists.go.
+	redditAdsCustomerListMethods()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 

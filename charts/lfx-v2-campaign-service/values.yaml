@@ -1445,6 +1445,18 @@ app:
     REDDIT_CONVERSION_EVENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to Reddit customer list audiences (#1214): making
+    # an empty one, POST /projects/{project_id}/reddit-ads/customer-lists, and
+    # adding or removing people, POST
+    # /projects/{project_id}/reddit-ads/customer-list-changes. A change sends the
+    # SHA-256 hashes of people's emails to Reddit; no hash is stored or logged.
+    # Gated on global_marketing_ops at the gateway (marketing-ops-write-api) and
+    # in the service. Before turning it on: a privacy review. Built from Reddit's
+    # API description and never run live. While off, both routes answer 400
+    # before the body is read. Any value other than "true" is treated as off.
+    REDDIT_CUSTOMER_LISTS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to Meta video ads (#550 gap 9):
     # metaConfig.variants[].videoAssetId, a stored MP4 uploaded to the ad account
     # (/advideos), awaited until Meta has encoded it (at most 60 s, inside the

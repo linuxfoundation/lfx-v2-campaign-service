@@ -1635,6 +1635,22 @@ public v3 OpenAPI document (copy of 2026-12-29), never run live.
 - Reddit's description says a repeated `conversion_id` is not processed twice, so sending again is safe. It holds within one channel, so
   the browser pixel's `WEBSITE` event with the same id counts as the same one.
 
+## Customer lists (`customer_lists.go`, #1214)
+
+`CreateCustomerList(ctx, name)` makes an empty `CUSTOMER_LIST` audience (`POST /ad_accounts/{id}/custom_audiences`), and
+`ChangeCustomerList(ctx, change)` adds people or removes them (`PATCH /custom_audiences/{audience_id}/users`, 204), both
+under the `adsedit` scope. From Reddit's public v3 OpenAPI document (copy of 2026-12-29), never run live.
+
+- People are named only by the SHA-256 hash of their email, sent in one `EMAIL_SHA256` column. `CheckCustomerListChange`
+  takes 1-2,500 different hashes (Reddit's limit) and checks each with
+  [conversiondata](internal-platform-conversiondata.md)'s `CheckHash`. No error holds a hash.
+- `checkCustomerList` reads the audience before a change. One Reddit does not know, one of another ad account, or one of
+  another type is a `PreflightRefusal`: the token may be able to edit other accounts' audiences.
+- A failed read, or a request that was never sent, is a `CustomerListNotChangedError`, which never unwraps. A refused
+  token refresh and a 4xx other than 408 and 429 are `Definite`, and their text names the remedy.
+- Both writes are sent once (`requestNoThrottleRetry`). A create may have made a list after an unclear answer; a change can
+  be sent again, since a person is on the list or not.
+
 ## Targeting search (`targeting_search.go`, #870)
 
 `ListGeolocations` reads `GET /targeting/geolocations` (`list_geolocations`) with `country` and,

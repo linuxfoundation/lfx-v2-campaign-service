@@ -1246,6 +1246,16 @@ openssl rand -base64 32
   before the body is read. Before turning it on, get a privacy review and check
   that the Reddit connection has the `adsconversions` scope. Built from Reddit's
   API description and never run live. The chart sets it to `"false"`.
+- `REDDIT_CUSTOMER_LISTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to Reddit customer list audiences (#1214): making an empty one,
+  `POST /projects/{project_id}/reddit-ads/customer-lists`, and adding or
+  removing people, `POST /projects/{project_id}/reddit-ads/customer-list-changes`.
+  A change sends the SHA-256 hashes of people's emails to Reddit; no hash is
+  stored or logged. Gated on `global_marketing_ops` at the gateway
+  (`marketing-ops-write-api`) and in the service. Only the exact value `true`
+  enables it; anything else answers 400 before the body is read. Before turning
+  it on, get a privacy review. Built from Reddit's API description and never run
+  live. The chart sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait

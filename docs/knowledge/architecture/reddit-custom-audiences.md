@@ -71,7 +71,7 @@ takes.
   for an operator), never a 400 telling the caller to fix a project connection it does not use. `ENGAGEMENT_RETARGETING`: people who engaged
   (`tracking_types`) with 1-500 of the account's campaigns (`campaign_ids`, shape-checked like
   every Reddit campaign id; Reddit checks they belong to the account) in the last 1-180 days.
-  `CUSTOMER_LIST` is not offered: it uploads personal data.
+  A `CUSTOMER_LIST` has its own routes, below, since it holds data about people.
 - **Rules first** (`reddit.NormalizeRetargetingAudience`, shared by the service, the dispatcher
   and the client): name 1-100 characters after trimming with no control characters, the type,
   each enum value, no repeats, the lookback bounds, fields of the other type refused. A refusal
@@ -91,6 +91,20 @@ takes.
   exercised live yet. The HTTP route checks it before the generated handler decodes the body
   (`gateRedditAudienceCreate` in `cmd/campaign-service/server.go`), so an empty or invalid body gets
   the same 400 while it is off; the service keeps its own check for other callers.
+
+## Customer lists
+
+`POST /projects/{project_id}/reddit-ads/customer-lists` (`create-reddit-ads-customer-list`, #1214) makes an empty
+`CUSTOMER_LIST` audience, and `POST .../reddit-ads/customer-list-changes` (`change-reddit-ads-customer-list`) adds people
+or removes them, named only by the SHA-256 hash of their email. The list's id then goes into `customAudienceIds` or
+`excludedCustomAudienceIds`. Reddit needs about 1,000 matched people before it can use a list.
+
+- **People's data.** Up to 2,500 hashes a request. Adding needs `consent_confirmed`; removing does not. No hash is stored,
+  logged or repeated in an error, and Reddit does not say how many it matched.
+- **Only this account's customer lists.** The audience is read first; another account's, or another type, is a 400.
+- **Never retried.** After an unclear create, look in the picker read first. A change can simply be sent again.
+- **Role and gate.** The gateway's `marketing-ops-write-api` rule, and `REDDIT_CUSTOMER_LISTS_ENABLED`, default off.
+- **Not included:** mobile advertising ids, and filling a list from HubSpot or Snowflake.
 
 ## Deployment gate
 

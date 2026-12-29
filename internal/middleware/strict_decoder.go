@@ -51,6 +51,9 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	{suffix: "/meta-ads/conversion-events", noNulls: true},
 	// Reddit conversion events (#1213), for the same reasons.
 	{suffix: "/reddit-ads/conversion-events", noNulls: true},
+	// Reddit customer lists (#1214), so a plain email under another name is refused, not dropped.
+	{suffix: "/reddit-ads/customer-lists", noNulls: true},
+	{suffix: "/reddit-ads/customer-list-changes", noNulls: true},
 }
 
 type strictBodyRoute struct {
