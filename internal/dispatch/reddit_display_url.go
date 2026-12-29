@@ -15,7 +15,7 @@ import (
 )
 
 // The display URL (#856): redditConfig.displayUrl, sent as the display_url of every content item
-// of the post this service authors for the ad (image, video or carousel). This file adds the
+// of the post this service authors for the ad (image, video, carousel or text). This file adds the
 // deployment gate and the raw-key check, and turns a refusal into the synchronous 400 shape
 // ("invalid campaign config: redditConfig.displayUrl: ..."). The match against the destination's
 // domain needs the brief's registration URL, which PreflightCreate does not have: Dispatch checks

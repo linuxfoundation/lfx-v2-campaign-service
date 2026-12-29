@@ -629,7 +629,7 @@ type CampaignInput struct {
 	Platforms       []string
 	ExpandTargeting *bool
 	// AllowComments is the allow_comments of the post this client authors (ImageURL,
-	// ImageURLSource, a video or a carousel; never an existing PostURL), #852. false, the default,
+	// ImageURLSource, a video, a carousel or TextBody; never an existing PostURL), #852. false, the default,
 	// keeps comments off as before. Reddit documents the field only as whether comments are allowed
 	// on the post (see createPromotedPost). The dispatcher sets it only behind
 	// REDDIT_ALLOW_COMMENTS_ENABLED.

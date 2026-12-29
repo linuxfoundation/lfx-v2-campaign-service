@@ -998,8 +998,8 @@ expandTargeting?: boolean       — OPTIONAL (#549 gap 7), sent as `targeting.ex
                                   dispatch before any Reddit call. No live create has sent a
                                   non-default value yet.
 allowComments?: boolean         — OPTIONAL (#852), sent as the `allow_comments` of the post this
-                                  service authors for the ad (imageUrl, imageAssetId, a video or a
-                                  carousel). Omitted = false (comments off, as before). Refused with
+                                  service authors for the ad (imageUrl, imageAssetId, a video, a
+                                  carousel or textBody). Omitted = false (comments off, as before). Refused with
                                   postUrl (the existing post is not changed). A value that is not a
                                   boolean (null reads as absent), or the field set while
                                   REDDIT_ALLOW_COMMENTS_ENABLED is not "true" (false included), is a
@@ -1066,7 +1066,8 @@ spendCap?: number               — OPTIONAL (#902), the campaign's spend cap in
                                   job exists, re-checked at dispatch before any Reddit call.
 displayUrl?: string             — OPTIONAL (#856), sent as the `display_url` of every content item of
                                   the post this service authors for the ad (imageUrl, imageAssetId, a
-                                  video or a carousel); Reddit shows it in place of the destination URL.
+                                  video, a carousel or textBody); Reddit shows it in place of the
+                                  destination URL.
                                   Omitted = none (the destination URL shows, as before). It must be an
                                   absolute http(s) URL with no credentials, on the domain of the
                                   registration URL (or of every carousel card's destination; a leading

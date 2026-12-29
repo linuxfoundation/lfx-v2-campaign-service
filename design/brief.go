@@ -517,7 +517,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"included), is refused with 400 \"invalid campaign config: redditConfig.<field>: ...\" before any job "+
 		"exists. "+
 		"REDDIT COMMENTS (#852): redditConfig.allowComments (boolean) is the allow_comments of the post the "+
-		"service authors for the ad (imageUrl, imageAssetId, a video or a carousel); omitted keeps false. "+
+		"service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody); omitted keeps false. "+
 		"It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is exactly \"true\". A value that is not a boolean "+
 		"(null reads as absent), the field set while the flag is off (false included), or the field beside "+
 		"postUrl is refused with 400 \"invalid campaign config: redditConfig.allowComments: ...\" before any "+
@@ -571,7 +571,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"\"true\"; a bad value, a cap with a lifetime campaign budget, null, a case variant of the key, or the field "+
 		"while the flag is off is refused with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
 		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
-		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
+		"of the post the service authors for the ad (imageUrl, imageAssetId, a video, a carousel or textBody), which "+
 		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
 		"REDDIT_DISPLAY_URL_ENABLED is exactly \"true\". A value that is not a non-blank string, not an "+
 		"absolute http(s) URL, carries credentials, sits beside postUrl, uses a case variant of the key, or is "+

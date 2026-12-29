@@ -1513,7 +1513,7 @@ without CBO (Reddit's v3 spec: "Available for non-CBO campaigns and when `goal_t
 ## Display URL of the authored post (#856)
 
 `CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
-item of the post it authors (image, video or carousel), next to that item's `destination_url`.
+item of the post it authors (image, video, carousel or text), next to that item's `destination_url`.
 Reddit's post schema (`components_schema_post`, `content[].display_url`) says it "shows instead of
 the destination URL" and "must match the destination URL domain". `ValidateDisplayURL`
 (`display_url.go`) requires an absolute http(s) URL with no credentials whose host equals every
@@ -1530,7 +1530,7 @@ checks take their destinations from `DisplayURLDestinations`; the value is cappe
 ## Comments on the authored post (#852)
 
 `CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
-(image, video or carousel), which the create used to fix at `false`. Reddit documents the field
+(image, video, carousel or text), which the create used to fix at `false`. Reddit documents the field
 only as whether comments are allowed on the post; it does not make the post promoted-only (see the
 comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allowComments`
 (`*bool`, `omitempty`) and keeps it behind `REDDIT_ALLOW_COMMENTS_ENABLED`

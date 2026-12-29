@@ -387,8 +387,8 @@ const (
 	EnvRedditPlacementTargetingEnabled = "REDDIT_PLACEMENT_TARGETING_ENABLED"
 
 	// EnvRedditAllowCommentsEnabled opts a deployment IN to redditConfig.allowComments (#852), sent
-	// as the allow_comments of the post this service authors for the ad (image, video or carousel)
-	// in place of the fixed false. Only the exact value "true" enables it; unset or any other value
+	// as the allow_comments of the post this service authors for the ad (image, video, carousel or
+	// text) in place of the fixed false. Only the exact value "true" enables it; unset or any other value
 	// fails closed, and a create that sets the field (either value) is refused with a 400 before any
 	// job exists (and again at dispatch, before anything upstream), so Self Serve can offer the
 	// choice only where it is sent. It names no account resource, so it is not role-gated. Turn it
@@ -424,8 +424,8 @@ const (
 	EnvRedditSpendCapEnabled = "REDDIT_SPEND_CAP_ENABLED"
 
 	// EnvRedditDisplayURLEnabled opts a deployment IN to redditConfig.displayUrl (#856), sent as the
-	// display_url of every content item of the post this service authors for the ad (image, video
-	// or carousel), which Reddit shows in place of the destination URL. Only the exact value "true"
+	// display_url of every content item of the post this service authors for the ad (image, video,
+	// carousel or text), which Reddit shows in place of the destination URL. Only the exact value "true"
 	// enables it; unset or any other value fails closed, and a create that sets the field is
 	// refused with a 400 before any job exists (and again at dispatch, before anything upstream), so
 	// Self Serve can offer the field only where it is sent. It names no account resource, so it is

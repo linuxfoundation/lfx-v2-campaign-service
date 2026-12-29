@@ -383,8 +383,8 @@ openssl rand -base64 32
   create has sent a non-default value yet. The chart sets it to `"false"`.
 - `REDDIT_ALLOW_COMMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.allowComments` (#852), sent as the
-  `allow_comments` of the post the service authors for the ad (image, video
-  or carousel) in place of the fixed `false`. Only the exact value `true`
+  `allow_comments` of the post the service authors for the ad (image, video,
+  carousel or text) in place of the fixed `false`. Only the exact value `true`
   enables it; anything else fails closed, and a create naming the field
   (either value) is refused with a 400 before any job exists. It is refused
   with `postUrl` too, whose existing post is not changed. Not role-gated.
@@ -467,7 +467,7 @@ openssl rand -base64 32
   400 before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
-  post the service authors for the ad (image, video or carousel), which
+  post the service authors for the ad (image, video, carousel or text), which
   Reddit shows in place of the destination URL. It must be on the
   destination's domain. Only the exact value `true` enables it; anything
   else fails closed, and a create naming the field is refused with a 400
