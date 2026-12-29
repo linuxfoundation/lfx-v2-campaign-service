@@ -208,6 +208,9 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	// Sending Meta conversion events (#1211) the same way.
 	connServer.SendMetaAdsConversionEvents = gateCreateRoute(service.MetaConversionEventsEnabled, service.MetaConversionEventsDisabledError,
 		connsvcsvr.EncodeSendMetaAdsConversionEventsError(nonEchoingResponseEncoder, nil), connServer.SendMetaAdsConversionEvents)
+	// Sending Reddit conversion events (#1213) the same way.
+	connServer.SendRedditAdsConversionEvents = gateCreateRoute(service.RedditConversionEventsEnabled, service.RedditConversionEventsDisabledError,
+		connsvcsvr.EncodeSendRedditAdsConversionEventsError(nonEchoingResponseEncoder, nil), connServer.SendRedditAdsConversionEvents)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

@@ -1431,6 +1431,20 @@ app:
     META_CONVERSION_EVENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to sending website conversions to Reddit (#1213),
+    # POST /projects/{project_id}/reddit-ads/conversion-events (Reddit's
+    # Conversions API, POST /pixels/{pixel_id}/conversion_events). It sends data
+    # about people: contact details as SHA-256 hashes only, and the browser's IP
+    # address, user agent, click id and Reddit cookie as they are. Nothing from
+    # an event is stored or logged. Gated on global_marketing_ops at the gateway
+    # (marketing-ops-write-api) and in the service. Before turning it on: a
+    # privacy review, and a Reddit connection with the adsconversions scope.
+    # Built from Reddit's API description and never run live. While off, the
+    # route answers 400 before the body is read. Any value other than "true" is
+    # treated as off.
+    REDDIT_CONVERSION_EVENTS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to Meta video ads (#550 gap 9):
     # metaConfig.variants[].videoAssetId, a stored MP4 uploaded to the ad account
     # (/advideos), awaited until Meta has encoded it (at most 60 s, inside the

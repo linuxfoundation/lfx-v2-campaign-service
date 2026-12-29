@@ -1234,6 +1234,18 @@ openssl rand -base64 32
   `true` enables it; anything else answers 400 before the body is read. Get a
   privacy review before turning it on. Built from Meta's docs and never run
   live. The chart sets it to `"false"`.
+- `REDDIT_CONVERSION_EVENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to sending website conversions to Reddit,
+  `POST /projects/{project_id}/reddit-ads/conversion-events` (#1213; Reddit's
+  Conversions API, `POST /pixels/{pixel_id}/conversion_events`). It sends data
+  about people: contact details as SHA-256 hashes only, and the browser's IP
+  address, user agent, click id and Reddit cookie as they are. Nothing from an
+  event is stored or logged. The send is never retried. Gated on
+  `global_marketing_ops` at the gateway (`marketing-ops-write-api`) and in the
+  service. Only the exact value `true` enables it; anything else answers 400
+  before the body is read. Before turning it on, get a privacy review and check
+  that the Reddit connection has the `adsconversions` scope. Built from Reddit's
+  API description and never run live. The chart sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait

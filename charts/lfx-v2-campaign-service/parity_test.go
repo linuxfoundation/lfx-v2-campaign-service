@@ -181,8 +181,11 @@ const metaAudienceCreationsPath = "/projects/:projectId/meta-ads/custom-audience
 // metaConversionEventsPath sends conversion events to a pixel of the same ad account (#1211).
 const metaConversionEventsPath = "/projects/:projectId/meta-ads/conversion-events"
 
+// redditConversionEventsPath sends conversion events to a pixel of the shared Reddit ad account (#1213).
+const redditConversionEventsPath = "/projects/:projectId/reddit-ads/conversion-events"
+
 // marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
-var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath, metaAudienceCreationsPath, metaConversionEventsPath}
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath, metaAudienceCreationsPath, metaConversionEventsPath, redditConversionEventsPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -903,6 +906,11 @@ func TestMetaConversionEventsIsAMarketingOpsWrite(t *testing.T) {
 	assertMarketingOpsWrite(t, metaConversionEventsPath, "/projects/p1/meta-ads/conversion-events")
 }
 
+// TestRedditConversionEventsIsAMarketingOpsWrite pins the same for the Reddit conversion event send (#1213).
+func TestRedditConversionEventsIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, redditConversionEventsPath, "/projects/p1/reddit-ads/conversion-events")
+}
+
 // assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
 // marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
 // marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
@@ -1284,7 +1292,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Meta conversion event send (#1211), the same.
 		{"/projects/p1/meta-ads/conversion-events", true},
 		{"/projects/p1/meta-ads/conversion-events/x", false},
-		{"/projects/p1/reddit-ads/conversion-events", false},
+		// The Reddit conversion event send (#1213), the same.
+		{"/projects/p1/reddit-ads/conversion-events", true},
+		{"/projects/p1/reddit-ads/conversion-events/x", false},
+		{"/projects/p1/twitter-ads/conversion-events", false},
 		// The Meta Publisher Block List list (#835): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/publisher-block-lists", true},
 		{"/projects/p1/meta-ads/publisher-block-lists/x", false},

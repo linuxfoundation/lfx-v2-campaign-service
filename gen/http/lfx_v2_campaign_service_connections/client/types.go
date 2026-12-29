@@ -310,6 +310,24 @@ type SendMetaAdsConversionEventsRequestBody struct {
 	Events []*MetaAdsConversionEventRequestBody `form:"events" json:"events" xml:"events"`
 }
 
+// SendRedditAdsConversionEventsRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP request body.
+type SendRedditAdsConversionEventsRequestBody struct {
+	// The pixel to send to (see list-reddit-ads-pixels)
+	PixelID string `form:"pixel_id" json:"pixel_id" xml:"pixel_id"`
+	// Must be true: every person in events agreed to their data being sent to
+	// Reddit for advertising, or the law does not require it
+	ConsentConfirmed bool `form:"consent_confirmed" json:"consent_confirmed" xml:"consent_confirmed"`
+	// Show the events on the Events Testing page of Reddit's Events Manager, with
+	// the id from that page. Reddit's API description does not say whether they
+	// still count, so do not take this for a dry run. Leave out for real
+	// conversions.
+	TestID *string `form:"test_id,omitempty" json:"test_id,omitempty" xml:"test_id,omitempty"`
+	// 1-200 events (this service's cap)
+	Events []*RedditAdsConversionEventRequestBody `form:"events" json:"events" xml:"events"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1650,6 +1668,23 @@ type SendMetaAdsConversionEventsResponseBody struct {
 	// How many Meta says it received. Fewer than events_sent means Meta left some
 	// out; it does not say which here.
 	EventsReceived *int `form:"events_received,omitempty" json:"events_received,omitempty" xml:"events_received,omitempty"`
+}
+
+// SendRedditAdsConversionEventsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body.
+type SendRedditAdsConversionEventsResponseBody struct {
+	// The Reddit ad account the pixel belongs to: the account a Reddit create for
+	// this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The pixel the events went to
+	PixelID *string `form:"pixel_id,omitempty" json:"pixel_id,omitempty" xml:"pixel_id,omitempty"`
+	// How many events were sent
+	EventsSent *int `form:"events_sent,omitempty" json:"events_sent,omitempty" xml:"events_sent,omitempty"`
+	// How many Reddit says it processed. Absent when its answer gave no count this
+	// service can read. Fewer than events_sent means Reddit left some out; it does
+	// not say which here.
+	EventsProcessed *int `form:"events_processed,omitempty" json:"events_processed,omitempty" xml:"events_processed,omitempty"`
 }
 
 // CreateLinkedinAdsLeadFormResponseBody is the type of the
@@ -7332,6 +7367,83 @@ type SendMetaAdsConversionEventsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// SendRedditAdsConversionEventsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "BadRequest" error.
+type SendRedditAdsConversionEventsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type SendRedditAdsConversionEventsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "Forbidden" error.
+type SendRedditAdsConversionEventsForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "InternalServerError" error.
+type SendRedditAdsConversionEventsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "NotFound" error.
+type SendRedditAdsConversionEventsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type SendRedditAdsConversionEventsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SendRedditAdsConversionEventsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint HTTP response body for the
+// "Unauthorized" error.
+type SendRedditAdsConversionEventsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -11305,6 +11417,61 @@ type MetaAdsConversionEventRequestBody struct {
 	LimitedDataUse *bool `form:"limited_data_use,omitempty" json:"limited_data_use,omitempty" xml:"limited_data_use,omitempty"`
 }
 
+// RedditAdsConversionEventRequestBody is used to define fields on request body
+// types.
+type RedditAdsConversionEventRequestBody struct {
+	// Reddit's event type. The same as the browser pixel's for the same action.
+	TrackingType string `form:"tracking_type" json:"tracking_type" xml:"tracking_type"`
+	// The event's own name, up to 64 characters. Required for CUSTOM and refused
+	// otherwise. An @ is a 400.
+	CustomEventName *string `form:"custom_event_name,omitempty" json:"custom_event_name,omitempty" xml:"custom_event_name,omitempty"`
+	// The caller's own id for this action, up to 200 characters (this service's
+	// cap), unique in the request. Sent as Reddit's conversion_id, which Reddit
+	// counts once, so give the browser pixel the same id and repeat it when
+	// sending again. Never an email address or another personal detail; an @ is a
+	// 400.
+	EventID string `form:"event_id" json:"event_id" xml:"event_id"`
+	// When it happened, RFC 3339: less than 7 days ago (this service's cap) and
+	// not in the future
+	EventTime string `form:"event_time" json:"event_time" xml:"event_time"`
+	// The page it happened on: http or https, up to 2,000 characters (this
+	// service's cap), without a query, a fragment, a login or an @, which can hold
+	// personal details. Put the click id in click_id.
+	EventSourceURL string `form:"event_source_url" json:"event_source_url" xml:"event_source_url"`
+	// The rdt_cid Reddit put on the landing page address (the ad click). Not
+	// hashed.
+	ClickID *string `form:"click_id,omitempty" json:"click_id,omitempty" xml:"click_id,omitempty"`
+	// The value of the pixel's _rdt_uuid cookie (the browser). Not hashed.
+	RdtUUID *string `form:"rdt_uuid,omitempty" json:"rdt_uuid,omitempty" xml:"rdt_uuid,omitempty"`
+	// The visitor's public IPv4 or IPv6 address, never this caller's own. Not
+	// hashed.
+	ClientIPAddress *string `form:"client_ip_address,omitempty" json:"client_ip_address,omitempty" xml:"client_ip_address,omitempty"`
+	// The visitor's browser user agent, up to 1,000 characters (this service's cap)
+	ClientUserAgent *string `form:"client_user_agent,omitempty" json:"client_user_agent,omitempty" xml:"client_user_agent,omitempty"`
+	// SHA-256 hash of the person's email address, as 64 lower-case hex characters.
+	// Before hashing: trim and lower-case.
+	HashedEmail *string `form:"hashed_email,omitempty" json:"hashed_email,omitempty" xml:"hashed_email,omitempty"`
+	// SHA-256 hash of the person's phone number, as 64 lower-case hex characters.
+	// Before hashing: E.164, such as +15554441234.
+	HashedPhone *string `form:"hashed_phone,omitempty" json:"hashed_phone,omitempty" xml:"hashed_phone,omitempty"`
+	// SHA-256 hash of the caller's own id for the person, as 64 lower-case hex
+	// characters. Before hashing: nothing, but always the same way.
+	HashedExternalID *string `form:"hashed_external_id,omitempty" json:"hashed_external_id,omitempty" xml:"hashed_external_id,omitempty"`
+	// What the action was worth, 0 or more, in currency. Needs currency.
+	Value *float64 `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// The three-letter ISO 4217 code of value, in capitals. Needs value.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// How many items the action covered
+	ItemCount *int `form:"item_count,omitempty" json:"item_count,omitempty" xml:"item_count,omitempty"`
+	// Ask Reddit to apply Limited Data Use, its setting for US state privacy laws
+	LimitedDataUse *bool `form:"limited_data_use,omitempty" json:"limited_data_use,omitempty" xml:"limited_data_use,omitempty"`
+	// The person's ISO 3166-1 country code. Needs limited_data_use.
+	DataUseCountry *string `form:"data_use_country,omitempty" json:"data_use_country,omitempty" xml:"data_use_country,omitempty"`
+	// The person's ISO 3166-2 region code, with or without the country. Needs
+	// data_use_country.
+	DataUseRegion *string `form:"data_use_region,omitempty" json:"data_use_region,omitempty" xml:"data_use_region,omitempty"`
+}
+
 // LinkedinAdsLeadFormConsentRequestBody is used to define fields on request
 // body types.
 type LinkedinAdsLeadFormConsentRequestBody struct {
@@ -11789,6 +11956,30 @@ func NewSendMetaAdsConversionEventsRequestBody(p *lfxv2campaignserviceconnection
 		}
 	} else {
 		body.Events = []*MetaAdsConversionEventRequestBody{}
+	}
+	return body
+}
+
+// NewSendRedditAdsConversionEventsRequestBody builds the HTTP request body
+// from the payload of the "send-reddit-ads-conversion-events" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSendRedditAdsConversionEventsRequestBody(p *lfxv2campaignserviceconnections.SendRedditAdsConversionEventsPayload) *SendRedditAdsConversionEventsRequestBody {
+	body := &SendRedditAdsConversionEventsRequestBody{
+		PixelID:          p.PixelID,
+		ConsentConfirmed: p.ConsentConfirmed,
+		TestID:           p.TestID,
+	}
+	if p.Events != nil {
+		body.Events = make([]*RedditAdsConversionEventRequestBody, len(p.Events))
+		for i, val := range p.Events {
+			if val == nil {
+				body.Events[i] = nil
+				continue
+			}
+			body.Events[i] = marshalLfxv2campaignserviceconnectionsRedditAdsConversionEventToRedditAdsConversionEventRequestBody(val)
+		}
+	} else {
+		body.Events = []*RedditAdsConversionEventRequestBody{}
 	}
 	return body
 }
@@ -19248,6 +19439,106 @@ func NewSendMetaAdsConversionEventsUnauthorized(body *SendMetaAdsConversionEvent
 	return v
 }
 
+// NewSendRedditAdsConversionEventsRedditAdsConversionEventsSentOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint result from a HTTP "OK"
+// response.
+func NewSendRedditAdsConversionEventsRedditAdsConversionEventsSentOK(body *SendRedditAdsConversionEventsResponseBody) *lfxv2campaignserviceconnections.RedditAdsConversionEventsSent {
+	v := &lfxv2campaignserviceconnections.RedditAdsConversionEventsSent{
+		AccountID:       *body.AccountID,
+		PixelID:         *body.PixelID,
+		EventsSent:      *body.EventsSent,
+		EventsProcessed: body.EventsProcessed,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsBadRequest builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint BadRequest error.
+func NewSendRedditAdsConversionEventsBadRequest(body *SendRedditAdsConversionEventsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint ServiceUnavailable error.
+func NewSendRedditAdsConversionEventsServiceUnavailable(body *SendRedditAdsConversionEventsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsForbidden builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint Forbidden error.
+func NewSendRedditAdsConversionEventsForbidden(body *SendRedditAdsConversionEventsForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsInternalServerError builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint InternalServerError error.
+func NewSendRedditAdsConversionEventsInternalServerError(body *SendRedditAdsConversionEventsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsNotFound builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint NotFound error.
+func NewSendRedditAdsConversionEventsNotFound(body *SendRedditAdsConversionEventsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint PayloadTooLarge error.
+func NewSendRedditAdsConversionEventsPayloadTooLarge(body *SendRedditAdsConversionEventsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSendRedditAdsConversionEventsUnauthorized builds a
+// lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events endpoint Unauthorized error.
+func NewSendRedditAdsConversionEventsUnauthorized(body *SendRedditAdsConversionEventsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormLinkedinAdsLeadFormCreatedCreated builds a
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint result from a HTTP "Created"
@@ -23654,6 +23945,21 @@ func ValidateSendMetaAdsConversionEventsResponseBody(body *SendMetaAdsConversion
 	}
 	if body.EventsReceived == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("events_received", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsResponseBody runs the validations
+// defined on SendRedditAdsConversionEventsResponseBody
+func ValidateSendRedditAdsConversionEventsResponseBody(body *SendRedditAdsConversionEventsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.PixelID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixel_id", "body"))
+	}
+	if body.EventsSent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("events_sent", "body"))
 	}
 	return
 }
@@ -30742,6 +31048,93 @@ func ValidateSendMetaAdsConversionEventsUnauthorizedResponseBody(body *SendMetaA
 	return
 }
 
+// ValidateSendRedditAdsConversionEventsBadRequestResponseBody runs the
+// validations defined on SendRedditAdsConversionEventsBadRequestResponseBody
+func ValidateSendRedditAdsConversionEventsBadRequestResponseBody(body *SendRedditAdsConversionEventsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsServiceUnavailableResponseBody runs the
+// validations defined on
+// SendRedditAdsConversionEventsServiceUnavailableResponseBody
+func ValidateSendRedditAdsConversionEventsServiceUnavailableResponseBody(body *SendRedditAdsConversionEventsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsForbiddenResponseBody runs the
+// validations defined on SendRedditAdsConversionEventsForbiddenResponseBody
+func ValidateSendRedditAdsConversionEventsForbiddenResponseBody(body *SendRedditAdsConversionEventsForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsInternalServerErrorResponseBody runs
+// the validations defined on
+// SendRedditAdsConversionEventsInternalServerErrorResponseBody
+func ValidateSendRedditAdsConversionEventsInternalServerErrorResponseBody(body *SendRedditAdsConversionEventsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsNotFoundResponseBody runs the
+// validations defined on SendRedditAdsConversionEventsNotFoundResponseBody
+func ValidateSendRedditAdsConversionEventsNotFoundResponseBody(body *SendRedditAdsConversionEventsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsPayloadTooLargeResponseBody runs the
+// validations defined on
+// SendRedditAdsConversionEventsPayloadTooLargeResponseBody
+func ValidateSendRedditAdsConversionEventsPayloadTooLargeResponseBody(body *SendRedditAdsConversionEventsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSendRedditAdsConversionEventsUnauthorizedResponseBody runs the
+// validations defined on SendRedditAdsConversionEventsUnauthorizedResponseBody
+func ValidateSendRedditAdsConversionEventsUnauthorizedResponseBody(body *SendRedditAdsConversionEventsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateCreateLinkedinAdsLeadFormBadRequestResponseBody runs the validations
 // defined on CreateLinkedinAdsLeadFormBadRequestResponseBody
 func ValidateCreateLinkedinAdsLeadFormBadRequestResponseBody(body *CreateLinkedinAdsLeadFormBadRequestResponseBody) (err error) {
@@ -36832,6 +37225,169 @@ func validateMetaAdsConversionEventRequestBody(body *MetaAdsConversionEventReque
 	}
 	if body.Currency != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	return
+}
+
+// ValidateRedditAdsConversionEventRequestBody runs the validations defined on
+// reddit-ads-conversion-event
+func ValidateRedditAdsConversionEventRequestBody(body *RedditAdsConversionEventRequestBody) (err error) {
+	if !(body.TrackingType == "PAGE_VISIT" || body.TrackingType == "VIEW_CONTENT" || body.TrackingType == "SEARCH" || body.TrackingType == "ADD_TO_CART" || body.TrackingType == "ADD_TO_WISHLIST" || body.TrackingType == "PURCHASE" || body.TrackingType == "LEAD" || body.TrackingType == "SIGN_UP" || body.TrackingType == "CUSTOM") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.tracking_type", body.TrackingType, []any{"PAGE_VISIT", "VIEW_CONTENT", "SEARCH", "ADD_TO_CART", "ADD_TO_WISHLIST", "PURCHASE", "LEAD", "SIGN_UP", "CUSTOM"}))
+	}
+	if body.CustomEventName != nil {
+		if utf8.RuneCountInString(*body.CustomEventName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.custom_event_name", *body.CustomEventName, utf8.RuneCountInString(*body.CustomEventName), 1, true))
+		}
+		if utf8.RuneCountInString(*body.CustomEventName) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.custom_event_name", *body.CustomEventName, utf8.RuneCountInString(*body.CustomEventName), 64, false))
+		}
+	}
+	if utf8.RuneCountInString(body.EventID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_id", body.EventID, utf8.RuneCountInString(body.EventID), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventID) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_id", body.EventID, utf8.RuneCountInString(body.EventID), 200, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("body.event_time", body.EventTime, goa.FormatDateTime))
+	if utf8.RuneCountInString(body.EventSourceURL) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventSourceURL) > 2000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 2000, false))
+	}
+	if body.ClickID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.click_id", *body.ClickID, "^[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.ClickID) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.click_id", *body.ClickID, utf8.RuneCountInString(*body.ClickID), 500, false))
+		}
+	}
+	if body.RdtUUID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.rdt_uuid", *body.RdtUUID, "^([0-9]{1,20}\\.)?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
+	}
+	if body.ClientIPAddress != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.client_ip_address", *body.ClientIPAddress, goa.FormatIP))
+	}
+	if body.ClientUserAgent != nil {
+		if utf8.RuneCountInString(*body.ClientUserAgent) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.client_user_agent", *body.ClientUserAgent, utf8.RuneCountInString(*body.ClientUserAgent), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ClientUserAgent) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.client_user_agent", *body.ClientUserAgent, utf8.RuneCountInString(*body.ClientUserAgent), 1000, false))
+		}
+	}
+	if body.HashedEmail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_email", *body.HashedEmail, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedPhone != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_phone", *body.HashedPhone, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedExternalID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_external_id", *body.HashedExternalID, "^[0-9a-f]{64}$"))
+	}
+	if body.Value != nil {
+		if *body.Value < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.value", *body.Value, 0, true))
+		}
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ItemCount != nil {
+		if *body.ItemCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.item_count", *body.ItemCount, 0, true))
+		}
+		if *body.ItemCount > 2.147483647e+09 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.item_count", *body.ItemCount, 2.147483647e+09, false))
+		}
+	}
+	if body.DataUseCountry != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.data_use_country", *body.DataUseCountry, "^[A-Z]{2}$"))
+	}
+	if body.DataUseRegion != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.data_use_region", *body.DataUseRegion, "^([A-Z]{2}-)?[A-Z0-9]{1,3}$"))
+	}
+	return
+}
+
+// validateRedditAdsConversionEventRequestBody checks
+// reddit-ads-conversion-event and reports errors using the path supplied by
+// its caller
+func validateRedditAdsConversionEventRequestBody(body *RedditAdsConversionEventRequestBody, path string) (err error) {
+	if !(body.TrackingType == "PAGE_VISIT" || body.TrackingType == "VIEW_CONTENT" || body.TrackingType == "SEARCH" || body.TrackingType == "ADD_TO_CART" || body.TrackingType == "ADD_TO_WISHLIST" || body.TrackingType == "PURCHASE" || body.TrackingType == "LEAD" || body.TrackingType == "SIGN_UP" || body.TrackingType == "CUSTOM") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".tracking_type", body.TrackingType, []any{"PAGE_VISIT", "VIEW_CONTENT", "SEARCH", "ADD_TO_CART", "ADD_TO_WISHLIST", "PURCHASE", "LEAD", "SIGN_UP", "CUSTOM"}))
+	}
+	if body.CustomEventName != nil {
+		if utf8.RuneCountInString(*body.CustomEventName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".custom_event_name", *body.CustomEventName, utf8.RuneCountInString(*body.CustomEventName), 1, true))
+		}
+		if utf8.RuneCountInString(*body.CustomEventName) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".custom_event_name", *body.CustomEventName, utf8.RuneCountInString(*body.CustomEventName), 64, false))
+		}
+	}
+	if utf8.RuneCountInString(body.EventID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_id", body.EventID, utf8.RuneCountInString(body.EventID), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventID) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_id", body.EventID, utf8.RuneCountInString(body.EventID), 200, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat(path+".event_time", body.EventTime, goa.FormatDateTime))
+	if utf8.RuneCountInString(body.EventSourceURL) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 1, true))
+	}
+	if utf8.RuneCountInString(body.EventSourceURL) > 2000 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".event_source_url", body.EventSourceURL, utf8.RuneCountInString(body.EventSourceURL), 2000, false))
+	}
+	if body.ClickID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".click_id", *body.ClickID, "^[A-Za-z0-9_.-]+$"))
+		if utf8.RuneCountInString(*body.ClickID) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".click_id", *body.ClickID, utf8.RuneCountInString(*body.ClickID), 500, false))
+		}
+	}
+	if body.RdtUUID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".rdt_uuid", *body.RdtUUID, "^([0-9]{1,20}\\.)?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
+	}
+	if body.ClientIPAddress != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".client_ip_address", *body.ClientIPAddress, goa.FormatIP))
+	}
+	if body.ClientUserAgent != nil {
+		if utf8.RuneCountInString(*body.ClientUserAgent) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".client_user_agent", *body.ClientUserAgent, utf8.RuneCountInString(*body.ClientUserAgent), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ClientUserAgent) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".client_user_agent", *body.ClientUserAgent, utf8.RuneCountInString(*body.ClientUserAgent), 1000, false))
+		}
+	}
+	if body.HashedEmail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_email", *body.HashedEmail, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedPhone != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_phone", *body.HashedPhone, "^[0-9a-f]{64}$"))
+	}
+	if body.HashedExternalID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".hashed_external_id", *body.HashedExternalID, "^[0-9a-f]{64}$"))
+	}
+	if body.Value != nil {
+		if *body.Value < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".value", *body.Value, 0, true))
+		}
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ItemCount != nil {
+		if *body.ItemCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".item_count", *body.ItemCount, 0, true))
+		}
+		if *body.ItemCount > 2.147483647e+09 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".item_count", *body.ItemCount, 2.147483647e+09, false))
+		}
+	}
+	if body.DataUseCountry != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".data_use_country", *body.DataUseCountry, "^[A-Z]{2}$"))
+	}
+	if body.DataUseRegion != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".data_use_region", *body.DataUseRegion, "^([A-Z]{2}-)?[A-Z0-9]{1,3}$"))
 	}
 	return
 }

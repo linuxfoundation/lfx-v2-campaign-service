@@ -75,7 +75,7 @@ spec:
     # Microsoft remarketing lists and conversion goals, the LinkedIn ad-segment and conversion-rule
     # pickers and the Meta Instant Form list, gated on `global_marketing_ops`
     # (marketing-ops-api below), and the Reddit retargeting audience create, gated on it by
-    # marketing-ops-write-api, as are the LinkedIn lead form and conversion rule creates and the Meta Instant Form and custom audience creates and the Meta conversion event send. The projectId is
+    # marketing-ops-write-api, as are the LinkedIn lead form and conversion rule creates and the Meta Instant Form and custom audience creates and the Meta and Reddit conversion event sends. The projectId is
     # captured from the URL and the authorizer checks it against `project:{id}`.
     #
     # When OpenFGA is disabled (local dev only) all requests are allowed, matching
@@ -89,7 +89,7 @@ spec:
     # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
     # meta-ads/lead-forms, meta-ads/pixels, meta-ads/instagram-accounts, meta-ads/custom-conversions, meta-ads/pages, meta-ads/publisher-block-lists and meta-ads/spending-limit
     # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts,
-    # linkedin-ads/conversion-rules, meta-ads/lead-form-creations, meta-ads/custom-audience-creations and meta-ads/conversion-events (marketing-ops-write-api). This is a
+    # linkedin-ads/conversion-rules, meta-ads/lead-form-creations, meta-ads/custom-audience-creations, meta-ads/conversion-events and reddit-ads/conversion-events (marketing-ops-write-api). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
     # (under a brief), jobs, the google-ads reads and create-form lookups,
     # meta-ads, reddit-ads, twitter-ads and linkedin-ads audience, the meta-ads targeting-search
@@ -537,7 +537,7 @@ spec:
     # account a LinkedIn create uses, the LF system account for every project without its own
     # (#1067) or a conversion rule on that same account (#1073), and building a Meta Instant Form
     # on the Page a Meta create uses, the shared LF Page in the same case (#1149), making a Meta custom audience on
-    # the shared LF ad account (#1207), and sending conversion events to one of its pixels (#1211). A project's executive_director (part of campaign_manager) must not do any of these for
+    # the shared LF ad account (#1207), and sending conversion events to one of its pixels (#1211) or the shared Reddit account's (#1213). A project's executive_director (part of campaign_manager) must not do any of these for
     # another foundation. Its own rule, POST only, so
     # marketing-ops-api stays GET only and no read path admits a write. Same global_marketing_ops
     # relation and slug/UUID branches; parity_test.go pins it.
@@ -553,6 +553,7 @@ spec:
           - path: /projects/:projectId/meta-ads/lead-form-creations
           - path: /projects/:projectId/meta-ads/custom-audience-creations
           - path: /projects/:projectId/meta-ads/conversion-events
+          - path: /projects/:projectId/reddit-ads/conversion-events
       execute:
         - authenticator: oidc
         - authenticator: anonymous_authenticator

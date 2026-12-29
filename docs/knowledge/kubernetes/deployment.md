@@ -274,6 +274,14 @@ a privacy review, and one event sent and seen in Meta Events Manager. Who sent e
 `test_event_code` is not a dry run: Meta still uses the event for targeting and measurement. So make that event a custom
 name with no value, to a pixel no campaign optimizes for. Never run live.
 
+`REDDIT_CONVERSION_EVENTS_ENABLED` defaults to `"false"` (#1213) and gates sending website conversions to Reddit
+(`POST .../reddit-ads/conversion-events`) on the same terms. It sends data about people to Reddit. Before it is turned
+on: a privacy review; a Reddit connection with the `adsconversions` scope (the recorded one is `adsread adsedit`, which
+Reddit answers with a 403); a check of how Reddit wants an email and a phone number written before hashing, which its
+API description does not say; and one event sent and seen in Reddit's Events Manager. Who sent events is in the
+`platform_action_log` table. Reddit does not say whether an event with a `test_id` counts, so make that event a
+custom name with no value, to a pixel no campaign optimizes for. Never run live.
+
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a
 create naming one is refused with a 400 before any job exists. See

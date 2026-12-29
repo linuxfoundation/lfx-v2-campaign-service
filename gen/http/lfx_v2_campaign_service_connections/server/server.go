@@ -101,6 +101,7 @@ type Server struct {
 	CreateMetaAdsLeadForm                   http.Handler
 	CreateMetaAdsCustomAudience             http.Handler
 	SendMetaAdsConversionEvents             http.Handler
+	SendRedditAdsConversionEvents           http.Handler
 	CreateLinkedinAdsLeadForm               http.Handler
 	CreateLinkedinAdsConversionRule         http.Handler
 	GetMicrosoftAdsKeywords                 http.Handler
@@ -240,6 +241,7 @@ func New(
 			{"CreateMetaAdsLeadForm", "POST", "/projects/{project_id}/meta-ads/lead-form-creations"},
 			{"CreateMetaAdsCustomAudience", "POST", "/projects/{project_id}/meta-ads/custom-audience-creations"},
 			{"SendMetaAdsConversionEvents", "POST", "/projects/{project_id}/meta-ads/conversion-events"},
+			{"SendRedditAdsConversionEvents", "POST", "/projects/{project_id}/reddit-ads/conversion-events"},
 			{"CreateLinkedinAdsLeadForm", "POST", "/projects/{project_id}/linkedin-ads/lead-form-drafts"},
 			{"CreateLinkedinAdsConversionRule", "POST", "/projects/{project_id}/linkedin-ads/conversion-rules"},
 			{"GetMicrosoftAdsKeywords", "GET", "/projects/{project_id}/microsoft-ads/keywords"},
@@ -350,6 +352,7 @@ func New(
 		CreateMetaAdsLeadForm:                   NewCreateMetaAdsLeadFormHandler(e.CreateMetaAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
 		CreateMetaAdsCustomAudience:             NewCreateMetaAdsCustomAudienceHandler(e.CreateMetaAdsCustomAudience, mux, decoder, encoder, errhandler, formatter),
 		SendMetaAdsConversionEvents:             NewSendMetaAdsConversionEventsHandler(e.SendMetaAdsConversionEvents, mux, decoder, encoder, errhandler, formatter),
+		SendRedditAdsConversionEvents:           NewSendRedditAdsConversionEventsHandler(e.SendRedditAdsConversionEvents, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormHandler(e.CreateLinkedinAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleHandler(e.CreateLinkedinAdsConversionRule, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsHandler(e.GetMicrosoftAdsKeywords, mux, decoder, encoder, errhandler, formatter),
@@ -467,6 +470,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.CreateMetaAdsLeadForm = m(s.CreateMetaAdsLeadForm)
 	s.CreateMetaAdsCustomAudience = m(s.CreateMetaAdsCustomAudience)
 	s.SendMetaAdsConversionEvents = m(s.SendMetaAdsConversionEvents)
+	s.SendRedditAdsConversionEvents = m(s.SendRedditAdsConversionEvents)
 	s.CreateLinkedinAdsLeadForm = m(s.CreateLinkedinAdsLeadForm)
 	s.CreateLinkedinAdsConversionRule = m(s.CreateLinkedinAdsConversionRule)
 	s.GetMicrosoftAdsKeywords = m(s.GetMicrosoftAdsKeywords)
@@ -584,6 +588,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountCreateMetaAdsLeadFormHandler(mux, h.CreateMetaAdsLeadForm)
 	MountCreateMetaAdsCustomAudienceHandler(mux, h.CreateMetaAdsCustomAudience)
 	MountSendMetaAdsConversionEventsHandler(mux, h.SendMetaAdsConversionEvents)
+	MountSendRedditAdsConversionEventsHandler(mux, h.SendRedditAdsConversionEvents)
 	MountCreateLinkedinAdsLeadFormHandler(mux, h.CreateLinkedinAdsLeadForm)
 	MountCreateLinkedinAdsConversionRuleHandler(mux, h.CreateLinkedinAdsConversionRule)
 	MountGetMicrosoftAdsKeywordsHandler(mux, h.GetMicrosoftAdsKeywords)
@@ -5019,6 +5024,61 @@ func NewSendMetaAdsConversionEventsHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "send-meta-ads-conversion-events")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSendRedditAdsConversionEventsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint.
+func MountSendRedditAdsConversionEventsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/reddit-ads/conversion-events", f)
+}
+
+// NewSendRedditAdsConversionEventsHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "send-reddit-ads-conversion-events" endpoint.
+func NewSendRedditAdsConversionEventsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSendRedditAdsConversionEventsRequest(mux, decoder)
+		encodeResponse = EncodeSendRedditAdsConversionEventsResponse(encoder)
+		encodeError    = EncodeSendRedditAdsConversionEventsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "send-reddit-ads-conversion-events")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

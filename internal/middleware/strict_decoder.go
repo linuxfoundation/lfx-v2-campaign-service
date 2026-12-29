@@ -49,6 +49,8 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	// Conversion events (#1211): a plain "email" must be refused, not dropped, so the caller learns that this
 	// route takes hashes only; a null limited_data_use must not read as not asked for.
 	{suffix: "/meta-ads/conversion-events", noNulls: true},
+	// Reddit conversion events (#1213), for the same reasons.
+	{suffix: "/reddit-ads/conversion-events", noNulls: true},
 }
 
 type strictBodyRoute struct {

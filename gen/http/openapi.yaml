@@ -20719,6 +20719,94 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/reddit-ads/conversion-events:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: send-reddit-ads-conversion-events lfx-v2-campaign-service-connections
+            description: 'Send website conversions to a Reddit pixel from a server (#1213), with Reddit''s Conversions API (POST /pixels/{pixel_id}/conversion_events), so conversions a browser pixel misses still count. The pixel must be one the ad account of a Reddit create for this project uses (see list-reddit-ads-pixels). People''s contact details are taken only as SHA-256 hashes the caller made; a plain value in one of those fields is a 400, and so is an @ in an event name, an event id or a page address. The IP address, the browser user agent, the click id and Reddit''s cookie value are sent as they are. Each event needs click_id, rdt_uuid, client_ip_address or a hashed email, phone or external id. Nothing from an event is stored or logged, and who asked is recorded before Reddit is called (503 when it cannot be); only the project, the ad account, the pixel and the counts are logged. `consent_confirmed` must be true: the caller states that every person agreed to this use, or that the law does not require it. global_marketing_ops only: the shared LF ad account holds every foundation''s pixels. Behind REDDIT_CONVERSION_EVENTS_ENABLED, a 400 unless exactly "true". Sent once, never retried here. After a 503 or a refusal by Reddit (a 400 naming only Reddit''s status, code and field names) some events may have been taken: send the same events again with the same event_id values, and Reddit counts each once. An unknown, repeated or null field is a 400. Built from Reddit''s API description and never run live.'
+            operationId: lfx-v2-campaign-service-connections#send-reddit-ads-conversion-events
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: Send-Reddit-Ads-Conversion-EventsRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsRequestBody'
+                    required:
+                        - pixel_id
+                        - consent_confirmed
+                        - events
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RedditAdsConversionEventsSent'
+                        required:
+                            - account_id
+                            - pixel_id
+                            - events_sent
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    schema:
+                        $ref: '#/definitions/ForbiddenError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/reddit-ads/custom-audiences:
         get:
             tags:
@@ -37082,6 +37170,58 @@ definitions:
             - pixel_id
             - consent_confirmed
             - events
+    LfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsRequestBody:
+        title: LfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsRequestBody
+        type: object
+        properties:
+            consent_confirmed:
+                type: boolean
+                description: 'Must be true: every person in events agreed to their data being sent to Reddit for advertising, or the law does not require it'
+                example: true
+            events:
+                type: array
+                items:
+                    $ref: '#/definitions/RedditAdsConversionEvent'
+                description: 1-200 events (this service's cap)
+                example:
+                    - click_id: "3184742045291813272"
+                      currency: USD
+                      event_id: registration-48213
+                      event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                      event_time: "2026-12-29T10:15:00Z"
+                      item_count: 1
+                      tracking_type: SIGN_UP
+                      value: 599
+                minItems: 1
+                maxItems: 200
+            pixel_id:
+                type: string
+                description: The pixel to send to (see list-reddit-ads-pixels)
+                example: t2_123456
+                pattern: ^[A-Za-z0-9_]+$
+                maxLength: 64
+            test_id:
+                type: string
+                description: Show the events on the Events Testing page of Reddit's Events Manager, with the id from that page. Reddit's API description does not say whether they still count, so do not take this for a dry run. Leave out for real conversions.
+                example: t2_test123
+                pattern: ^[A-Za-z0-9_.-]+$
+                maxLength: 100
+        example:
+            consent_confirmed: true
+            events:
+                - click_id: "3184742045291813272"
+                  currency: USD
+                  event_id: registration-48213
+                  event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+                  event_time: "2026-12-29T10:15:00Z"
+                  item_count: 1
+                  tracking_type: SIGN_UP
+                  value: 599
+            pixel_id: t2_123456
+        required:
+            - pixel_id
+            - consent_confirmed
+            - events
     LfxV2CampaignServiceConnectionsSetCredentialGoogleAdsRequestBody:
         title: LfxV2CampaignServiceConnectionsSetCredentialGoogleAdsRequestBody
         type: object
@@ -44380,6 +44520,161 @@ definitions:
             label: Repellat modi provident quibusdam illum.
         required:
             - account_id
+    RedditAdsConversionEvent:
+        title: RedditAdsConversionEvent
+        type: object
+        properties:
+            click_id:
+                type: string
+                description: The rdt_cid Reddit put on the landing page address (the ad click). Not hashed.
+                example: "3184742045291813272"
+                pattern: ^[A-Za-z0-9_.-]+$
+                maxLength: 500
+            client_ip_address:
+                type: string
+                description: The visitor's public IPv4 or IPv6 address, never this caller's own. Not hashed.
+                example: 203.0.113.7
+                format: ip
+            client_user_agent:
+                type: string
+                description: The visitor's browser user agent, up to 1,000 characters (this service's cap)
+                example: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)
+                minLength: 1
+                maxLength: 1000
+            currency:
+                type: string
+                description: The three-letter ISO 4217 code of value, in capitals. Needs value.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            custom_event_name:
+                type: string
+                description: The event's own name, up to 64 characters. Required for CUSTOM and refused otherwise. An @ is a 400.
+                example: CfpSubmitted
+                minLength: 1
+                maxLength: 64
+            data_use_country:
+                type: string
+                description: The person's ISO 3166-1 country code. Needs limited_data_use.
+                example: US
+                pattern: ^[A-Z]{2}$
+            data_use_region:
+                type: string
+                description: The person's ISO 3166-2 region code, with or without the country. Needs data_use_country.
+                example: US-CA
+                pattern: ^([A-Z]{2}-)?[A-Z0-9]{1,3}$
+            event_id:
+                type: string
+                description: The caller's own id for this action, up to 200 characters (this service's cap), unique in the request. Sent as Reddit's conversion_id, which Reddit counts once, so give the browser pixel the same id and repeat it when sending again. Never an email address or another personal detail; an @ is a 400.
+                example: registration-48213
+                minLength: 1
+                maxLength: 200
+            event_source_url:
+                type: string
+                description: 'The page it happened on: http or https, up to 2,000 characters (this service''s cap), without a query, a fragment, a login or an @, which can hold personal details. Put the click id in click_id.'
+                example: https://events.linuxfoundation.org/kubecon/register/thanks
+                minLength: 1
+                maxLength: 2000
+            event_time:
+                type: string
+                description: 'When it happened, RFC 3339: less than 7 days ago (this service''s cap) and not in the future'
+                example: "2026-12-29T10:15:00Z"
+                format: date-time
+            hashed_email:
+                type: string
+                description: 'SHA-256 hash of the person''s email address, as 64 lower-case hex characters. Before hashing: trim and lower-case.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_external_id:
+                type: string
+                description: 'SHA-256 hash of the caller''s own id for the person, as 64 lower-case hex characters. Before hashing: nothing, but always the same way.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            hashed_phone:
+                type: string
+                description: 'SHA-256 hash of the person''s phone number, as 64 lower-case hex characters. Before hashing: E.164, such as +15554441234.'
+                example: f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79
+                pattern: ^[0-9a-f]{64}$
+            item_count:
+                type: integer
+                description: How many items the action covered
+                example: 1
+                format: int64
+                minimum: 0
+                maximum: 2.147483647e+09
+            limited_data_use:
+                type: boolean
+                description: Ask Reddit to apply Limited Data Use, its setting for US state privacy laws
+                example: false
+            rdt_uuid:
+                type: string
+                description: The value of the pixel's _rdt_uuid cookie (the browser). Not hashed.
+                example: 1684189007728.7c73f2ae-a433-4d7b-9838-f467da98f48e
+                pattern: ^([0-9]{1,20}\.)?[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$
+            tracking_type:
+                type: string
+                description: Reddit's event type. The same as the browser pixel's for the same action.
+                example: SIGN_UP
+                enum:
+                    - PAGE_VISIT
+                    - VIEW_CONTENT
+                    - SEARCH
+                    - ADD_TO_CART
+                    - ADD_TO_WISHLIST
+                    - PURCHASE
+                    - LEAD
+                    - SIGN_UP
+                    - CUSTOM
+            value:
+                type: number
+                description: What the action was worth, 0 or more, in currency. Needs currency.
+                example: 599
+                format: double
+                minimum: 0
+        example:
+            click_id: "3184742045291813272"
+            currency: USD
+            event_id: registration-48213
+            event_source_url: https://events.linuxfoundation.org/kubecon/register/thanks
+            event_time: "2026-12-29T10:15:00Z"
+            item_count: 1
+            tracking_type: SIGN_UP
+            value: 599
+        required:
+            - tracking_type
+            - event_id
+            - event_time
+            - event_source_url
+    RedditAdsConversionEventsSent:
+        title: RedditAdsConversionEventsSent
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Reddit ad account the pixel belongs to: the account a Reddit create for this project uses'
+                example: t2_gv9wtbfa
+            events_processed:
+                type: integer
+                description: How many Reddit says it processed. Absent when its answer gave no count this service can read. Fewer than events_sent means Reddit left some out; it does not say which here.
+                example: 1
+                format: int64
+            events_sent:
+                type: integer
+                description: How many events were sent
+                example: 1
+                format: int64
+            pixel_id:
+                type: string
+                description: The pixel the events went to
+                example: t2_123456
+        example:
+            account_id: t2_gv9wtbfa
+            events_processed: 1
+            events_sent: 1
+            pixel_id: t2_123456
+        required:
+            - account_id
+            - pixel_id
+            - events_sent
     RedditAdsCredentials:
         title: RedditAdsCredentials
         type: object

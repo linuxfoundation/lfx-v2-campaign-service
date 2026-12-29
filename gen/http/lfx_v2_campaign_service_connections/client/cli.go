@@ -3395,6 +3395,86 @@ func BuildSendMetaAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSend
 	return v, nil
 }
 
+// BuildSendRedditAdsConversionEventsPayload builds the payload for the
+// lfx-v2-campaign-service-connections send-reddit-ads-conversion-events
+// endpoint from CLI flags.
+func BuildSendRedditAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody *string, lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID *string, lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken *string) (*lfxv2campaignserviceconnections.SendRedditAdsConversionEventsPayload, error) {
+	var err error
+	var body SendRedditAdsConversionEventsRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consent_confirmed\": true,\n      \"events\": [\n         {\n            \"click_id\": \"3184742045291813272\",\n            \"currency\": \"USD\",\n            \"event_id\": \"registration-48213\",\n            \"event_source_url\": \"https://events.linuxfoundation.org/kubecon/register/thanks\",\n            \"event_time\": \"2026-12-29T10:15:00Z\",\n            \"item_count\": 1,\n            \"tracking_type\": \"SIGN_UP\",\n            \"value\": 599\n         }\n      ],\n      \"pixel_id\": \"t2_123456\",\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.Events == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("events", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", body.PixelID, "^[A-Za-z0-9_]+$"))
+		if utf8.RuneCountInString(body.PixelID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.pixel_id", body.PixelID, utf8.RuneCountInString(body.PixelID), 64, false))
+		}
+		if body.TestID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.test_id", *body.TestID, "^[A-Za-z0-9_.-]+$"))
+			if utf8.RuneCountInString(*body.TestID) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.test_id", *body.TestID, utf8.RuneCountInString(*body.TestID), 100, false))
+			}
+		}
+		if len(body.Events) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 1, true))
+		}
+		if len(body.Events) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.events", body.Events, len(body.Events), 200, false))
+		}
+		for _, e := range body.Events {
+			if e != nil {
+				if err2 := validateRedditAdsConversionEventRequestBody(e, "body.events[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSendRedditAdsConversionEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SendRedditAdsConversionEventsPayload{
+		PixelID:          body.PixelID,
+		ConsentConfirmed: body.ConsentConfirmed,
+		TestID:           body.TestID,
+	}
+	if body.Events != nil {
+		v.Events = make([]*lfxv2campaignserviceconnections.RedditAdsConversionEvent, len(body.Events))
+		for i, val := range body.Events {
+			if val == nil {
+				v.Events[i] = nil
+				continue
+			}
+			v.Events[i] = marshalRedditAdsConversionEventRequestBodyToLfxv2campaignserviceconnectionsRedditAdsConversionEvent(val)
+		}
+	} else {
+		v.Events = []*lfxv2campaignserviceconnections.RedditAdsConversionEvent{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

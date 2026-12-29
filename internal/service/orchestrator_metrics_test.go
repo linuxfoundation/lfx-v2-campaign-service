@@ -25,6 +25,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -509,6 +510,13 @@ func (d upstreamCapableDispatcher) SendMetaConversionEvents(context.Context, str
 		return nil, true, d.err
 	}
 	return &model.MetaConversionEventsSent{Sent: 1, Received: 1}, true, nil
+}
+
+func (d upstreamCapableDispatcher) SendRedditConversionEvents(context.Context, string, model.Provider, reddit.ConversionEventsSpec) (*model.RedditConversionEventsSent, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditConversionEventsSent{Sent: 1}, true, nil
 }
 
 func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
@@ -1403,6 +1411,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opSendMetaConversionEvents,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.SendMetaConversionEvents(ctx, "p1", platform, meta.ConversionEventsSpec{})
+				return err
+			},
+		},
+		{
+			name: "send reddit conversion events",
+			op:   opSendRedditConversionEvents,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SendRedditConversionEvents(ctx, "p1", platform, reddit.ConversionEventsSpec{})
 				return err
 			},
 		},

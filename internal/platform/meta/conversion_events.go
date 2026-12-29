@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -19,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/conversiondata"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -33,7 +32,7 @@ const (
 	ConversionEventsMax         = 200
 	ConversionEventNameMax      = 50
 	ConversionEventIDMax        = 200
-	ConversionSourceURLMax      = 2000
+	ConversionSourceURLMax      = conversiondata.SourceURLMax
 	ConversionUserAgentMax      = 1000
 	ConversionClickIDMax        = 500
 	ConversionHashesMax         = 5
@@ -44,15 +43,10 @@ const (
 	conversionPixelCheckTimeout = 10 * time.Second
 )
 
-// ConversionHashPattern is a SHA-256 hash as Meta's examples show it: 64 lower-case hex characters.
-const ConversionHashPattern = `^[0-9a-f]{64}$`
-
 var (
-	conversionHashRE     = regexp.MustCompile(ConversionHashPattern)
 	conversionClickIDRE  = regexp.MustCompile(`^fb\.[0-9]+\.[0-9]+\.[A-Za-z0-9_.-]+$`)
 	conversionCurrencyRE = regexp.MustCompile(`^[A-Z]{3}$`)
 	conversionTestCodeRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	conversionEmptyHash  = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 )
 
 // ConversionEvent is one website conversion. Every Hashed field is a SHA-256 hash the caller made.
@@ -148,7 +142,7 @@ func normalizeConversionEvent(ev ConversionEvent, now time.Time) (ConversionEven
 		return ev, errors.New("event_time must not be in the future")
 	}
 	ev.SourceURL = strings.TrimSpace(ev.SourceURL)
-	if !validConversionSourceURL(ev.SourceURL) {
+	if !conversiondata.ValidSourceURL(ev.SourceURL) {
 		return ev, fmt.Errorf("event_source_url must be an http or https address of up to %d characters, without a query, a fragment, a login or an @", ConversionSourceURLMax)
 	}
 	if err := normalizeConversionPerson(&ev); err != nil {
@@ -167,16 +161,6 @@ func normalizeConversionEvent(ev ConversionEvent, now time.Time) (ConversionEven
 		return ev, errors.New("currency must be a three-letter ISO 4217 code in capitals")
 	}
 	return ev, nil
-}
-
-// validConversionSourceURL accepts a plain page address. A query or fragment is refused because it can carry an
-// email address or a token; a click id belongs in fbc. The decoded path is checked for the same, encoded.
-func validConversionSourceURL(s string) bool {
-	if s == "" || utf8.RuneCountInString(s) > ConversionSourceURLMax || strings.ContainsAny(s, "?#") {
-		return false
-	}
-	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && !strings.ContainsAny(u.Path, "@?#")
 }
 
 // normalizeConversionPerson checks the details Meta matches a person by. At least one of them must identify a
@@ -213,11 +197,8 @@ func normalizeConversionPerson(ev *ConversionEvent) error {
 			return fmt.Errorf("%s must be the value of Meta's _%s cookie", f[0], f[0])
 		}
 	}
-	if ev.ClientIPAddress != "" {
-		ip, err := netip.ParseAddr(ev.ClientIPAddress)
-		if err != nil || ip.Zone() != "" || !ip.IsGlobalUnicast() || ip.IsPrivate() {
-			return errors.New("client_ip_address must be the visitor's public IPv4 or IPv6 address")
-		}
+	if ev.ClientIPAddress != "" && !conversiondata.ValidVisitorIP(ev.ClientIPAddress) {
+		return errors.New("client_ip_address must be the visitor's public IPv4 or IPv6 address")
 	}
 	if ev.LimitedDataUse && ev.ClientIPAddress == "" {
 		return errors.New("client_ip_address is required with limited_data_use, since Meta takes the visitor's state from it")
@@ -229,11 +210,8 @@ func normalizeConversionPerson(ev *ConversionEvent) error {
 }
 
 func checkConversionHash(field, h string) error {
-	if !conversionHashRE.MatchString(h) {
-		return fmt.Errorf("%s must be a SHA-256 hash of 64 lower-case hex characters; never send the plain value", field)
-	}
-	if h == conversionEmptyHash {
-		return fmt.Errorf("%s is the hash of an empty text; omit it instead", field)
+	if err := conversiondata.CheckHash(h); err != nil {
+		return fmt.Errorf("%s %w", field, err)
 	}
 	return nil
 }
