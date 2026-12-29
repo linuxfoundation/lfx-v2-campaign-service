@@ -1474,7 +1474,8 @@ type apiError struct {
 	// (#703): the error code and the names of the fields it refused, each held to an
 	// identifier shape (safeErrorReason). No other message: Reddit's messages can echo request
 	// values, a destination_url's secret query among them. The one exception is a refused enum
-	// field's message in a strict word shape (#794, redditEnumErrorFields). When the body lists no
+	// field's message, whole in a strict word shape or reduced to its plain words (#794,
+	// enumFieldMessage). When the body lists no
 	// usable field, the create fields its message mentions are named by our own names (#1173,
 	// mentionedErrorFields). Empty when the body has none of these.
 	Reason string
@@ -1493,7 +1494,7 @@ const redditErrorMaxFields = 8
 
 // redditEnumErrorFields are the fields whose value is one of Reddit's own enums, never operator
 // text or a URL, so Reddit's message about them cannot echo request material (#794). Only these
-// fields' messages are kept, and only in redditErrorMessageRe's shape: the optimization_goal
+// fields' messages are kept, and only as far as enumFieldMessage allows: the optimization_goal
 // refusal named the field and nothing else, and the next probe needs to know why.
 var redditEnumErrorFields = map[string]bool{
 	"objective":         true,
@@ -1509,8 +1510,63 @@ const redditErrorReasonMaxLen = 600
 
 // redditErrorMessageRe is the shape a kept field message must have: words and the separators
 // upstreamReasonRE admits, short. No '/', '?', '=', '@', quote or bracket, so a URL, query,
-// key=value pair or quoted value is dropped whole, never escaped.
+// key=value pair or quoted value never passes. A message of another shape is reduced to its plain
+// words (enumFieldMessage).
 var redditErrorMessageRe = regexp.MustCompile(`^[A-Za-z0-9_.,;: -]{1,160}$`)
+
+// redditErrorMessageMaxLen is redditErrorMessageRe's length bound, applied to a reduced message too.
+const redditErrorMessageMaxLen = 160
+
+// redditErrorWordRe is a word kept from a message redditErrorMessageRe refuses: letters, inner
+// underscores and hyphens, and a contraction's ending. No digits, so an id or a token is dropped.
+var redditErrorWordRe = regexp.MustCompile(`^[A-Za-z]+(?:[_-][A-Za-z]+)*(?:['’][a-z]{1,2})?$`)
+
+// redditErrorOmitted stands where enumFieldMessage dropped something, so a reader can tell the
+// sentence is not whole.
+const redditErrorOmitted = "..."
+
+// enumFieldMessage returns what may be kept of Reddit's message about a refused enum field (#794).
+// A message in redditErrorMessageRe's shape is kept as it is. Any other is reduced to its plain
+// words, without the quotes, brackets and punctuation around them; one quote used to drop the whole
+// message, and with it the only reason Reddit gives. A piece that is not a plain word, such as a
+// URL, a key=value pair or an id, is dropped whole and marked with redditErrorOmitted. It answers ""
+// when no word is left.
+func enumFieldMessage(message string) string {
+	message = strings.TrimSpace(message)
+	if redditErrorMessageRe.MatchString(message) {
+		return message
+	}
+	var b strings.Builder
+	kept, omitted := false, false
+	for _, piece := range strings.Fields(message) {
+		word := strings.Trim(piece, "\"'`‘’“”()[]{}<>.,;:!")
+		if !redditErrorWordRe.MatchString(word) {
+			omitted = true
+			continue
+		}
+		word = strings.NewReplacer("'", "", "’", "").Replace(word)
+		if omitted {
+			word = redditErrorOmitted + " " + word
+		}
+		// Room is left for a closing marker, so a cut message always shows that it was cut.
+		if b.Len()+1+len(word)+1+len(redditErrorOmitted) > redditErrorMessageMaxLen {
+			omitted = true
+			break
+		}
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(word)
+		kept, omitted = true, false
+	}
+	if !kept {
+		return ""
+	}
+	if omitted {
+		b.WriteString(" " + redditErrorOmitted)
+	}
+	return b.String()
+}
 
 // redditMentionableFields are the create fields mentionedErrorFields looks for. Fixed names of this
 // service's own, so naming one repeats nothing from the response.
@@ -1541,7 +1597,7 @@ func mentionedErrorFields(message string) []string {
 // safeErrorReason reads Reddit's error envelope, {"error":{"code":400,"message":"…",
 // "fields":[{"field":"bid_strategy","message":"…"}]}}, and keeps only the code and the field
 // names that pass their shape, in body order without duplicates, then the message of each
-// refused enum field (redditEnumErrorFields) that passes redditErrorMessageRe, as
+// refused enum field (redditEnumErrorFields), as far as enumFieldMessage keeps it, as
 // "<field>: <message>" (#794). When the body lists no usable field, it adds the create fields the
 // top-level message mentions, by our own names (mentionedErrorFields). It answers "" for a body that
 // is not that envelope, or that names none of these.
@@ -1582,7 +1638,7 @@ func safeErrorReason(body string) string {
 		}
 		seen[name] = true
 		fields = append(fields, name)
-		if msg := strings.TrimSpace(f.Message); redditEnumErrorFields[name] && redditErrorMessageRe.MatchString(msg) {
+		if msg := enumFieldMessage(f.Message); redditEnumErrorFields[name] && msg != "" {
 			messages = append(messages, name+": "+msg)
 		}
 		if len(fields) == redditErrorMaxFields {
@@ -1633,7 +1689,7 @@ func (e *apiError) Error() string {
 	// never surfaced when the error is stringified into Steps / returned to a
 	// caller / logged. Report only the method, path, and status, plus Reason, which holds
 	// only identifier-shaped values taken from the body (#703) and, for a refused enum field, a
-	// message in redditErrorMessageRe's word shape (#794).
+	// message as far as enumFieldMessage keeps it (#794).
 	if e.Reason != "" {
 		return fmt.Sprintf("reddit API %s %s -> %d (%s)", e.Method, e.Path, e.StatusCode, e.Reason)
 	}
