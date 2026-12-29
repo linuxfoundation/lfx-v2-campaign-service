@@ -33,12 +33,12 @@ func hashedListAttribute(name, what, rule string) {
 
 // MetaAdsConversionEvent is one website conversion to send.
 var MetaAdsConversionEvent = Type("meta-ads-conversion-event", func() {
-	Attribute("event_name", String, "Meta's standard event name, such as Purchase, Lead or CompleteRegistration, or a custom one. The same as the browser pixel's for the same action.", func() {
+	Attribute("event_name", String, "Meta's standard event name, such as Purchase, Lead or CompleteRegistration, or a custom one. The same as the browser pixel's for the same action. An @ is a 400.", func() {
 		MinLength(1)
 		MaxLength(50)
 		Example("CompleteRegistration")
 	})
-	Attribute("event_id", String, "The caller's own id for this action, up to 200 characters (this service's cap). Meta keeps one copy of an event_name and event_id, so give the browser pixel the same id and repeat it when sending again. Not a personal detail.", func() {
+	Attribute("event_id", String, "The caller's own id for this action, up to 200 characters (this service's cap). Meta keeps one copy of an event_name and event_id, so give the browser pixel the same id and repeat it when sending again. Never an email address or another personal detail; an @ is a 400.", func() {
 		MinLength(1)
 		MaxLength(200)
 		Example("registration-48213")
@@ -47,7 +47,7 @@ var MetaAdsConversionEvent = Type("meta-ads-conversion-event", func() {
 		Format(FormatDateTime)
 		Example("2026-12-29T10:15:00Z")
 	})
-	Attribute("event_source_url", String, "The page it happened on: http or https, up to 2,000 characters (this service's cap), without a query, a fragment or a login, which can hold personal details", func() {
+	Attribute("event_source_url", String, "The page it happened on: http or https, up to 2,000 characters (this service's cap), without a query, a fragment, a login or an @, which can hold personal details", func() {
 		MinLength(1)
 		MaxLength(2000)
 		Example("https://events.linuxfoundation.org/kubecon/register/thanks")
@@ -59,7 +59,7 @@ var MetaAdsConversionEvent = Type("meta-ads-conversion-event", func() {
 	})
 	Attribute("client_ip_address", String, "The visitor's public IPv4 or IPv6 address, never this caller's own. Not hashed, as Meta requires.", func() {
 		Format(FormatIP)
-		Example("203.0.114.7")
+		Example("203.0.113.7")
 	})
 	Attribute("fbc", String, "The value of Meta's _fbc cookie (the ad click). Not hashed.", func() {
 		Pattern(`^fb\.[0-9]+\.[0-9]+\.[A-Za-z0-9_.-]+$`)
@@ -107,7 +107,7 @@ func metaAdsConversionEventsMethod() {
 		Description("Send website conversions to a Meta pixel from a server (#1211), with Meta's Conversions API " +
 			"(POST /{pixel_id}/events), so conversions a browser pixel misses still count. The pixel must be one the ad " +
 			"account of a Meta create for this project uses (see list-meta-pixels). People's contact details are taken only " +
-			"as SHA-256 hashes the caller made; a plain value is a 400. The browser user agent, IP address and Meta's two " +
+			"as SHA-256 hashes the caller made; a plain value in one of those fields is a 400, and so is an @ in an event name, an event id or a page address. The browser user agent, IP address and Meta's two " +
 			"cookie values are sent as they are, as Meta requires. Each event needs client_ip_address, fbc, fbp or a hashed " +
 			"email, phone or external id. Nothing from an event is stored or logged; only the project, the pixel and the " +
 			"counts are logged. `consent_confirmed` must be true: the caller states that every person agreed to this use, or " +
@@ -121,10 +121,11 @@ func metaAdsConversionEventsMethod() {
 			projectIDAttr()
 			Attribute("pixel_id", String, "The pixel to send to (see list-meta-pixels)", func() {
 				Pattern(`^[0-9]+$`)
+				MaxLength(20)
 				Example("1234567890123456")
 			})
 			Attribute("consent_confirmed", Boolean, "Must be true: every person in events agreed to their data being sent to Meta for advertising, or the law does not require it", func() { Example(true) })
-			Attribute("test_event_code", String, "Show the events in the pixel's Test events page in Meta Events Manager, with the code from that page. Leave out for real conversions.", func() {
+			Attribute("test_event_code", String, "Show the events in the pixel's Test events page in Meta Events Manager, with the code from that page. Not a dry run: Meta still uses these events for targeting and measurement. Leave out for real conversions.", func() {
 				Pattern(`^[A-Za-z0-9_-]+$`)
 				MaxLength(50)
 				Example("TEST12345")

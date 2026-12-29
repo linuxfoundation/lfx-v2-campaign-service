@@ -3333,6 +3333,9 @@ func BuildSendMetaAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSend
 			err = goa.MergeErrors(err, goa.MissingFieldError("events", "body"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", body.PixelID, "^[0-9]+$"))
+		if utf8.RuneCountInString(body.PixelID) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.pixel_id", body.PixelID, utf8.RuneCountInString(body.PixelID), 20, false))
+		}
 		if body.TestEventCode != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.test_event_code", *body.TestEventCode, "^[A-Za-z0-9_-]+$"))
 			if utf8.RuneCountInString(*body.TestEventCode) > 50 {

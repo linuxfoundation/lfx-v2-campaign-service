@@ -74,7 +74,7 @@ type ConversionEvent struct {
 }
 
 // ConversionEventsSpec is one request: the events for one pixel. TestEventCode, when set, shows them in Events
-// Manager's test tool.
+// Manager's test tool; Meta still uses them for targeting and measurement.
 type ConversionEventsSpec struct {
 	PixelID       string
 	TestEventCode string
@@ -135,6 +135,9 @@ func normalizeConversionEvent(ev ConversionEvent, now time.Time) (ConversionEven
 		if strings.IndexFunc(*f.v, unicode.IsControl) >= 0 {
 			return ev, fmt.Errorf("%s must not contain control characters", f.field)
 		}
+		if f.field != "client_user_agent" && strings.Contains(*f.v, "@") {
+			return ev, fmt.Errorf("%s must not contain an @, since it must not hold an email address", f.field)
+		}
 	}
 	// Meta refuses the whole request over one event that is too old, so an event this close to the limit is
 	// refused here first.
@@ -146,7 +149,7 @@ func normalizeConversionEvent(ev ConversionEvent, now time.Time) (ConversionEven
 	}
 	ev.SourceURL = strings.TrimSpace(ev.SourceURL)
 	if !validConversionSourceURL(ev.SourceURL) {
-		return ev, fmt.Errorf("event_source_url must be an http or https address of up to %d characters, without a query, a fragment or a login", ConversionSourceURLMax)
+		return ev, fmt.Errorf("event_source_url must be an http or https address of up to %d characters, without a query, a fragment, a login or an @", ConversionSourceURLMax)
 	}
 	if err := normalizeConversionPerson(&ev); err != nil {
 		return ev, err
@@ -167,13 +170,13 @@ func normalizeConversionEvent(ev ConversionEvent, now time.Time) (ConversionEven
 }
 
 // validConversionSourceURL accepts a plain page address. A query or fragment is refused because it can carry an
-// email address or a token; a click id belongs in fbc.
+// email address or a token; a click id belongs in fbc. The decoded path is checked for the same, encoded.
 func validConversionSourceURL(s string) bool {
 	if s == "" || utf8.RuneCountInString(s) > ConversionSourceURLMax || strings.ContainsAny(s, "?#") {
 		return false
 	}
 	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && !strings.ContainsAny(u.Path, "@?#")
 }
 
 // normalizeConversionPerson checks the details Meta matches a person by. At least one of them must identify a

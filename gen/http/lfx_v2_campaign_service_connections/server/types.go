@@ -303,7 +303,8 @@ type SendMetaAdsConversionEventsRequestBody struct {
 	// for advertising, or the law does not require it
 	ConsentConfirmed *bool `form:"consent_confirmed,omitempty" json:"consent_confirmed,omitempty" xml:"consent_confirmed,omitempty"`
 	// Show the events in the pixel's Test events page in Meta Events Manager, with
-	// the code from that page. Leave out for real conversions.
+	// the code from that page. Not a dry run: Meta still uses these events for
+	// targeting and measurement. Leave out for real conversions.
 	TestEventCode *string `form:"test_event_code,omitempty" json:"test_event_code,omitempty" xml:"test_event_code,omitempty"`
 	// 1-200 events (this service's cap)
 	Events []*MetaAdsConversionEventRequestBody `form:"events,omitempty" json:"events,omitempty" xml:"events,omitempty"`
@@ -11240,16 +11241,18 @@ type MetaAdsLeadFormThankYouRequestBody struct {
 // types.
 type MetaAdsConversionEventRequestBody struct {
 	// Meta's standard event name, such as Purchase, Lead or CompleteRegistration,
-	// or a custom one. The same as the browser pixel's for the same action.
+	// or a custom one. The same as the browser pixel's for the same action. An @
+	// is a 400.
 	EventName *string `form:"event_name,omitempty" json:"event_name,omitempty" xml:"event_name,omitempty"`
 	// The caller's own id for this action, up to 200 characters (this service's
 	// cap). Meta keeps one copy of an event_name and event_id, so give the browser
-	// pixel the same id and repeat it when sending again. Not a personal detail.
+	// pixel the same id and repeat it when sending again. Never an email address
+	// or another personal detail; an @ is a 400.
 	EventID *string `form:"event_id,omitempty" json:"event_id,omitempty" xml:"event_id,omitempty"`
 	// When it happened, RFC 3339: less than 7 days ago and not in the future
 	EventTime *string `form:"event_time,omitempty" json:"event_time,omitempty" xml:"event_time,omitempty"`
 	// The page it happened on: http or https, up to 2,000 characters (this
-	// service's cap), without a query, a fragment or a login, which can hold
+	// service's cap), without a query, a fragment, a login or an @, which can hold
 	// personal details
 	EventSourceURL *string `form:"event_source_url,omitempty" json:"event_source_url,omitempty" xml:"event_source_url,omitempty"`
 	// The visitor's browser user agent, which Meta requires for a website event.
@@ -23039,6 +23042,9 @@ func ValidateSendMetaAdsConversionEventsRequestBody(body *SendMetaAdsConversionE
 	}
 	if body.PixelID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.pixel_id", *body.PixelID, "^[0-9]+$"))
+		if utf8.RuneCountInString(*body.PixelID) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.pixel_id", *body.PixelID, utf8.RuneCountInString(*body.PixelID), 20, false))
+		}
 	}
 	if body.TestEventCode != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.test_event_code", *body.TestEventCode, "^[A-Za-z0-9_-]+$"))

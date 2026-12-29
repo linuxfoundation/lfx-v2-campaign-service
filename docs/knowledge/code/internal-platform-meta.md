@@ -1921,7 +1921,8 @@ campaign edge, and a form can serve many campaigns, so it lists the campaign's a
 
 - `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run. Contact details are
   accepted only as 64 lower-case hex characters, and the hash of an empty text is refused. No error holds a value from
-  an event. A page address with a query, fragment or login is refused, since those can hold personal details.
+  an event. A page address with a query, fragment, login or `@` (encoded or not), or an `@` in an event's name or id, is refused,
+  since those can hold personal details.
 - Meta refuses a whole request over one event 7 days old, and an event with only a user agent and a rough place. Both
   are refused here first; at least one of an IP address, `fbc`, `fbp`, or a hashed email, phone or external id is needed.
 - Limited Data Use is sent as `["LDU"]` with country 0 and state 0, which ask Meta to take the place from the IP address.

@@ -22,14 +22,18 @@ type mockMetaConversionSender struct {
 	res   *model.MetaConversionEventsSent
 	err   error
 	calls int
+
+	gotProject string
+	got        meta.ConversionEventsSpec
 }
 
 func (m *mockMetaConversionSender) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, nil
 }
 
-func (m *mockMetaConversionSender) SendMetaConversionEvents(context.Context, string, model.Provider, meta.ConversionEventsSpec) (*model.MetaConversionEventsSent, bool, error) {
+func (m *mockMetaConversionSender) SendMetaConversionEvents(_ context.Context, projectID string, _ model.Provider, spec meta.ConversionEventsSpec) (*model.MetaConversionEventsSent, bool, error) {
 	m.calls++
+	m.gotProject, m.got = projectID, spec
 	return m.res, true, m.err
 }
 
@@ -43,9 +47,15 @@ func metaConversionPayload() *conn.SendMetaAdsConversionEventsPayload {
 func TestSendMetaAdsConversionEvents_MapsEveryField(t *testing.T) {
 	t.Setenv(constants.EnvMetaConversionEventsEnabled, "true")
 	d := &mockMetaConversionSender{res: &model.MetaConversionEventsSent{AccountID: "act_1", PixelID: "55", Sent: 2, Received: 1}}
-	res, err := metaLeadFormService(d, &fakeMarketingOps{allow: true}).SendMetaAdsConversionEvents(opsActor, metaConversionPayload())
+	p := metaConversionPayload()
+	p.TestEventCode = strPtr("TEST1")
+	res, err := metaLeadFormService(d, &fakeMarketingOps{allow: true}).SendMetaAdsConversionEvents(opsActor, p)
 	if err != nil || *res != (conn.MetaAdsConversionEventsSent{AccountID: "act_1", PixelID: "55", EventsSent: 2, EventsReceived: 1}) {
 		t.Fatalf("sent %+v, %v", res, err)
+	}
+	if d.calls != 1 || d.gotProject != "cncf" || d.got.PixelID != "55" || d.got.TestEventCode != "TEST1" || len(d.got.Events) != 1 ||
+		d.got.Events[0].ID != "r-1" || d.got.Events[0].FBP != "fb.1.1.2" {
+		t.Errorf("%d calls, project %q, spec %+v", d.calls, d.gotProject, d.got)
 	}
 	value, ldu := 3.5, true
 	spec, err := metaConversionEventsSpec(&conn.SendMetaAdsConversionEventsPayload{PixelID: "1", TestEventCode: strPtr("2"), Events: []*conn.MetaAdsConversionEvent{{
@@ -129,5 +139,18 @@ func TestSendMetaAdsConversionEvents_ErrorMapping(t *testing.T) {
 				t.Fatalf("err = %T %q, want %s containing %q", err, msg, tc.code, tc.contains)
 			}
 		})
+	}
+}
+
+// A refusal after the pixel check is recorded as an answered call.
+func TestSendMetaConversionEvents_RecordsARefusalAsAnswered(t *testing.T) {
+	rec := &recordingMetrics{}
+	o := &Orchestrator{dispatchers: map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: &mockMetaConversionSender{err: domain.PreflightRefusalf("no")}}}
+	o.SetMetrics(rec)
+	if _, err := o.SendMetaConversionEvents(context.Background(), "cncf", model.ProviderMetaAds, meta.ConversionEventsSpec{}); err == nil {
+		t.Fatal("want the refusal")
+	}
+	if calls := rec.upstreamCalls(); len(calls) != 1 || calls[0].operation != opSendMetaConversionEvents || calls[0].outcome != callOutcomeOK {
+		t.Errorf("recorded %+v", calls)
 	}
 }

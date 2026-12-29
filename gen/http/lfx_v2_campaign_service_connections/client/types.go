@@ -303,7 +303,8 @@ type SendMetaAdsConversionEventsRequestBody struct {
 	// for advertising, or the law does not require it
 	ConsentConfirmed bool `form:"consent_confirmed" json:"consent_confirmed" xml:"consent_confirmed"`
 	// Show the events in the pixel's Test events page in Meta Events Manager, with
-	// the code from that page. Leave out for real conversions.
+	// the code from that page. Not a dry run: Meta still uses these events for
+	// targeting and measurement. Leave out for real conversions.
 	TestEventCode *string `form:"test_event_code,omitempty" json:"test_event_code,omitempty" xml:"test_event_code,omitempty"`
 	// 1-200 events (this service's cap)
 	Events []*MetaAdsConversionEventRequestBody `form:"events" json:"events" xml:"events"`
@@ -11240,16 +11241,18 @@ type MetaAdsLeadFormThankYouRequestBody struct {
 // types.
 type MetaAdsConversionEventRequestBody struct {
 	// Meta's standard event name, such as Purchase, Lead or CompleteRegistration,
-	// or a custom one. The same as the browser pixel's for the same action.
+	// or a custom one. The same as the browser pixel's for the same action. An @
+	// is a 400.
 	EventName string `form:"event_name" json:"event_name" xml:"event_name"`
 	// The caller's own id for this action, up to 200 characters (this service's
 	// cap). Meta keeps one copy of an event_name and event_id, so give the browser
-	// pixel the same id and repeat it when sending again. Not a personal detail.
+	// pixel the same id and repeat it when sending again. Never an email address
+	// or another personal detail; an @ is a 400.
 	EventID string `form:"event_id" json:"event_id" xml:"event_id"`
 	// When it happened, RFC 3339: less than 7 days ago and not in the future
 	EventTime string `form:"event_time" json:"event_time" xml:"event_time"`
 	// The page it happened on: http or https, up to 2,000 characters (this
-	// service's cap), without a query, a fragment or a login, which can hold
+	// service's cap), without a query, a fragment, a login or an @, which can hold
 	// personal details
 	EventSourceURL string `form:"event_source_url" json:"event_source_url" xml:"event_source_url"`
 	// The visitor's browser user agent, which Meta requires for a website event.

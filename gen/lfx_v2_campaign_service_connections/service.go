@@ -828,11 +828,12 @@ type Service interface {
 	// Conversions API (POST /{pixel_id}/events), so conversions a browser pixel
 	// misses still count. The pixel must be one the ad account of a Meta create
 	// for this project uses (see list-meta-pixels). People's contact details are
-	// taken only as SHA-256 hashes the caller made; a plain value is a 400. The
-	// browser user agent, IP address and Meta's two cookie values are sent as they
-	// are, as Meta requires. Each event needs client_ip_address, fbc, fbp or a
-	// hashed email, phone or external id. Nothing from an event is stored or
-	// logged; only the project, the pixel and the counts are logged.
+	// taken only as SHA-256 hashes the caller made; a plain value in one of those
+	// fields is a 400, and so is an @ in an event name, an event id or a page
+	// address. The browser user agent, IP address and Meta's two cookie values are
+	// sent as they are, as Meta requires. Each event needs client_ip_address, fbc,
+	// fbp or a hashed email, phone or external id. Nothing from an event is stored
+	// or logged; only the project, the pixel and the counts are logged.
 	// `consent_confirmed` must be true: the caller states that every person agreed
 	// to this use, or that the law does not require it. global_marketing_ops only:
 	// the shared LF ad account holds every foundation's pixels. Behind
@@ -4183,16 +4184,18 @@ type MetaAdsConnectionConfig struct {
 
 type MetaAdsConversionEvent struct {
 	// Meta's standard event name, such as Purchase, Lead or CompleteRegistration,
-	// or a custom one. The same as the browser pixel's for the same action.
+	// or a custom one. The same as the browser pixel's for the same action. An @
+	// is a 400.
 	EventName string
 	// The caller's own id for this action, up to 200 characters (this service's
 	// cap). Meta keeps one copy of an event_name and event_id, so give the browser
-	// pixel the same id and repeat it when sending again. Not a personal detail.
+	// pixel the same id and repeat it when sending again. Never an email address
+	// or another personal detail; an @ is a 400.
 	EventID string
 	// When it happened, RFC 3339: less than 7 days ago and not in the future
 	EventTime string
 	// The page it happened on: http or https, up to 2,000 characters (this
-	// service's cap), without a query, a fragment or a login, which can hold
+	// service's cap), without a query, a fragment, a login or an @, which can hold
 	// personal details
 	EventSourceURL string
 	// The visitor's browser user agent, which Meta requires for a website event.
@@ -5460,7 +5463,8 @@ type SendMetaAdsConversionEventsPayload struct {
 	// for advertising, or the law does not require it
 	ConsentConfirmed bool
 	// Show the events in the pixel's Test events page in Meta Events Manager, with
-	// the code from that page. Leave out for real conversions.
+	// the code from that page. Not a dry run: Meta still uses these events for
+	// targeting and measurement. Leave out for real conversions.
 	TestEventCode *string
 	// 1-200 events (this service's cap)
 	Events []*MetaAdsConversionEvent
