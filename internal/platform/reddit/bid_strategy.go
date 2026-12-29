@@ -34,8 +34,11 @@ import (
 //
 // The spec names no objective for either strategy. Reddit refused a target cost on a traffic
 // campaign (paused prod create, 2026-12-29, #1192): "Target Cost is not supported for campaign
-// budget optimized campaigns with this objective. Use Lowest Cost or Cost Cap instead." No live
-// create has sent a target cost on another objective, or a cost cap.
+// budget optimized campaigns with this objective. Use Lowest Cost or Cost Cap instead." The same day
+// it refused a cost cap on a conversions campaign (#1196): "Cost Cap is not supported for campaign
+// budget optimized campaigns with this objective. Use Lowest Cost or Target Cost instead." It
+// accepted a target cost on conversions and a cost cap on traffic. No live create has sent either on
+// awareness.
 // ---------------------------------------------------------------------------
 
 // The campaign bid strategies a create may choose beyond the default BIDLESS.
@@ -53,13 +56,13 @@ var campaignBidStrategies = []string{BidStrategyTargetCost, BidStrategyCostCap}
 func CampaignBidStrategies() []string { return slices.Clone(campaignBidStrategies) }
 
 // campaignBidStrategyObjectives are the objectives each strategy may be created on. Reddit does not
-// support a target cost on traffic (#1192).
+// support a target cost on traffic (#1192) or a cost cap on conversions (#1196).
 // video_views is left out: a VIDEO_VIEW_15S campaign bids CPV15 (#882) and a VIDEO_VIEW_6S one CPM,
 // and no live create has sent a target cost on either, so what a video target is measured in is
 // not settled.
 var campaignBidStrategyObjectives = map[string][]string{
 	BidStrategyTargetCost: {"awareness", "conversions"},
-	BidStrategyCostCap:    {"awareness", "traffic", "conversions"},
+	BidStrategyCostCap:    {"awareness", "traffic"},
 }
 
 // ResolveCampaignBidStrategy validates a campaign bid strategy and its amount against the objective
@@ -80,6 +83,9 @@ func ResolveCampaignBidStrategy(objective, strategy string, amount float64) (str
 	}
 	if strategy == BidStrategyTargetCost && objective == "traffic" { // #1192
 		return "", 0, fmt.Errorf("reddit does not support a target cost with objective traffic; use a cost cap or automatic bidding")
+	}
+	if strategy == BidStrategyCostCap && objective == "conversions" { // #1196
+		return "", 0, fmt.Errorf("reddit does not support a cost cap with objective conversions; use a target cost or automatic bidding")
 	}
 	if allowed := campaignBidStrategyObjectives[strategy]; !slices.Contains(allowed, objective) {
 		what := "a target cost"

@@ -63,7 +63,7 @@ func TestCreateCampaign_CampaignBidStrategyPayload(t *testing.T) {
 	}{
 		{"traffic", BidStrategyCostCap, "CPC", 2, 2000000},
 		{"awareness", BidStrategyTargetCost, "CPM", 6.5, 6500000},
-		{"conversions", BidStrategyCostCap, "CPM", 40, 40000000},
+		{"conversions", BidStrategyTargetCost, "CPM", 40, 40000000},
 		{"", BidStrategyTargetCost, "CPM", 25, 25000000}, // the default objective, conversions
 	} {
 		t.Run(tc.objective+"/"+tc.strategy, func(t *testing.T) {
@@ -99,7 +99,9 @@ func TestCreateCampaign_CampaignBidStrategyRefusalsSendNoMutation(t *testing.T) 
 		{"unknown strategy", "traffic", "MANUAL_BIDDING", "is not one of TARGET_CPX, MAXIMIZE_VOLUME", 1, 0},
 		{"amount without strategy", "traffic", "", "is not one of", 1, 0},
 		{"target cost, video objective", "video_views", BidStrategyTargetCost, "a target cost is offered only with objective awareness, conversions;", 1, 0},
-		{"cost cap, video objective", "video_views", BidStrategyCostCap, "a cost cap is offered only with objective awareness, traffic, conversions;", 1, 0},
+		{"cost cap, video objective", "video_views", BidStrategyCostCap, "a cost cap is offered only with objective awareness, traffic;", 1, 0},
+		{"cost cap on conversions", "conversions", BidStrategyCostCap, "does not support a cost cap with objective conversions", 1, 0}, // #1196
+		{"cost cap on the default objective", "", BidStrategyCostCap, "does not support a cost cap with objective conversions", 1, 0},
 		{"unknown objective", "reach", BidStrategyTargetCost, "unsupported Reddit objective", 1, 0},
 		{"target cost on traffic", "traffic", BidStrategyTargetCost, "does not support a target cost with objective traffic", 1, 0}, // #1192
 		{"zero amount", "traffic", BidStrategyCostCap, "greater than zero", 0, 0},
