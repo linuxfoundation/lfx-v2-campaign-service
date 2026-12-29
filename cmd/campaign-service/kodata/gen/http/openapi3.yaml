@@ -11506,6 +11506,254 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-leads:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: list-meta-leads lfx-v2-campaign-service-briefs
+            description: 'Read the leads people sent through the Instant Forms of one Meta campaign''s ads, live (#1210). PERSONAL DATA: it requires global_marketing_ops of {project_id}, checked in the service on top of the route''s campaign_manager (403, or 503 when the check cannot be made). Nothing is stored or logged but the number of leads, and the response is sent with Cache-Control no-store: do not cache it. Refused with 400 unless the deployment sets META_LEADS_ENABLED to exactly "true" (off by default: no lead has been read through this service). Upstream: GET /{campaign_id}/ads, archived ads included, each of which must be this campaign''s in the connected ad account, then GET /{ad_id}/leads for each. The form''s own list is not used, because one form can serve many campaigns. The leads of a deleted ad cannot be read this way, and test leads, which belong to no ad, are not returned. All or nothing: more than 2000 leads, or 200 ads, is 409, never a partial list. The campaign must record its ad account and that account must be the connection''s (409). Any platform but Meta is 400. The Meta connection needs Meta''s leads_retrieval permission; without it the read fails with 503. No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.'
+            operationId: lfx-v2-campaign-service-briefs#list-meta-leads
+            parameters:
+                - name: created_from
+                  in: query
+                  description: Only leads sent at or after this time (RFC3339). Omitted, from the first.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Only leads sent at or after this time (RFC3339). Omitted, from the first.
+                    example: "2027-01-01T00:00:00Z"
+                    format: date-time
+                  example: "2027-01-01T00:00:00Z"
+                - name: created_before
+                  in: query
+                  description: Only leads sent before this time (RFC3339). Omitted, up to now.
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Only leads sent before this time (RFC3339). Omitted, up to now.
+                    example: "2027-02-01T00:00:00Z"
+                    format: date-time
+                  example: "2027-02-01T00:00:00Z"
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 83eeaa4f-c371-4b56-9511-c877e1907859
+                    format: uuid
+                  example: 83eeaa4f-c371-4b56-9511-c877e1907859
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 1e745b7b-6e66-4b4f-9053-69fe82f5612b
+                    format: uuid
+                  example: 1e745b7b-6e66-4b4f-9053-69fe82f5612b
+            responses:
+                "200":
+                    description: OK response.
+                    headers:
+                        Cache-Control:
+                            description: 'Cache-Control header value: always no-store.'
+                            schema:
+                                type: string
+                                description: 'Cache-Control header value: always no-store.'
+                                example: no-store
+                            example: no-store
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MetaLeads'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                leads:
+                                    - ad_id: "120210000000000999"
+                                      answers:
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                      consents:
+                                        - checked: true
+                                          key: optional_1
+                                        - checked: true
+                                          key: optional_1
+                                      created_at: "2014-03-30T21:04:10Z"
+                                      form_id: "1234567890"
+                                      id: "120211601088930006"
+                                    - ad_id: "120210000000000999"
+                                      answers:
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                      consents:
+                                        - checked: true
+                                          key: optional_1
+                                        - checked: true
+                                          key: optional_1
+                                      created_at: "2014-03-30T21:04:10Z"
+                                      form_id: "1234567890"
+                                      id: "120211601088930006"
+                                    - ad_id: "120210000000000999"
+                                      answers:
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                      consents:
+                                        - checked: true
+                                          key: optional_1
+                                        - checked: true
+                                          key: optional_1
+                                      created_at: "2014-03-30T21:04:10Z"
+                                      form_id: "1234567890"
+                                      id: "120211601088930006"
+                                    - ad_id: "120210000000000999"
+                                      answers:
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                        - name: email
+                                          values:
+                                            - person@example.com
+                                      consents:
+                                        - checked: true
+                                          key: optional_1
+                                        - checked: true
+                                          key: optional_1
+                                      created_at: "2014-03-30T21:04:10Z"
+                                      form_id: "1234567890"
+                                      id: "120211601088930006"
+                                platform_campaign_id: "120210000000000777"
+                                read_at: "2008-06-24T04:34:41Z"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller lacks global_marketing_ops'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules:
         get:
             tags:
@@ -50154,6 +50402,122 @@ components:
                 - account_id
                 - instagram_accounts
                 - instagram_account_count
+        MetaLead:
+            type: object
+            properties:
+                ad_id:
+                    type: string
+                    description: The Meta ad it came from
+                    example: "120210000000000999"
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaLeadAnswer'
+                    description: The answers, in Meta's order
+                    example:
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                consents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaLeadConsent'
+                    description: The form's consent boxes and whether each was ticked. Empty when Meta reports none. Contact people only for what they agreed to.
+                    example:
+                        - checked: true
+                          key: optional_1
+                        - checked: true
+                          key: optional_1
+                created_at:
+                    type: string
+                    description: When the person sent it (RFC3339, UTC)
+                    example: "2014-03-30T21:04:10Z"
+                    format: date-time
+                form_id:
+                    type: string
+                    description: The Instant Form it was sent with. Absent when Meta does not say.
+                    example: "1234567890"
+                id:
+                    type: string
+                    description: The lead's Meta id
+                    example: "120211601088930006"
+            example:
+                ad_id: "120210000000000999"
+                answers:
+                    - name: email
+                      values:
+                        - person@example.com
+                    - name: email
+                      values:
+                        - person@example.com
+                    - name: email
+                      values:
+                        - person@example.com
+                    - name: email
+                      values:
+                        - person@example.com
+                consents:
+                    - checked: true
+                      key: optional_1
+                    - checked: true
+                      key: optional_1
+                created_at: "2014-03-30T21:04:10Z"
+                form_id: "1234567890"
+                id: "120211601088930006"
+            required:
+                - id
+                - created_at
+                - ad_id
+                - answers
+                - consents
+        MetaLeadAnswer:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: The form's field name
+                    example: email
+                values:
+                    type: array
+                    items:
+                        type: string
+                        example: Voluptas saepe fuga totam voluptas est eos.
+                    description: What the person answered, as Meta holds it. Personal data.
+                    example:
+                        - person@example.com
+            example:
+                name: email
+                values:
+                    - person@example.com
+            required:
+                - name
+                - values
+        MetaLeadConsent:
+            type: object
+            properties:
+                checked:
+                    type: boolean
+                    description: Whether the person ticked it
+                    example: true
+                key:
+                    type: string
+                    description: The box's key in the form
+                    example: optional_1
+            example:
+                checked: true
+                key: optional_1
+            required:
+                - key
+                - checked
         MetaLeadForm:
             type: object
             properties:
@@ -50215,6 +50579,214 @@ components:
                 - page_id
                 - forms
                 - form_count
+        MetaLeads:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                leads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaLead'
+                    description: Every lead in the range, ad by ad in Meta's order. Empty when there is none.
+                    example:
+                        - ad_id: "120210000000000999"
+                          answers:
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                          consents:
+                            - checked: true
+                              key: optional_1
+                            - checked: true
+                              key: optional_1
+                          created_at: "2014-03-30T21:04:10Z"
+                          form_id: "1234567890"
+                          id: "120211601088930006"
+                        - ad_id: "120210000000000999"
+                          answers:
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                          consents:
+                            - checked: true
+                              key: optional_1
+                            - checked: true
+                              key: optional_1
+                          created_at: "2014-03-30T21:04:10Z"
+                          form_id: "1234567890"
+                          id: "120211601088930006"
+                        - ad_id: "120210000000000999"
+                          answers:
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                          consents:
+                            - checked: true
+                              key: optional_1
+                            - checked: true
+                              key: optional_1
+                          created_at: "2014-03-30T21:04:10Z"
+                          form_id: "1234567890"
+                          id: "120211601088930006"
+                        - ad_id: "120210000000000999"
+                          answers:
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                            - name: email
+                              values:
+                                - person@example.com
+                          consents:
+                            - checked: true
+                              key: optional_1
+                            - checked: true
+                              key: optional_1
+                          created_at: "2014-03-30T21:04:10Z"
+                          form_id: "1234567890"
+                          id: "120211601088930006"
+                platform_campaign_id:
+                    type: string
+                    description: The Meta campaign id the leads belong to
+                    example: "120210000000000777"
+                read_at:
+                    type: string
+                    description: When Meta was read (RFC3339, UTC)
+                    example: "2008-06-24T04:34:41Z"
+                    format: date-time
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                leads:
+                    - ad_id: "120210000000000999"
+                      answers:
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                      consents:
+                        - checked: true
+                          key: optional_1
+                        - checked: true
+                          key: optional_1
+                      created_at: "2014-03-30T21:04:10Z"
+                      form_id: "1234567890"
+                      id: "120211601088930006"
+                    - ad_id: "120210000000000999"
+                      answers:
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                      consents:
+                        - checked: true
+                          key: optional_1
+                        - checked: true
+                          key: optional_1
+                      created_at: "2014-03-30T21:04:10Z"
+                      form_id: "1234567890"
+                      id: "120211601088930006"
+                    - ad_id: "120210000000000999"
+                      answers:
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                      consents:
+                        - checked: true
+                          key: optional_1
+                        - checked: true
+                          key: optional_1
+                      created_at: "2014-03-30T21:04:10Z"
+                      form_id: "1234567890"
+                      id: "120211601088930006"
+                    - ad_id: "120210000000000999"
+                      answers:
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                        - name: email
+                          values:
+                            - person@example.com
+                      consents:
+                        - checked: true
+                          key: optional_1
+                        - checked: true
+                          key: optional_1
+                      created_at: "2014-03-30T21:04:10Z"
+                      form_id: "1234567890"
+                      id: "120211601088930006"
+                platform_campaign_id: "120210000000000777"
+                read_at: "2008-06-24T04:34:41Z"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - leads
+                - read_at
         MetaLearningPhase:
             type: object
             properties:

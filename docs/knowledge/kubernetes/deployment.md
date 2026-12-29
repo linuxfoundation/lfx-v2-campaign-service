@@ -206,6 +206,11 @@ it is turned on, one rule must be created, turned off and deleted on a live ad a
 `cost_per_result` compared with Meta Ads Manager. Who changed a rule is in the
 `platform_action_log` table, not in the logs.
 
+`META_LEADS_ENABLED` defaults to `"false"` (#1210) and opts a cluster in to `list-meta-leads`, which returns the
+personal data people sent through a Meta campaign's Instant Forms to a caller with `global_marketing_ops`. Off, the
+route is a 400. Before it is turned on, the Meta connection needs `leads_retrieval`, and one read must be compared
+with Meta's own download, consent boxes included.
+
 `META_AD_DRAFT_PREVIEW_ENABLED` defaults to `"false"` (#1185) and opts a cluster in to
 `preview-meta-ad-draft`, Meta's preview of an ad before it is created; off, that endpoint is a 400. It
 creates no ad, but uploads a stored image to the ad account's image library.

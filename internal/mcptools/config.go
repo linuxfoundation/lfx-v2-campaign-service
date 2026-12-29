@@ -169,6 +169,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.CreateMetaRule(),
 			brHTTP.SetMetaRuleStatus(),
 			brHTTP.DeleteMetaRule(),
+			brHTTP.ListMetaLeads(),
 			brHTTP.ListRedditCampaignEntities(),
 			brHTTP.ToggleRedditAdGroupStatus(),
 			brHTTP.ToggleRedditAdStatus(),
