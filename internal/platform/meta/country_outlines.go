@@ -14,11 +14,18 @@ import (
 // countryOutlinesText holds the outline of every country, one ring per line: the ISO code, a space and
 // an encoded polyline (country_outlines_gen.go, which writes it from Natural Earth's public domain
 // 1:10m polygons). A vertex is within about 3 km of the source line. Overseas parts the source draws as
-// their state's carry the state's code: Réunion is FR. Its borders are the ones in effect on the ground,
-// so Crimea is RU.
+// their state's carry the state's code: Réunion is FR. Crimea is RU, and Donetsk and Luhansk, sanctioned
+// on their own, are "??" as well as UA.
 //
 //go:embed country_outlines.txt
 var countryOutlinesText string
+
+// outlineOf names the country whose outline holds a territory that has an ISO code of its own and no
+// outline.
+var outlineOf = map[string]string{
+	"GF": "FR", "GP": "FR", "MQ": "FR", "RE": "FR", "YT": "FR", "BQ": "NL",
+	"BV": "NO", "SJ": "NO", "CC": "AU", "CX": "AU", "TK": "NZ",
+}
 
 const (
 	earthRadiusKm = 6371
@@ -67,7 +74,8 @@ func decodeOutline(s string) [][2]float64 {
 }
 
 // countriesWithin returns, sorted, the code of every country any part of which lies within km (plus
-// outlineMarginKm) of a point. "??" stands for a disputed area without a code.
+// outlineMarginKm) of a point. "??" stands for a sanctioned province or a disputed area
+// without a code.
 func countriesWithin(lat, lon, km float64) []string {
 	inside := map[string]bool{}
 	near := map[string]bool{}

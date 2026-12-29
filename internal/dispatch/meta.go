@@ -114,7 +114,7 @@ type metaConfig struct {
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
-	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities, cityRadius, narrow, geoMarkets) have their own flags
+	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities, cityRadius, narrow, geoMarkets, customLocations) have their own flags
 	// (checkMetaTargeting). Validated by meta.NormalizeAudienceTargeting. Null or absent targets as
 	// before.
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`

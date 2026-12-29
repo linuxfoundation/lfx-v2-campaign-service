@@ -38,7 +38,7 @@ var customLocationLimits = map[string]struct {
 
 // normalizeCustomLocations validates points and returns the copy the create sends: units lower-cased,
 // coordinates rounded to a millionth of a degree (11 cm), repeats dropped. A circle that reaches an
-// ineligible or regulated country, a disputed area, or no country at all is refused.
+// ineligible or regulated country, a sanctioned or disputed area, or no country at all is refused.
 func normalizeCustomLocations(points []CustomLocation) ([]CustomLocation, error) {
 	if len(points) > MaxGeoKeys {
 		return nil, targetingInvalid("customLocations names %d points; at most %d are allowed", len(points), MaxGeoKeys)
@@ -70,7 +70,7 @@ func normalizeCustomLocations(points []CustomLocation) ([]CustomLocation, error)
 		}
 		for _, cc := range countries {
 			if _, iso := iso3166Alpha2[cc]; !iso {
-				return nil, targetingInvalid("customLocations[%d] reaches an area whose country cannot be told, or is within %d km of one; make the distance smaller or move the point", i, outlineMarginKm)
+				return nil, targetingInvalid("customLocations[%d] reaches a sanctioned or disputed area, or one without an ISO country code, or is within %d km of one; make the distance smaller or move the point", i, outlineMarginKm)
 			}
 			if metaIneligibleCountries[cc] || regulatedCountries[cc] {
 				return nil, targetingInvalid("customLocations[%d] reaches %s, or is within %d km of it, which this service may not target; make the distance smaller or move the point", i, cc, outlineMarginKm)
@@ -98,8 +98,8 @@ func checkCustomLocations(t *AudienceTargeting, targeted []string, dsaDisclosed 
 	for i, p := range t.CustomLocations {
 		for _, cc := range p.countries() {
 			switch {
-			case slices.Contains(targeted, cc):
-				return nil, domain.PreflightRefusalf("meta targeting: customLocations[%d] reaches %s, or is within %d km of it, which geoTargets already targets as a whole country; Meta refuses overlapping locations, so remove one; nothing was created", i, cc, outlineMarginKm)
+			case targetsOutline(targeted, cc):
+				return nil, domain.PreflightRefusalf("meta targeting: customLocations[%d] reaches %s, or is within %d km of it, which geoTargets already targets as a whole country, itself or a territory of it; Meta refuses overlapping locations, so remove one; nothing was created", i, cc, outlineMarginKm)
 			case dsaTerritories[cc] && !dsaDisclosed:
 				return nil, domain.PreflightRefusalf("meta targeting: customLocations[%d] reaches %s, or is within %d km of it, an EU territory, so dsaBeneficiary and dsaPayor are required; nothing was created", i, cc, outlineMarginKm)
 			}
@@ -109,6 +109,12 @@ func checkCustomLocations(t *AudienceTargeting, targeted []string, dsaDisclosed 
 		}
 	}
 	return reached, nil
+}
+
+// targetsOutline reports whether targeted names cc or a territory drawn as part of it. A point in Paris is
+// thus refused beside Réunion, as one in Réunion is beside France.
+func targetsOutline(targeted []string, cc string) bool {
+	return slices.ContainsFunc(targeted, func(t string) bool { return t == cc || outlineOf[t] == cc })
 }
 
 // customLocationsWideEnough reports whether every point meets a special ad category's minimum, which is

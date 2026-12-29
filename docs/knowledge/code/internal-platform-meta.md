@@ -1870,14 +1870,15 @@ kilometers, sent as `geo_locations.custom_locations`. Meta documents no call tha
 so `countriesWithin` works it out from `country_outlines.txt`: Natural Earth's public domain 1:10m country
 polygons, simplified by `country_outlines_gen.go` to within about 3 km. It returns every country the circle
 reaches, widened by `outlineMarginKm` (5 km). `normalizeCustomLocations` refuses a circle that reaches an
-ineligible or regulated country, an area without an ISO country code (Kosovo and a few disputed places), or
+ineligible or regulated country, Donetsk or Luhansk (under US sanctions of their own; the generator draws
+them a second time as `??`), an area without an ISO country code (Kosovo and a few disputed places), or
 no country, so these are a 400 before any job exists. `checkCustomLocations` refuses one that reaches a
 country targeted whole, or the EU without the DSA disclosures, and returns the countries as parents: the
 special ad category countries and the phone call ad's one-country rule use them. Points are refused beside
 regions, cities, postal codes and metro areas, since an overlap cannot be checked; whether two points overlap
-is left to Meta. A special ad category asks for the city radius minimum. The outlines follow control on the
-ground (Crimea is RU) and draw overseas parts as their state's (Réunion is FR, so it asks for the DSA
-fields, and Meta is told FR for a special ad category there). Behind `META_POINT_RADIUS_ENABLED`. The
+is left to Meta. A special ad category asks for the city radius minimum. Crimea is drawn as RU. Overseas parts are
+drawn as their state's (`outlineOf`): Réunion is FR, so it asks for the DSA fields, Meta is told FR for a
+special ad category there, and a point in either is refused beside the other as a whole country. Behind `META_POINT_RADIUS_ENABLED`. The
 targeting update refuses new locations on such an ad set, and the settings readback does not report them.
 Not verified live: whether a point needs a country beside it, on which Meta's pages disagree, and how Meta
 answers for several points (its reference mentions an error and recommends one ad for each). Not built:

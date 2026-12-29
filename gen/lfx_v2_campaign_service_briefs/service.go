@@ -484,16 +484,16 @@ type Service interface {
 	// workPositions to narrow, or a customLocations point (at most 25) that is not
 	// on Earth, has a distance outside 1 to 50 miles or 1 to 80 kilometers, is
 	// beside regions, cities, zips or geoMarkets, or whose circle reaches a
-	// sanctioned or regulated country, an area without an ISO country code or no
-	// country, is a synchronous 400 too. Every targeting.regions, targeting.cities
-	// and targeting.zips key is looked up before anything is created; one whose
-	// country is sanctioned, regulated, already a geoTargets country, or in the EU
-	// without the DSA disclosures fails the job with nothing created, and so does
-	// an excludedRegions or excludedCities key outside every targeted place.
-	// targeting.geoMarkets (US metro areas, COMSCORE_MARKET keys) are confirmed
-	// with one delivery estimate before anything is created, and fail the job
-	// beside the US as a country or a US region, city or postal code. A
-	// targeting.customLocations circle that reaches a geoTargets country, or the
+	// sanctioned or regulated country or province, an area without an ISO country
+	// code or no country, is a synchronous 400 too. Every targeting.regions,
+	// targeting.cities and targeting.zips key is looked up before anything is
+	// created; one whose country is sanctioned, regulated, already a geoTargets
+	// country, or in the EU without the DSA disclosures fails the job with nothing
+	// created, and so does an excludedRegions or excludedCities key outside every
+	// targeted place. targeting.geoMarkets (US metro areas, COMSCORE_MARKET keys)
+	// are confirmed with one delivery estimate before anything is created, and
+	// fail the job beside the US as a country or a US region, city or postal code.
+	// A targeting.customLocations circle that reaches a geoTargets country, or the
 	// EU without the DSA disclosures, fails the job the same way. An invalid
 	// per-platform `bidding` object (see the config attribute) is also refused
 	// synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...".

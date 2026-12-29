@@ -26,6 +26,9 @@ func TestCountriesWithin(t *testing.T) {
 		{"Seoul reaches the north", 37.5665, 126.9780, 60, "KP KR"},
 		{"Johor Bahru reaches Singapore", 1.4927, 103.7414, 5, "MY SG"},
 		{"Simferopol", 44.9521, 34.1024, 5, "RU"},
+		{"Donetsk", 48.0159, 37.8028, 5, "?? UA"},
+		{"Luhansk", 48.5740, 39.3078, 5, "?? UA"},
+		{"Kharkiv", 49.9935, 36.2304, 5, "UA"},
 		{"Helsinki", 60.1699, 24.9384, 40, "FI"},
 		{"Tallinn reaches Helsinki", 59.4370, 24.7536, 80, "EE FI"},
 		{"a long straight border, near", 48.80, -105.0, 20, "CA US"},
@@ -64,13 +67,9 @@ func TestCountryOutlines(t *testing.T) {
 			t.Errorf("outline of an unknown country %s", code)
 		}
 	}
-	partOf := map[string]string{
-		"GF": "FR", "GP": "FR", "MQ": "FR", "RE": "FR", "YT": "FR", "BQ": "NL",
-		"BV": "NO", "SJ": "NO", "CC": "AU", "CX": "AU", "TK": "NZ",
-	}
 	for code := range iso3166Alpha2 {
-		if seen[code] == (partOf[code] != "") {
-			t.Errorf("outline for %s: %v, want %v", code, seen[code], partOf[code] == "")
+		if seen[code] == (outlineOf[code] != "") {
+			t.Errorf("outline for %s: %v, want %v", code, seen[code], outlineOf[code] == "")
 		}
 	}
 	if got := strings.Join(countriesWithin(-20.8789, 55.4481, 5), " "); got != "FR" {

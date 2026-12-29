@@ -119,9 +119,8 @@ type geoLocationMeta struct {
 }
 
 // checkGeoLocations proves every place t names smaller than a country: the ones Meta's lookup answers
-// for (lookUpGeoLocations), then the points (checkCustomLocations) and metro areas (checkGeoMarkets),
-// neither of which may be combined with other places smaller than a country. It returns their parent countries
-// in first-seen order.
+// for (lookUpGeoLocations), then the points (checkCustomLocations) and metro areas (checkGeoMarkets).
+// It returns their parent countries in first-seen order.
 func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, countries []string, dsaDisclosed bool) ([]string, error) {
 	parents, err := c.lookUpGeoLocations(ctx, t, countries, dsaDisclosed)
 	if err != nil {
@@ -323,7 +322,8 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 
 // adSetGeoLocations builds the ad set's `geo_locations`: the eligible countries (omitted when there
 // are none, which only a create that names smaller places reaches) plus t's regions, cities, postal
-// codes and metro areas, each as a list of `{"key": …}`, a city with t's radius when it names one. t must be NormalizeAudienceTargeting's output.
+// codes and metro areas, each as a list of `{"key": …}`, a city with t's radius when it names one, and t's
+// points, each with its latitude, longitude, radius and unit. t must be NormalizeAudienceTargeting's output.
 func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any {
 	geo := map[string]any{}
 	if len(countries) > 0 {

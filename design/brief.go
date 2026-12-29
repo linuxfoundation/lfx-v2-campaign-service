@@ -3752,7 +3752,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"without cities, or a narrow with an empty group, over 3 groups, or no top-level interests, behaviors or " +
 			"workPositions to narrow, or a customLocations point (at most 25) that is not on Earth, has a distance outside " +
 			"1 to 50 miles or 1 to 80 kilometers, is beside regions, cities, zips or geoMarkets, or whose circle reaches a " +
-			"sanctioned or regulated country, an area without an ISO country code or no country, is a synchronous 400 too. " +
+			"sanctioned or regulated country or province, an area without an ISO country code or no country, is a synchronous 400 too. " +
 			"Every targeting.regions, targeting.cities and targeting.zips key is looked up before anything is created; one whose " +
 			"country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA " +
 			"disclosures fails the job with nothing created, and so does an excludedRegions or excludedCities key " +
