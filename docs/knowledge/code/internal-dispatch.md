@@ -6284,7 +6284,8 @@ same plan (`TestConfigSnapshot_BiddingRoundTripsThroughTheValidator`).
   after the first upstream write. The google-ads
   client is its one user (see `code/internal-platform-googleads.md` § Pre-flight refusals).
 - `domain.UpstreamReasonCarrier`: `UpstreamReason() string`, the platform's reason built only from
-  vendor error codes and refused field names (Reddit's `apiError.Reason`, #703); read through
+  vendor error codes and refused field names (Reddit's `apiError.Reason`, #703) and, for a refused
+  Reddit enum field, its message in a word shape (#794); read through
   `domain.UpstreamReason`, which re-checks the shape before `DispatchFailureMessage` renders it.
 - `domain.UpstreamStatusCarrier`: `UpstreamStatus() int` on every client's HTTP error type
   (reddit, linkedin, meta `APIError`, twitter, microsoft, hubspot, and — since the

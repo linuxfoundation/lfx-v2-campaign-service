@@ -44,14 +44,14 @@ func TestSafeErrorReason(t *testing.T) {
 		{"boolean code", `{"error":{"code":true}}`, ""},
 		{"not the envelope", `<html>bad gateway</html>`, ""},
 		{"empty error", `{"error":{}}`, ""},
-		// #794: an enum field's message says why; any other field's message, or one shaped like
-		// request material, is still left out.
+		// #794: an enum field's message says why; any other field's message, and any piece of an enum
+		// field's message shaped like request material, is still left out.
 		{"enum field message kept", `{"error":{"code":400,"fields":[{"field":"optimization_goal","message":"SIGN_UP is not supported for CBO campaigns"}]}}`,
 			"reddit error code 400; refused fields: optimization_goal; optimization_goal: SIGN_UP is not supported for CBO campaigns"},
 		{"non-enum field message dropped", `{"error":{"fields":[{"field":"click_url","message":"bad value s3cret-token"}]}}`,
 			"refused fields: click_url"},
-		{"enum field message with request material dropped", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/?token=s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
-			"refused fields: objective, bid_strategy"},
+		{"enum field message reduced to its words", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
+			"refused fields: objective, bid_strategy; objective: see ...; bid_strategy: value X invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := safeErrorReason(tc.body); got != tc.want {
@@ -60,7 +60,34 @@ func TestSafeErrorReason(t *testing.T) {
 		})
 	}
 
-	// #794: redditErrorMessageRe's 160-character bound: a message of exactly 160 is kept, 161 dropped.
+	// #794: one quote or bracket no longer drops the whole message; what is not a plain word does not
+	// pass, and is marked.
+	for _, tc := range []struct{ name, message, want string }{
+		{"plain message untouched", "SIGN_UP is not supported for CBO campaigns.", "SIGN_UP is not supported for CBO campaigns."},
+		{"quotes and brackets", `"SIGN_UP" can't be used (pixel hasn’t fired it); use ['PURCHASE', 'LEAD'].`,
+			"SIGN_UP cant be used pixel hasnt fired it use PURCHASE LEAD"},
+		{"url, id and address dropped", `Goal 'SIGN_UP' for t2_gv9wtbfa: see https://e.example/s3cret or a@e.example now`,
+			"Goal SIGN_UP for ... see ... or ... now"},
+		{"key and value apart", `Goal 'SIGN_UP' refused, token = "hunter"`, ""},
+		{"json object", `Goal refused: {"token": "hunter"}`, ""},
+		{"nothing readable", `'t2_gv9wtbfa' (400)`, ""},
+		{"empty", "  ", ""},
+		{"list without spaces", `Use one of ['PURCHASE','LEAD',"ADD_TO_CART"]`, "Use one of PURCHASE LEAD ADD_TO_CART"},
+		{"id in a list without spaces", `Use ['PURCHASE','t2_gv9wtbfa','LEAD']`, "Use PURCHASE ... LEAD"},
+		{"url and address holding list separators", `Use 'LEAD' see https://e.example/a,hunter or b,hunter@e.example`, "Use LEAD see ... or ..."},
+		{"question mark", `Is 'SIGN_UP' allowed?`, "Is SIGN_UP allowed"},
+		{"longest message that fits", `'` + strings.Repeat("a", redditErrorMessageMaxLen) + `'`, strings.Repeat("a", redditErrorMessageMaxLen)},
+	} {
+		if got := enumFieldMessage(tc.message); got != tc.want {
+			t.Errorf("%s: enumFieldMessage(%q) = %q, want %q", tc.name, tc.message, got, tc.want)
+		}
+	}
+	cut := enumFieldMessage(strings.Repeat("'word' ", 60))
+	if len(cut) > redditErrorMessageMaxLen || !strings.HasSuffix(cut, "word "+redditErrorOmitted) || !redditErrorMessageRe.MatchString(cut) {
+		t.Errorf("long quoted message = %q (%d chars), want whole words within %d and a closing marker", cut, len(cut), redditErrorMessageMaxLen)
+	}
+
+	// #794: redditErrorMessageRe's 160-character bound: one word of exactly 160 is kept, 161 dropped.
 	for n, kept := range map[int]bool{160: true, 161: false} {
 		msg := strings.Repeat("a", n)
 		b, _ := json.Marshal(map[string]any{"error": map[string]any{"fields": []map[string]string{{"field": "objective", "message": msg}}}})

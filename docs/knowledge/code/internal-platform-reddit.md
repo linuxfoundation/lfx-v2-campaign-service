@@ -766,9 +766,15 @@ shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at 
 `redditErrorMaxFields` (8) names are kept, and messages are left out, because Reddit's
 messages can echo request values such as a `destination_url` query. The exception (#794): the
 message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimization_goal`,
-`bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
+`bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>`. A message matching
 `redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
-quote or bracket), and only while the whole reason stays within the 600 characters
+quote or bracket) is kept whole. Any other is reduced to its plain words (`enumFieldMessage`,
+`plainWords`, `redditErrorWordRe`): the punctuation around a word goes, a list without spaces gives
+each of its values, a piece that is not a plain word (a URL, an address, anything with a digit) is
+dropped and marked `...`, and the 160-character limit still holds. A message of that kind holding `=`
+or `{` is dropped whole, because a value can stand apart from its key.
+
+Messages are added only while the whole reason stays within the 600 characters
 `domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. When the body lists no
 usable field, the reason adds `message mentions: <names>` instead (#1173): the names in the fixed
 `redditMentionableFields` list that the top-level message contains (`mentionedErrorFields`), never
