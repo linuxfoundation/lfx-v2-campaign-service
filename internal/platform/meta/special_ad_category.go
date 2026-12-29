@@ -90,6 +90,7 @@ func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 		{len(t.Narrow) > 0, "narrow is not supported"},
 		{len(t.Cities) > 0 && !t.CityRadius.wideEnoughForSpecialAds(), "cities need a cityRadius of at least 15 miles or 25 kilometers"},
 		{len(t.Zips) > 0, "zips are not allowed"},
+		{len(t.GeoMarkets) > 0, "geoMarkets are not supported"},
 		{t.excludesGeo(), "excluded locations are not supported"},
 		{t.AdvantageAudience != nil && *t.AdvantageAudience, "advantageAudience true is not supported"},
 	} {

@@ -29,8 +29,10 @@ import (
 //	               (the keys metaConfig.targeting.regions and cities take)
 //	postal_code:   GET /search?type=adgeolocation&q=<text>&location_types=["zip"]&limit=<n>
 //	               (the keys metaConfig.targeting.zips takes)
+//	geo_market:    GET /search?type=adgeolocation&q=<text>&location_types=["geo_market"]&limit=<n>
+//	               (US metro areas, the keys metaConfig.targeting.geoMarkets takes)
 //
-// The locale, location and postal code answers carry the option's identifier in `key`, not `id`; every other
+// The locale, location, postal code and geo market answers carry the option's identifier in `key`, not `id`; every other
 // field the picker shows is read the same way.
 // The answer is Meta's own taxonomy, the same for every token: it names no ad account resource.
 
@@ -42,6 +44,7 @@ const (
 	TargetingSearchLocale       = "locale"
 	TargetingSearchLocation     = "location"
 	TargetingSearchPostalCode   = "postal_code"
+	TargetingSearchGeoMarket    = "geo_market"
 )
 
 // Location types a location search keeps: the two metaConfig.targeting lists take (regions,
@@ -54,13 +57,13 @@ const (
 
 // TargetingSearchKinds lists the kinds SearchTargeting serves, in a stable order.
 func TargetingSearchKinds() []string {
-	return []string{TargetingSearchInterest, TargetingSearchBehavior, TargetingSearchWorkPosition, TargetingSearchLocale, TargetingSearchLocation, TargetingSearchPostalCode}
+	return []string{TargetingSearchInterest, TargetingSearchBehavior, TargetingSearchWorkPosition, TargetingSearchLocale, TargetingSearchLocation, TargetingSearchPostalCode, TargetingSearchGeoMarket}
 }
 
 // keyedTargetingKind reports whether kind's rows carry their identifier in `key` (locale, location, postal
-// code).
+// code, geo market).
 func keyedTargetingKind(kind string) bool {
-	return kind == TargetingSearchLocale || kind == TargetingSearchLocation || kind == TargetingSearchPostalCode
+	return kind == TargetingSearchLocale || kind == TargetingSearchLocation || kind == TargetingSearchPostalCode || kind == TargetingSearchGeoMarket
 }
 
 // MinTargetingQueryLen and MaxTargetingQueryLen bound the query text in characters after trimming.
@@ -102,7 +105,7 @@ func NormalizeTargetingQuery(query string) (string, error) {
 // takes (a locale's key in decimal, for the int list locales). The size fields are Meta's own
 // estimates and nil when Meta did not report one: interests and behaviors may carry a lower and upper
 // bound, a work position a single coverage figure. LocationType is set on location
-// answers only, CountryCode and Region on location and postal code answers, so a picker can label a city "Austin, Texas, US" and tell a city from a region.
+// answers only, CountryCode on location, postal code and geo market answers and Region on the first two, so a picker can label a city "Austin, Texas, US" and tell a city from a region.
 type TargetingOption struct {
 	ID            string
 	Name          string
@@ -149,6 +152,9 @@ func targetingSearchPath(kind, query string) (string, bool) {
 	case TargetingSearchPostalCode:
 		v.Set("type", "adgeolocation")
 		v.Set("location_types", `["zip"]`)
+	case TargetingSearchGeoMarket:
+		v.Set("type", "adgeolocation")
+		v.Set("location_types", `["geo_market"]`)
 	case TargetingSearchBehavior:
 		v.Set("type", "adTargetingCategory")
 		v.Set("class", "behaviors")
@@ -304,6 +310,9 @@ func (c *Client) searchTargeting(ctx context.Context, kind, q string) (_ []Targe
 				opt.Description = strings.TrimSpace(row.PrimaryCity)
 			}
 		}
+		if kind == TargetingSearchGeoMarket {
+			opt.CountryCode = strings.TrimSpace(row.CountryCode)
+		}
 		out = append(out, opt)
 		if kind != TargetingSearchBehavior && len(out) == maxTargetingResults {
 			break
@@ -315,7 +324,7 @@ func (c *Client) searchTargeting(ctx context.Context, kind, q string) (_ []Targe
 // targetingRowUsable reports whether a row of kind can be offered: a name, and an id create takes.
 // The id-keyed kinds keep Meta's numeric ids as they are; a locale or location key must be canonical
 // (create refuses 0 and a leading zero), a location must be a region or a city, and a postal
-// code must be a key zips takes.
+// code or a geo market must be a key zips or geoMarkets takes.
 func targetingRowUsable(kind, id, name, rowType string) bool {
 	if name == "" {
 		return false
@@ -329,6 +338,8 @@ func targetingRowUsable(kind, id, name, rowType string) bool {
 		return canonicalCampaignIDRe.MatchString(id) && (rowType == TargetingLocationRegion || rowType == TargetingLocationCity)
 	case TargetingSearchPostalCode:
 		return zipKeyRE.MatchString(id) && rowType == "zip"
+	case TargetingSearchGeoMarket:
+		return geoMarketKeyRE.MatchString(id) && rowType == "geo_market"
 	case TargetingSearchBehavior:
 		return numericIDRE.MatchString(id) && (rowType == "" || rowType == "behaviors")
 	default:

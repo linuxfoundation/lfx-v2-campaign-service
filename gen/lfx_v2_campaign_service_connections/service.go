@@ -266,20 +266,21 @@ type Service interface {
 	// (GET /search: type=adinterest for interest,
 	// type=adTargetingCategory&class=behaviors for behavior, type=adworkposition
 	// for work_position, type=adlocale for locale, type=adgeolocation with
-	// location_types region and city for location, or zip for postal_code), for
-	// picking metaConfig.targeting.interests, behaviors, workPositions, locales,
-	// regions, cities and zips by name instead of by key (#550). A location search
-	// keeps regions and cities only (countries go in geoTargets as ISO codes) and
-	// says which each one is in location_type. Meta serves behaviors as one browse
-	// of the whole class, so a behavior search keeps the options whose name
-	// contains the query, ignoring case. The answer is Meta's own taxonomy, the
-	// same for every token, and names nothing any ad account holds, so it is gated
-	// on campaign_manager of {project_id} like every other project read, and a
-	// project with no Meta connection of its own reads through the shared LF
-	// system credential, as a create would. No ad account need be selected.
-	// Answers are cached for up to an hour by type and query (behaviors by type),
-	// which serves a repeated identical search, not a new prefix. A throttle from
-	// Meta is not retried and answers 503. Off (400) unless the deployment sets
+	// location_types region and city for location, zip for postal_code, or
+	// geo_market for geo_market), for picking metaConfig.targeting.interests,
+	// behaviors, workPositions, locales, regions, cities, zips and geoMarkets by
+	// name instead of by key (#550). A location search keeps regions and cities
+	// only (countries go in geoTargets as ISO codes) and says which each one is in
+	// location_type. Meta serves behaviors as one browse of the whole class, so a
+	// behavior search keeps the options whose name contains the query, ignoring
+	// case. The answer is Meta's own taxonomy, the same for every token, and names
+	// nothing any ad account holds, so it is gated on campaign_manager of
+	// {project_id} like every other project read, and a project with no Meta
+	// connection of its own reads through the shared LF system credential, as a
+	// create would. No ad account need be selected. Answers are cached for up to
+	// an hour by type and query (behaviors by type), which serves a repeated
+	// identical search, not a new prefix. A throttle from Meta is not retried and
+	// answers 503. Off (400) unless the deployment sets
 	// META_TARGETING_SEARCH_ENABLED to "true". A pure read: nothing is persisted.
 	SearchMetaTargetingOptions(context.Context, *SearchMetaTargetingOptionsPayload) (res *MetaTargetingOptions, err error)
 	// List the Instant Forms (lead forms) of the Facebook Page on the Meta
@@ -4047,7 +4048,7 @@ type MetaAdsAudienceEstimate struct {
 	// The whole countries targeted, as the create would send them: a geoTargets
 	// entry Meta does not accept, or that needs a regional declaration, is left
 	// out, and US stands in when no place is named. Empty when only regions,
-	// cities or postal codes are targeted.
+	// cities, postal codes or metro areas are targeted.
 	Countries []string
 }
 
@@ -4360,9 +4361,9 @@ type MetaPublisherBlockLists struct {
 
 type MetaTargetingOption struct {
 	// The option id, exactly what metaConfig.targeting.interests, behaviors,
-	// workPositions, regions, cities or zips (per the type searched) takes; for
-	// locale, the key in decimal, which metaConfig.targeting.locales takes as an
-	// integer
+	// workPositions, regions, cities, zips or geoMarkets (per the type searched)
+	// takes; for locale, the key in decimal, which metaConfig.targeting.locales
+	// takes as an integer
 	ID string
 	// Meta's display name for the option. Not an identifier.
 	Name string
@@ -4384,8 +4385,8 @@ type MetaTargetingOption struct {
 	// Location answers only: region (metaConfig.targeting.regions) or city
 	// (metaConfig.targeting.cities)
 	LocationType *string
-	// Location and postal_code answers only: the ISO country the place is in.
-	// Absent when Meta sent none.
+	// Location, postal_code and geo_market answers only: the ISO country the place
+	// is in. Absent when Meta sent none.
 	CountryCode *string
 	// Location and postal_code answers only: the place's region name, for its
 	// label. Absent when Meta sent none.
@@ -5230,15 +5231,16 @@ type SearchMetaTargetingOptionsPayload struct {
 	ProjectID string
 	// What to search: interest (metaConfig.targeting.interests), behavior
 	// (behaviors), work_position (workPositions), locale (locales), location
-	// (regions and cities) or postal_code (zips).
+	// (regions and cities), postal_code (zips) or geo_market (geoMarkets, US metro
+	// areas).
 	Type string
 	// Text to match against option names: 2 to 100 characters, no control
 	// characters. The limits apply to the value as sent, and surrounding space is
 	// then trimmed, so the trimmed text must still be at least 2 characters. Every
-	// distinct interest, work_position, locale, location or postal_code query is a
-	// Meta call on a shared rate limit (only a repeated identical search is served
-	// from cache), so callers should debounce keystrokes rather than search on
-	// each one.
+	// distinct interest, work_position, locale, location, postal_code or
+	// geo_market query is a Meta call on a shared rate limit (only a repeated
+	// identical search is served from cache), so callers should debounce
+	// keystrokes rather than search on each one.
 	Query string
 }
 

@@ -297,16 +297,17 @@ type Service interface {
 	// value, countries without a category, a category beside targeting it does not
 	// allow (ages other than 18 to 65, one gender, interests, behaviors,
 	// workPositions, narrow, cities without a cityRadius of at least 15 miles or
-	// 25 kilometers, zips, excludedRegions, excludedCities or advantageAudience
-	// true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not
-	// "true"; countries that leave out a targeted one, or a lookalike or other
-	// audience Meta does not allow for the category, fail the job before anything
-	// is created. So is a metaConfig.costCap (#1038: the average cost per result
-	// to aim for, in whole units of the ad account's currency, sent as the ad
-	// set's COST_CAP bid strategy) that is not a positive number, is not below the
-	// budget, is sent with manual bidding, an adSchedule or the awareness
-	// objective, or while META_COST_CAP_ENABLED is not "true"; one finer than the
-	// currency's minor unit fails the job before anything is created. So is a
+	// 25 kilometers, zips, geoMarkets, excludedRegions, excludedCities or
+	// advantageAudience true), or either sent while
+	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
+	// targeted one, or a lookalike or other audience Meta does not allow for the
+	// category, fail the job before anything is created. So is a
+	// metaConfig.costCap (#1038: the average cost per result to aim for, in whole
+	// units of the ad account's currency, sent as the ad set's COST_CAP bid
+	// strategy) that is not a positive number, is not below the budget, is sent
+	// with manual bidding, an adSchedule or the awareness objective, or while
+	// META_COST_CAP_ENABLED is not "true"; one finer than the currency's minor
+	// unit fails the job before anything is created. So is a
 	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
 	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
@@ -436,41 +437,45 @@ type Service interface {
 	// targeting.interests, targeting.regions, targeting.cities,
 	// targeting.behaviors, targeting.workPositions, targeting.userOs,
 	// targeting.zips, targeting.excludedRegions, targeting.excludedCities,
-	// targeting.cityRadius or targeting.narrow needs
+	// targeting.cityRadius, targeting.narrow or targeting.geoMarkets needs
 	// META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED,
 	// META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED,
 	// META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or
 	// META_LOCATION_OPTIONS_ENABLED (the last three lists, #1039, and cityRadius,
 	// #1048) or META_NARROW_TARGETING_ENABLED (narrow, #1052, beside the flags of
-	// the lists its groups name) instead, and any of those while its flag is not
-	// "true", or devicePlatforms [desktop] with the audienceNetwork placement or
-	// with only Instagram placements other than InstagramFeed, a userOs value
-	// outside Meta's documented user_os formats, a version of one OS family with
-	// the other family, userOs with devicePlatforms [desktop], or an OS version on
-	// the awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80
+	// the lists its groups name) or META_GEO_MARKET_TARGETING_ENABLED (geoMarkets,
+	// #1181) instead, and any of those while its flag is not "true", or
+	// devicePlatforms [desktop] with the audienceNetwork placement or with only
+	// Instagram placements other than InstagramFeed, a userOs value outside Meta's
+	// documented user_os formats, a version of one OS family with the other
+	// family, userOs with devicePlatforms [desktop], or an OS version on the
+	// awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80
 	// kilometers or without cities, or a narrow with an empty group, over 3
 	// groups, or no top-level interests, behaviors or workPositions to narrow, is
 	// a synchronous 400 too. Every targeting.regions, targeting.cities and
 	// targeting.zips key is looked up before anything is created; one whose
 	// country is sanctioned, regulated, already a geoTargets country, or in the EU
 	// without the DSA disclosures fails the job with nothing created, and so does
-	// an excludedRegions or excludedCities key outside every targeted place. An
-	// invalid per-platform `bidding` object (see the config attribute) is also
-	// refused synchronously, with 400 "invalid campaign config:
-	// <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a
-	// Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc)
-	// and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are
-	// immediately eligible for the bid lever, and eligibility follows the
-	// platform's current strategy. Every other dispatch failure, including an
-	// imageAssetId that does not exist for this brief, still arrives later, as the
-	// job's own result. That includes a Search
-	// googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED
-	// NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One
-	// read-only GAQL query reads every named list's shared_set.type and status
-	// before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a
-	// REMOVED set or a set not in the account is refused in the job's Google Ads
-	// error, which names the set id and, for a set of another known type, that
-	// type. A read that fails stops the create too, with nothing created.
+	// an excludedRegions or excludedCities key outside every targeted place.
+	// targeting.geoMarkets (US metro areas, COMSCORE_MARKET keys) are confirmed
+	// with one delivery estimate before anything is created, and fail the job
+	// beside the US as a country or a US region, city or postal code. An invalid
+	// per-platform `bidding` object (see the config attribute) is also refused
+	// synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...".
+	// Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without
+	// bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one
+	// WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible
+	// for the bid lever, and eligibility follows the platform's current strategy.
+	// Every other dispatch failure, including an imageAssetId that does not exist
+	// for this brief, still arrives later, as the job's own result. That includes
+	// a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an
+	// ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account
+	// (#548). One read-only GAQL query reads every named list's shared_set.type
+	// and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or
+	// other set, a REMOVED set or a set not in the account is refused in the job's
+	// Google Ads error, which names the set id and, for a set of another known
+	// type, that type. A read that fails stops the create too, with nothing
+	// created.
 	CreateCampaigns(context.Context, *CreateCampaignsPayload) (res *JobCreateResponse, err error)
 	// Create ONE HubSpot workflow that sends an already-staged series of emails,
 	// and return it DISABLED. Each brief named in brief_ids must already have a

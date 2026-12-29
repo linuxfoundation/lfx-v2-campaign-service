@@ -1283,6 +1283,13 @@ openssl rand -base64 32
   before anything is created, and an excluded place must lie inside a targeted
   one. Same rules as `META_LOCALE_TARGETING_ENABLED`. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_GEO_MARKET_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.targeting.geoMarkets` (#1181): US metro areas
+  (Comscore Market keys) added to the ad set's targeting, confirmed with one
+  delivery estimate before anything is created. Refused beside the US as a
+  country or a US region, city or postal code. Same rules as
+  `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_BEHAVIOR_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.behaviors` and
   `targeting.workPositions` (#550), detailed targeting ids sent in the ad
