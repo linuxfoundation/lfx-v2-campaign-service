@@ -888,8 +888,15 @@ var redditObjectiveParams = map[string]objectiveParams{
 	// lead-gen form API is deprecated (form create answers 410 Gone since 2026-09-30, per the v3
 	// OpenAPI document), so the ad sends people to the event's registration page and the campaign
 	// optimizes toward the pixel's LEAD event, bidding CPM like conversions. The goal and bid type
-	// are this service's reading, not documented for this objective: probe before enabling.
-	"lead_generation": {redditObjective: "LEAD_GENERATION", bidType: "CPM", optimizationGoal: "LEAD"},
+	// are this service's reading, not documented for this objective. Reddit refused a create that
+	// left view_through_conversion_type out (paused prod create, 2026-12-29, #1174), so it carries
+	// the conversions default.
+	"lead_generation": {
+		redditObjective:           "LEAD_GENERATION",
+		bidType:                   "CPM",
+		optimizationGoal:          "LEAD",
+		viewThroughConversionType: "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
+	},
 }
 
 // conversionEvents is the set of pixel events a conversions campaign may optimize toward
@@ -969,7 +976,10 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 // trafficGoals are the optimization_goal values a traffic campaign may be created with (#942), from
 // Reddit's optimization-goal enum (components_enums_optimization_goal, Ads API v3). The first is
 // the traffic objective's default.
-var trafficGoals = []string{"CLICKS", "LANDING_PAGE_VISIT"}
+var trafficGoals = []string{"CLICKS", trafficGoalLandingPage}
+
+// trafficGoalLandingPage is the traffic goal Reddit takes only with a CPM bid type (#1175).
+const trafficGoalLandingPage = "LANDING_PAGE_VISIT"
 
 // TrafficGoals returns the accepted CampaignInput.TrafficGoal values, in a fixed order.
 func TrafficGoals() []string { return slices.Clone(trafficGoals) }
@@ -1498,17 +1508,45 @@ const redditErrorReasonMaxLen = 600
 // key=value pair or quoted value is dropped whole, never escaped.
 var redditErrorMessageRe = regexp.MustCompile(`^[A-Za-z0-9_.,;: -]{1,160}$`)
 
+// redditMentionableFields are the create fields mentionedErrorFields looks for. Fixed names of this
+// service's own, so naming one repeats nothing from the response.
+var redditMentionableFields = []string{
+	"is_campaign_budget_optimization", "view_through_conversion_type", "conversion_pixel_id",
+	"optimization_goal", "bid_strategy", "bid_type", "bid_value", "goal_type", "goal_value",
+	"start_time", "end_time", "spend_cap", "schedule", "objective", "targeting",
+}
+
+// mentionedErrorFields returns the create fields an error message names, in the list's order. It
+// serves a refusal that lists no fields (#1173), where the code alone explains nothing. Only our
+// own names come back, never the message, which can echo request values. Spaces and case are
+// ignored, so "Start time" counts as start_time.
+func mentionedErrorFields(message string) []string {
+	normalized := strings.ReplaceAll(strings.ToLower(message), " ", "_")
+	var named []string
+	for _, f := range redditMentionableFields {
+		if strings.Contains(normalized, f) {
+			named = append(named, f)
+			if len(named) == redditErrorMaxFields {
+				break
+			}
+		}
+	}
+	return named
+}
+
 // safeErrorReason reads Reddit's error envelope, {"error":{"code":400,"message":"…",
 // "fields":[{"field":"bid_strategy","message":"…"}]}}, and keeps only the code and the field
 // names that pass their shape, in body order without duplicates, then the message of each
 // refused enum field (redditEnumErrorFields) that passes redditErrorMessageRe, as
-// "<field>: <message>" (#794). It answers "" for a body that is not that envelope, or that
-// names neither.
+// "<field>: <message>" (#794). When the body lists no usable field, it adds the create fields the
+// top-level message mentions, by our own names (mentionedErrorFields). It answers "" for a body that
+// is not that envelope, or that names none of these.
 func safeErrorReason(body string) string {
 	var parsed struct {
 		Error struct {
-			Code   json.RawMessage `json:"code"`
-			Fields []struct {
+			Code    json.RawMessage `json:"code"`
+			Message string          `json:"message"`
+			Fields  []struct {
 				Field   string `json:"field"`
 				Message string `json:"message"`
 			} `json:"fields"`
@@ -1549,6 +1587,8 @@ func safeErrorReason(body string) string {
 	}
 	if len(fields) > 0 {
 		parts = append(parts, "refused fields: "+strings.Join(fields, ", "))
+	} else if mentioned := mentionedErrorFields(parsed.Error.Message); len(mentioned) > 0 {
+		parts = append(parts, "message mentions: "+strings.Join(mentioned, ", "))
 	}
 	// A message is added only while the whole reason stays within redditErrorReasonMaxLen:
 	// domain.UpstreamReason drops a longer reason whole, field names included.
@@ -2309,8 +2349,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		viewThroughConversionType = window
 	}
 
-	// The bid type: the objective's, except CPV15 for a 15-second video goal when VideoCPV15 is set
-	// (#882), or when the manual bid below is a CPV15 one.
+	// The bid type: the objective's, except CPM for a traffic campaign's landing-page goal (#1175),
+	// CPV15 for a 15-second video goal when VideoCPV15 is set (#882), or when the manual bid below
+	// is a CPV15 one.
 	bidType := createBidType(objective, optimizationGoal, in.VideoCPV15)
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
@@ -2322,6 +2363,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		manualType, ok := ManualBidSupported(objective, in.VideoGoal, in.AdGroupBudgets != nil)
 		if !ok {
 			return nil, domain.WrapPreflightRefusal(manualBidUnsupported(objective))
+		}
+		if err := CheckManualBidTrafficGoal(in.TrafficGoal); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
 		}
 		micros, err := manualBidMicros(in.ManualCPCBid)
 		if err != nil {
@@ -2896,17 +2940,18 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"start_time":                      effectiveStart,
 		"end_time":                        campaignEndTime,
 	}
-	// Campaign budget optimization off (#902): the campaign carries no budget and no campaign
-	// bidding (the spec requires bid_strategy only under CBO), and no view_through_conversion_type,
-	// which Reddit documents as needing CBO; each ad group carries its own budget and bidding.
+	// Campaign budget optimization off (#902): the campaign carries no budget, bidding, goal or
+	// flight, and no view_through_conversion_type. Reddit's spec ties each to CBO (start_time is
+	// "Required and only available when is_campaign_budget_optimization is true"), and a campaign
+	// that still carried start_time, end_time and optimization_goal was refused (paused prod create,
+	// 2026-12-29, #1173). Every ad group carries its own instead (buildAdGroupBody).
 	if cboOff {
 		campaignData["is_campaign_budget_optimization"] = false
-		for _, k := range []string{"goal_type", "goal_value", "bid_strategy", "bid_type"} {
+		for _, k := range cboOnlyCampaignFields {
 			delete(campaignData, k)
 		}
-		viewThroughConversionType = ""
 	}
-	if viewThroughConversionType != "" {
+	if viewThroughConversionType != "" && !cboOff {
 		campaignData["view_through_conversion_type"] = viewThroughConversionType
 	}
 	// The campaign spend cap (#902), in micro-units like goal_value. The field name is UNVERIFIED.
@@ -2918,8 +2963,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if campaignBidMicros > 0 {
 		campaignData["bid_value"] = campaignBidMicros
 	}
-	// A conversion campaign carries the conversion pixel it optimizes toward.
-	if conversionPixelID != "" {
+	// The campaign carries the conversion pixel under campaign budget optimization only, as the
+	// spec documents; the ad groups always carry it.
+	if conversionPixelID != "" && !cboOff {
 		campaignData["conversion_pixel_id"] = conversionPixelID
 	}
 	// Dayparting (#549 gap 13) goes on the CAMPAIGN: under campaign budget optimization, which
@@ -3179,6 +3225,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if cboOff {
 			data["goal_type"] = goalType
 			data["goal_value"] = adGroupBudgetMicros.forTargeting(role)
+			// The attribution window the campaign would have carried under CBO. Under CBO the ad
+			// group inherits the campaign's and sends none.
+			if viewThroughConversionType != "" {
+				data["view_through_conversion_type"] = viewThroughConversionType
+			}
 		}
 		return map[string]any{"data": data}
 	}

@@ -15,14 +15,14 @@ import (
 // Every create used to turn campaign budget optimization (CBO) on: the campaign carried
 // is_campaign_budget_optimization true, goal_type and goal_value, and the ad groups no budget.
 // CampaignInput.AdGroupBudgets turns it off: the campaign is created with
-// is_campaign_budget_optimization false and no goal_type, goal_value, bid_strategy or bid_type,
-// and each ad group carries its own goal_type (the create's pacing) and goal_value (micro-units,
+// is_campaign_budget_optimization false and none of cboOnlyCampaignFields, and each ad group
+// carries its own goal_type (the create's pacing) and goal_value (micro-units,
 // encoded like the campaign budget). A split create (#804) budgets its Communities and Keywords
 // ad groups separately; a single ad group takes AdGroup.
 //
 // What CBO off cannot carry, refused before any upstream call (CheckAdGroupBudgetsCompatible):
 //   - an attribution window (#854): Reddit documents the campaign's view_through_conversion_type as
-//     needing CBO, so a CBO-off create sends none and Reddit's own default applies;
+//     needing CBO. The caller's choice is refused; the objective's default goes on each ad group;
 //   - dayparting (#549 gap 13): Reddit documents the campaign schedule only under CBO;
 //   - a target cost or cost cap (#880): the spec defines the campaign's bid_strategy and bid_value
 //     only under CBO.
@@ -35,6 +35,15 @@ import (
 // CampaignInput.SpendCap is the campaign's spend_cap in micro-units. Reddit's reference could not
 // be fetched and nothing in this repository names the field, so the name is UNVERIFIED; the
 // dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED until a paused live create confirms it.
+
+// cboOnlyCampaignFields are the campaign fields left out when campaign budget optimization is off.
+// Reddit's v3 spec (2026-12-29) describes goal_type, goal_value, bid_strategy, bid_type and
+// start_time as used only under CBO; end_time and optimization_goal go with them, because the ad
+// groups carry the flight and the goal (#1173). The pixel and view_through_conversion_type, which
+// the spec limits the same way, are withheld where CreateCampaign adds them.
+var cboOnlyCampaignFields = []string{
+	"goal_type", "goal_value", "bid_strategy", "bid_type", "start_time", "end_time", "optimization_goal",
+}
 
 const (
 	// FieldAdGroupBudgets and FieldSpendCap are the redditConfig keys a refusal names.

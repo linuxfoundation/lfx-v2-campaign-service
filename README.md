@@ -431,7 +431,7 @@ openssl rand -base64 32
 - `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
   its ad group's `optimization_goal`: `CLICKS` (the default when omitted) or
-  `LANDING_PAGE_VISIT`. Only the exact value `true` enables it; anything else
+  `LANDING_PAGE_VISIT` (bid type CPM, no manual bid). Only the exact value `true` enables it; anything else
   fails closed, and a create naming the field (either value) is refused with
   a 400 before any job exists. It is refused with any other objective too.
   Not role-gated. The chart sets it to `"false"`.
@@ -443,8 +443,8 @@ openssl rand -base64 32
   must be their total). Refused with `attributionWindow`, `schedule` or a
   `targetCost`/`costCap` bidding. Only the exact value `true` enables it;
   anything else fails closed, and a create naming the field is refused with a
-  400 before any job exists. Not role-gated. No live create has sent it yet.
-  The chart sets it to `"false"`.
+  400 before any job exists. Not role-gated. Reddit has not accepted a create
+  with it yet (#1173). The chart sets it to `"false"`.
 - `REDDIT_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `redditConfig.spendCap` (#902), sent as the campaign's `spend_cap` in
   micro-units. The Reddit field name is unverified, so keep it off until a

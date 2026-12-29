@@ -1012,6 +1012,8 @@ attributionWindow?: string      — OPTIONAL (#854), objective "conversions" onl
 trafficGoal?: string            — OPTIONAL (#942), objective "traffic" only: "CLICKS" or
                                   "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's and
                                   the ad group's optimization_goal. Omitted = CLICKS, as before.
+                                  LANDING_PAGE_VISIT bids CPM (#1175), so bidding "manual", a cost
+                                  per click, is a **400** with it.
                                   A value that is not a string, null, blank, another value, any
                                   other objective, a case variant of the key, or the field set while
                                   REDDIT_TRAFFIC_GOAL_ENABLED is not "true" (either value) is a
@@ -1025,9 +1027,10 @@ adGroupBudgets?: object         — OPTIONAL (#902), turns campaign budget optim
                                   "| Keywords" ad groups), else {"adGroup": n}. budgetUsd must equal
                                   their total (to the micro-unit) and stays the row's budget. The
                                   campaign is sent is_campaign_budget_optimization false and NO
-                                  goal_type, goal_value, bid_strategy, bid_type or
-                                  view_through_conversion_type; each ad group gets goal_type (from
-                                  budgetType) and goal_value (micro-units). Each amount: > 0, at most
+                                  goal_type, goal_value, bid_strategy, bid_type, start_time,
+                                  end_time, optimization_goal, conversion_pixel_id or
+                                  view_through_conversion_type (#1173); each ad group carries those,
+                                  with goal_type from budgetType and goal_value in micro-units. Each amount: > 0, at most
                                   1,000,000,000, rounds to >= 1 micro-unit, and clears Reddit's $5
                                   daily minimum for the flight on its own. Refused with
                                   attributionWindow, schedule or bidding targetCost/costCap (Reddit

@@ -198,6 +198,9 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 		return plan, err
 	}
 	if reddit.ManualCPCBidSupported(cfg.Objective) {
+		if err := reddit.CheckManualBidTrafficGoal(cfg.TrafficGoal); err != nil {
+			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
+		}
 		return plan, nil
 	}
 	// A manual CPM (awareness) or CPV15 (VIDEO_VIEW_15S) bid (#943) needs per-ad-group budgets,

@@ -61,6 +61,7 @@ func TestCreateCampaign_TrafficGoalRefusedBeforeAnyRequest(t *testing.T) {
 	for _, in := range []CampaignInput{
 		{Objective: "conversions", TrafficGoal: "LANDING_PAGE_VISIT"},
 		{Objective: "traffic", TrafficGoal: "PAGE_VISIT"},
+		{Objective: "traffic", TrafficGoal: "landing_page_visit", ManualCPCBid: 0.75}, // a CPC bid on a CPM goal
 	} {
 		in.EventName, in.Project, in.BudgetUSD = "KubeCon", "cncf", 50
 		in.StartDate, in.EndDate, in.RegistrationURL = "2099-08-01", "2099-08-31", "https://events.example.org/kubecon"
@@ -81,7 +82,7 @@ func TestCreateCampaign_TrafficGoalRefusedBeforeAnyRequest(t *testing.T) {
 // The goal is sent on the campaign and the ad group alike: under campaign budget optimization
 // they must match.
 func TestCreateCampaign_TrafficGoalOnCampaignAndAdGroup(t *testing.T) {
-	for _, tc := range []struct{ goal, want string }{{"", "CLICKS"}, {"landing_page_visit", "LANDING_PAGE_VISIT"}} {
+	for _, tc := range []struct{ goal, want, bidType string }{{"", "CLICKS", "CPC"}, {"landing_page_visit", "LANDING_PAGE_VISIT", "CPM"}} {
 		t.Run(tc.want, func(t *testing.T) {
 			c, bodies, cleanup := newBodyCaptureServers(t)
 			defer cleanup()
@@ -95,8 +96,9 @@ func TestCreateCampaign_TrafficGoalOnCampaignAndAdGroup(t *testing.T) {
 			if campaign["optimization_goal"] != tc.want || adGroup["optimization_goal"] != tc.want {
 				t.Fatalf("optimization_goal campaign=%v ad group=%v, want %s on both", campaign["optimization_goal"], adGroup["optimization_goal"], tc.want)
 			}
-			if campaign["bid_type"] != "CPC" {
-				t.Fatalf("bid_type = %v, want CPC (the goal does not change the traffic bid type)", campaign["bid_type"])
+			// #1175: Reddit takes the landing-page goal only with CPM.
+			if campaign["bid_type"] != tc.bidType || adGroup["bid_type"] != tc.bidType {
+				t.Fatalf("bid_type campaign=%v ad group=%v, want %s on both", campaign["bid_type"], adGroup["bid_type"], tc.bidType)
 			}
 		})
 	}

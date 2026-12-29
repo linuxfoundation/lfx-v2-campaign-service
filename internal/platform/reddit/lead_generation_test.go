@@ -21,6 +21,13 @@ func TestCreateCampaign_LeadGeneration(t *testing.T) {
 	if campaign["objective"] != "LEAD_GENERATION" || campaign["optimization_goal"] != "LEAD" || campaign["bid_type"] != "CPM" {
 		t.Fatalf("campaign objective=%v goal=%v bid_type=%v, want LEAD_GENERATION LEAD CPM", campaign["objective"], campaign["optimization_goal"], campaign["bid_type"])
 	}
+	// #1174: Reddit refuses the campaign without it. Under CBO the ad group inherits it.
+	if campaign["view_through_conversion_type"] != "SEVEN_DAY_CLICKS_ONE_DAY_VIEW" {
+		t.Fatalf("view_through_conversion_type = %v, want SEVEN_DAY_CLICKS_ONE_DAY_VIEW", campaign["view_through_conversion_type"])
+	}
+	if v, has := adGroup["view_through_conversion_type"]; has {
+		t.Fatalf("ad group sent view_through_conversion_type = %v under CBO", v)
+	}
 	if adGroup["optimization_goal"] != "LEAD" {
 		t.Fatalf("ad group optimization_goal = %v, want LEAD", adGroup["optimization_goal"])
 	}
