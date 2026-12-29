@@ -28,8 +28,10 @@ import (
 //     paused prod create that sent MANUAL_BIDDING on a CBO campaign was refused on 2026-12-29.
 //   - ad group bid_value: "Must be between $3.50 and $100 USD when bid_type is CPM".
 //
-// None of it has been exercised against a live account, which is why the dispatcher admits a
-// manual CPM or CPV bid only behind REDDIT_MANUAL_CPM_CPV_ENABLED.
+// Reddit accepted a manual CPV15 bid on a paused prod create on 2026-12-29. It refused the ad group
+// of a manual CPM create on awareness that day, most likely for the optimization goal it then
+// carried (#1191), so manual CPM is not confirmed. The dispatcher admits either only behind
+// REDDIT_MANUAL_CPM_CPV_ENABLED.
 // ---------------------------------------------------------------------------
 
 // The bid types this package sends besides BidTypeCPC.

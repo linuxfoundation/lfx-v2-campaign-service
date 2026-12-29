@@ -34,8 +34,9 @@ import (
 //
 // CampaignInput.SpendCap is the campaign's spend_cap in micro-units. Reddit's v3 spec (2026-12-29)
 // names the field, "Available for non-CBO campaigns and when goal_type is DAILY_SPEND for CBO
-// campaigns", so CheckSpendCapBudget refuses a cap with a lifetime budget under CBO (#1176). No live
-// create has sent it yet; the dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED.
+// campaigns", so CheckSpendCapBudget refuses a cap with a lifetime budget under CBO (#1176).
+// Reddit accepted a cap of 500 on a paused CBO campaign with a daily budget of 10 (2026-12-29); a
+// cap without CBO is not verified live. The dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED.
 
 // cboOnlyCampaignFields are the campaign fields left out when campaign budget optimization is off.
 // Reddit's v3 spec (2026-12-29) describes goal_type, goal_value, bid_strategy, bid_type and

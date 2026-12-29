@@ -1378,8 +1378,8 @@ amount either way. It is refused before any upstream call when it is neither, an
 key like `conversionEvent` (exact key, non-blank string, refused while
 `REDDIT_DAILY_BUDGET_ENABLED` is off, `"lifetime"` included) and records the row's `budget_type`
 by the same resolution, so the budget lever, settings readback and account monitor, which
-already map both goal types, compare against the right quantity. Off until a live create
-confirms Reddit accepts `DAILY_SPEND` on a budget-optimized campaign with an `end_time`.
+already map both goal types, compare against the right quantity. Reddit accepted `DAILY_SPEND` on
+paused budget-optimized campaigns with an `end_time` on 2026-12-29.
 
 ## Placements, platforms and expansion (`placement_targeting.go`, #549 gap 7)
 
