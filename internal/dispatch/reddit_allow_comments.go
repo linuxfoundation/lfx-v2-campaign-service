@@ -14,7 +14,7 @@ import (
 )
 
 // Comments on the authored post (#852): redditConfig.allowComments, sent as the allow_comments of
-// the post this service authors for the ad (image, video or carousel) in place of the fixed false.
+// the post this service authors for the ad (image, video, carousel or text) in place of the fixed false.
 // This file adds the deployment gate and the JSON-type check, and turns a refusal into the
 // synchronous 400 shape ("invalid campaign config: redditConfig.allowComments: ...").
 
@@ -45,7 +45,7 @@ func checkRedditAllowComments(cfg redditConfig) error {
 	}
 	if strings.TrimSpace(cfg.PostURL) != "" {
 		return domain.WrapPreflightRefusal(fmt.Errorf(
-			"%w: redditConfig.%s: applies only to a post this service authors (imageUrl, imageAssetId, a video or a carousel); omit it with postUrl, whose post is not changed",
+			"%w: redditConfig.%s: applies only to a post this service authors (imageUrl, imageAssetId, a video, a carousel or textBody); omit it with postUrl, whose post is not changed",
 			domain.ErrCreateConfigInvalid, fieldAllowComments))
 	}
 	return nil

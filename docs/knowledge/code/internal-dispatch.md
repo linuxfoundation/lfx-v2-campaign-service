@@ -398,7 +398,7 @@ guess, so it keeps nothing.
   every `keywords`, `geoTargets`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets`, `subreddits` and `interests` entry, each `negativeKeywords` text (#901), and `callToAction`,
   `conversionPixelId`, `videoGoal` (`sanitizeSnapshotText`) — `redditSnapshotConfig`, #245. Each
   `carouselCards` entry's `destinationUrl` (`sanitizeSnapshotURL`) and `headline`
-  (`sanitizeSnapshotText`), #661; its `imageAssetId` is kept verbatim.
+  (`sanitizeSnapshotText`), #661; its `imageAssetId` is kept verbatim. `textBody` (`sanitizeSnapshotText`), #1215.
 - `meta.go` — each variant's `ImageURL` (`sanitizeSnapshotURL`) and `PrimaryText`/`Headline`/
   `Description`, every `geoTargets` entry, `pixelId`, `dsaBeneficiary`, `dsaPayor`
   (`sanitizeSnapshotText`) — `metaSnapshotConfig`, #245.

@@ -537,8 +537,8 @@ app:
       value: "false"
 
     # Opts this deployment IN to redditConfig.allowComments (#852), sent as the
-    # allow_comments of the post the service authors for the ad (image, video
-    # or carousel) instead of the fixed false. Not role-gated: it names no
+    # allow_comments of the post the service authors for the ad (image, video,
+    # carousel or text) instead of the fixed false. Not role-gated: it names no
     # account resource. While off, a create naming it (either value) is refused
     # with a 400 before any job exists. Any value other than "true" is treated
     # as off. Comments left on a sponsored post are public: turn it on only
@@ -621,8 +621,8 @@ app:
       value: "false"
 
     # Opts this deployment IN to redditConfig.displayUrl (#856), sent as the
-    # display_url of the post the service authors for the ad (image, video or
-    # carousel): Reddit shows it in place of the destination URL, and it must
+    # display_url of the post the service authors for the ad (image, video,
+    # carousel or text): Reddit shows it in place of the destination URL, and it must
     # be on the destination's domain. Not role-gated: it names no account
     # resource. While off, a create naming it is refused with a 400 before any
     # job exists. Any value other than "true" is treated as off.
@@ -721,6 +721,15 @@ app:
     # 400 before any job exists. Any value other than "true" is treated as
     # off, so a typo fails closed.
     REDDIT_CAROUSEL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.textBody (#1215): one Reddit TEXT
+    # post, a free-form ad with a headline and a plain text body and no media.
+    # Default off: the post shape is from Reddit's published v3 schema and no
+    # live create has sent it, so run a paused create first. While off, a create
+    # naming textBody is refused with a 400 before any job exists. Any value
+    # other than "true" is treated as off, so a typo fails closed.
+    REDDIT_TEXT_ADS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to twitterConfig.geoTargets, languages, keywords,

@@ -1513,7 +1513,7 @@ without CBO (Reddit's v3 spec: "Available for non-CBO campaigns and when `goal_t
 ## Display URL of the authored post (#856)
 
 `CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
-item of the post it authors (image, video or carousel), next to that item's `destination_url`.
+item of the post it authors (image, video, carousel or text), next to that item's `destination_url`.
 Reddit's post schema (`components_schema_post`, `content[].display_url`) says it "shows instead of
 the destination URL" and "must match the destination URL domain". `ValidateDisplayURL`
 (`display_url.go`) requires an absolute http(s) URL with no credentials whose host equals every
@@ -1530,7 +1530,7 @@ checks take their destinations from `DisplayURLDestinations`; the value is cappe
 ## Comments on the authored post (#852)
 
 `CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
-(image, video or carousel), which the create used to fix at `false`. Reddit documents the field
+(image, video, carousel or text), which the create used to fix at `false`. Reddit documents the field
 only as whether comments are allowed on the post; it does not make the post promoted-only (see the
 comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allowComments`
 (`*bool`, `omitempty`) and keeps it behind `REDDIT_ALLOW_COMMENTS_ENABLED`
@@ -1721,6 +1721,21 @@ request; `resolveCarouselCards` mints every card URL late, in order. Outcomes ar
 including the partial result after a campaign refusal; the success step reads "Authored promoted
 carousel post". The dispatcher keeps it behind `REDDIT_CAROUSEL_ENABLED`: see
 [Reddit Carousel Posts](../architecture/reddit-carousel-posts.md).
+
+## Text posts (`CampaignInput.TextBody`, #1215)
+
+When `TextBody` is set and every other creative is empty, Step 1.5 authors a **TEXT** post (`text_post.go`), which Reddit
+calls a free-form ad: `"type":"TEXT"`, the text as `body`, `is_richtext` false, and one content entry with the
+`call_to_action` and the UTM'd `destination_url` but no `media_url`. `validateTextInput` checks, before any request, that
+it is the only creative, that the objective is not `video_views`, and the body (`NormalizeTextBody`: 1 to 40,000
+characters, no control characters other than line breaks and tabs). Outcomes are the video post's, including the partial
+result after a campaign refusal; the success step reads "Authored promoted text post".
+
+`checkRedditTextChoice` (`internal/dispatch/reddit_text_ads.go`) applies the same rules for the synchronous 400, behind
+`REDDIT_TEXT_ADS_ENABLED`, and refuses two or more variants while one ad per variant is on. Not offered: rich text, a
+thumbnail, one text ad per variant. From Reddit's public v3 post schema, never sent live. **Probe before the flag goes
+on:** one paused create, to learn whether Reddit takes a text post without a thumbnail and shows its button and
+destination.
 
 ## One ad group's or one ad's status (`entity_status.go`, cs#900)
 

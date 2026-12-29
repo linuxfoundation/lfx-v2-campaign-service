@@ -56,6 +56,8 @@ var redditUngatedFields = map[string]bool{
 	"videoAssetId": true, "thumbnailAssetId": true,
 	// Carousel cards (#661) name assets of the brief, not resources of the shared ad account.
 	"carouselCards": true,
+	// A text ad's body (#1215) is the caller's own copy.
+	"textBody": true,
 	// Sub-country geolocation ids (#549 gap 11) are Reddit's public geolocation taxonomy.
 	"subCountryGeoTargets": true,
 	// Sub-country exclusions (#865) are ids from the same public geolocation taxonomy.

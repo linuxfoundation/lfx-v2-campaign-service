@@ -150,6 +150,10 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditCarouselShape(config); err != nil {
 		return err
 	}
+	// And a wrong-typed textBody (#1215).
+	if err := checkRedditTextShape(config); err != nil {
+		return err
+	}
 	// BEST-EFFORT decode (PR #332 review): encoding/json fills every field it can past a type
 	// error, so the bid plan runs even when an unrelated field is broken — an invalid bidding is
 	// always the synchronous 400. The asset checks keep their old scope: they run only on a config
@@ -254,6 +258,10 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	}
 	// The carousel post's gate and card rules (#661), likewise on the best-effort decode.
 	if _, err := d.checkRedditCarouselChoice(cfg); err != nil {
+		return err
+	}
+	// The text ad's gate and rules (#1215), likewise.
+	if _, err := checkRedditTextChoice(cfg); err != nil {
 		return err
 	}
 	if decodeErr != nil {
