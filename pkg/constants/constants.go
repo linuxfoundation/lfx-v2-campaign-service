@@ -1234,6 +1234,12 @@ const (
 	// creative is verified against a live ad account: Meta may ask the named partner for permission.
 	EnvMetaPartnershipAdsEnabled = "META_PARTNERSHIP_ADS_ENABLED"
 
+	// EnvMetaCallAdsEnabled opts a deployment IN to metaConfig.callPhoneNumber (#1226): Meta ads on the leads
+	// objective whose button calls that number. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create carrying one is refused with a 400 before any job exists. Off until
+	// the ad set and the creative are verified against a live ad account.
+	EnvMetaCallAdsEnabled = "META_CALL_ADS_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a

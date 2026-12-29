@@ -139,6 +139,10 @@ type metaConfig struct {
 	// not "true". meta.NormalizeLeadForm checks the id shape; the client reads the form before the
 	// first write.
 	LeadFormID string `json:"leadFormId"`
+	// CallPhoneNumber is the number the ads' button calls (#1226), on the leads objective only. Refused by
+	// meta.NormalizeCallAd's and meta.CheckCallTargets' rules, and while META_CALL_ADS_ENABLED is not
+	// "true" (checkMetaCallAd). omitempty keeps the snapshot of a config without it as it was.
+	CallPhoneNumber string `json:"callPhoneNumber,omitempty"`
 	// AdSchedule runs the ad set only on some days and hours in the ad account's time zone (#550,
 	// gap 16), meta.NormalizeAdSchedule's rules: a lifetime budget only. Refused while
 	// META_AD_SCHEDULE_ENABLED is not "true". Null or absent sends nothing.
@@ -1339,6 +1343,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}); err != nil {
 		return nil, notCreated(err)
 	}
+	// The phone call ad gate and its rules (#1226), before any Meta request.
+	if err := checkMetaCallAd(cfg, cfg.Targeting, cfg.AdSets, plan.manual()); err != nil {
+		return nil, notCreated(err)
+	}
 	// What the chosen optimization goal cannot be combined with (#1159), before any Meta request.
 	if err := checkMetaGoalOptions(cfg, cfg.FrequencyCap, cfg.CostCap); err != nil {
 		return nil, notCreated(err)
@@ -1463,6 +1471,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		AttributionSetting: cfg.AttributionSetting,
 		// The Instant Form as the caller sent it; the client checks it again and reads it (#550). Gated above.
 		LeadFormID: cfg.LeadFormID,
+		// The number the ads call; the client checks it again (#1226). Gated above.
+		CallPhoneNumber: cfg.CallPhoneNumber,
 		// The ad schedule; the client checks it again (#550). Gated above.
 		AdSchedule: cfg.AdSchedule,
 		// The campaign spend cap and the ad set's brand-safety block; the client checks both again
@@ -2563,6 +2573,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	}); err != nil {
 		return err
 	}
+	// The phone call ad (#1226), on the targeting and the ad sets decoded above.
+	if err := checkMetaCallAd(cfg, t, cfg.AdSets, plan.manual()); err != nil {
+		return err
+	}
 	// What the chosen optimization goal cannot be combined with (#1159), on the caps decoded above.
 	if err := checkMetaGoalOptions(cfg, fc, costCap); err != nil {
 		return err
@@ -2588,9 +2602,9 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 }
 
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
-// and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form and creative
+// and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form, phone number (#1226) and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost", "boostInstagramMedia", "partnerPageId", "partnerInstagramUserId"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "callPhoneNumber", "format", "boostPost", "boostInstagramMedia", "partnerPageId", "partnerInstagramUserId"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an
@@ -2816,6 +2830,10 @@ func metaBidPlan(cfg metaConfig) (bidPlan, error) {
 	// An instant-form lead ad set optimizes for LEAD_GENERATION, not link clicks (#550, gap 8).
 	if strings.TrimSpace(cfg.LeadFormID) != "" {
 		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which an Instant Form lead ad (leadFormId) cannot carry; use automatic bidding")
+	}
+	// Nor does a phone call ad set (#1226).
+	if strings.TrimSpace(cfg.CallPhoneNumber) != "" {
+		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which a phone call ad (callPhoneNumber) cannot carry; use automatic bidding")
 	}
 	// Nor does a website leads ad set, which optimizes for the conversion event (#1134) or the custom
 	// conversion (#1139).

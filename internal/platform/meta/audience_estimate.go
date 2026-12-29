@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -62,6 +63,7 @@ type AudienceEstimateQuery struct {
 	goal           string
 	promotedObject map[string]any
 	holdOS         bool
+	callNumber     string
 }
 
 // PrepareAudienceEstimate checks the parts of in that decide the ad set's audience, optimization goal
@@ -99,6 +101,13 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	}
 	if r.leadFormID != "" {
 		params, q.promotedObject = leadFormObjectiveParams, map[string]any{"page_id": pageID}
+	}
+	if q.callNumber, err = NormalizeCallAd(in); err != nil {
+		return nil, err
+	}
+	if q.callNumber != "" {
+		params, q.promotedObject = callObjectiveParams, map[string]any{"page_id": pageID}
+		callPlacementTargeting(q.placements)
 	}
 	event, err := NormalizeConversionEvent(objective, in.ConversionEvent)
 	if err != nil {
@@ -145,6 +154,12 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	if r.geoCountries, _, _, err = resolveGeoCountries(in.GeoTargets, r.audience); err != nil {
 		return nil, err
 	}
+	if err := CheckCallTargets(q.callNumber, in.GeoTargets, r.audience); err != nil {
+		return nil, err
+	}
+	if q.callNumber != "" {
+		r.audience = callTargeting(r.audience)
+	}
 	return q, nil
 }
 
@@ -156,7 +171,11 @@ func (c *Client) EstimateAudience(ctx context.Context, q *AudienceEstimateQuery)
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, err
 	}
-	if _, _, err := c.checkTargetingReads(ctx, accountID, q.reads); err != nil {
+	geoParents, _, err := c.checkTargetingReads(ctx, accountID, q.reads)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkCallCountry(q.callNumber, slices.Concat(q.reads.geoCountries, geoParents)); err != nil {
 		return nil, err
 	}
 	params := url.Values{"fields": {audienceEstimateFields}, "optimization_goal": {q.goal}}

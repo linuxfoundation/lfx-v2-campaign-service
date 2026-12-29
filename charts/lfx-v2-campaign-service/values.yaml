@@ -1565,6 +1565,15 @@ app:
     META_DYNAMIC_CREATIVE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.callPhoneNumber (#1226): Meta ads
+    # on the leads objective whose button calls that number. Off by default
+    # until the PHONE_CALL ad set and the creative are verified against a live
+    # ad account; set exactly "true" in lfx-v2-argocd. While off, a create
+    # carrying one is refused with a 400 before any job exists. Any value other
+    # than "true" is off.
+    META_CALL_ADS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
     # custom audiences to include and exclude, and the Advantage+ audience
     # flag on the Meta ad set. A per-deployment opt-in, off by default, because

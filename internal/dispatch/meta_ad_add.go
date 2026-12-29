@@ -110,6 +110,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 		PartnerInstagramUserID: snap.PartnerInstagramUserID,
 
 		LeadFormID:         snap.LeadFormID,
+		CallPhoneNumber:    snap.CallPhoneNumber,
 		CallToAction:       snap.CallToAction,
 		CreativeEnrollment: metaCreativeEnrollment(snap),
 	})
@@ -263,8 +264,8 @@ func checkMetaAdAddGoal(campaign *model.Campaign, adSetID string, variant meta.A
 
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
-// a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a custom
-// conversion, a partner or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
+// a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a phone
+// number, a custom conversion, a partner or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
 // off now.
 //
 // update-campaign can replace the snapshot, so what the row's result also records (the format, the
@@ -290,11 +291,14 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 			return snap, metaAdAddUnfit("this is a carousel campaign, whose one ad holds every card; add the ad in Meta Ads Manager", err)
 		}
 	}
-	if _, ok := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.ConversionEvent, snap.CustomConversionID); !ok {
+	if _, ok := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.CallPhoneNumber, snap.ConversionEvent, snap.CustomConversionID); !ok {
 		return snap, metaAdAddUnfit("the campaign's recorded objective is not one this service creates; add the ad in Meta Ads Manager", nil)
 	}
 	if recorded := strings.TrimSpace(result.LeadFormID); recorded != "" && recorded != strings.TrimSpace(snap.LeadFormID) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration does not name the lead form its ads were created with; add the ad in Meta Ads Manager", nil)
+	}
+	if strings.TrimSpace(result.CallPhoneNumber) != strings.TrimSpace(snap.CallPhoneNumber) {
+		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same phone number; add the ad in Meta Ads Manager", nil)
 	}
 	if strings.TrimSpace(result.CustomConversionID) != strings.TrimSpace(snap.CustomConversionID) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same custom conversion; add the ad in Meta Ads Manager", nil)
@@ -316,6 +320,7 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	}{
 		{strings.TrimSpace(snap.CallToAction) != "", "a chosen button", constants.EnvMetaCallToActionEnabled},
 		{strings.TrimSpace(snap.LeadFormID) != "", "a lead form", constants.EnvMetaLeadFormsEnabled},
+		{strings.TrimSpace(snap.CallPhoneNumber) != "", "a phone number", constants.EnvMetaCallAdsEnabled},
 		{snap.AdvantageCreative, "Advantage+ creative", constants.EnvMetaAdvantageCreativeEnabled},
 		{strings.TrimSpace(snap.PartnerPageID+snap.PartnerInstagramUserID) != "", "a partner", constants.EnvMetaPartnershipAdsEnabled},
 	} {
@@ -329,7 +334,7 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 // checkMetaAdAddObjective refuses a campaign Meta reports with another objective than the snapshot's,
 // whose creative settings would then not be this campaign's.
 func checkMetaAdAddObjective(settings *meta.CampaignSettings, snap metaConfig) error {
-	want, _ := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.ConversionEvent, snap.CustomConversionID)
+	want, _ := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.CallPhoneNumber, snap.ConversionEvent, snap.CustomConversionID)
 	if settings.Objective == nil || *settings.Objective == "" {
 		return metaAdAddUnfit("Meta did not report the campaign's objective, so a new ad cannot be matched to it", nil)
 	}

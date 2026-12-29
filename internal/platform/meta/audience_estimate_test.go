@@ -126,9 +126,14 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 		"custom conversion on conversions": func(in *CampaignInput) { in.Objective, in.CustomConversionID = "conversions", " 7788 " },
 		"custom conversion on leads":       func(in *CampaignInput) { in.Objective, in.CustomConversionID = "leads", "7788" },
 		"lead form":                        func(in *CampaignInput) { in.Objective, in.LeadFormID = "leads", "555" },
-		"optimization goal":                func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
-		"traffic reach":                    func(in *CampaignInput) { in.OptimizationGoal = "REACH" },
-		"ad recall":                        func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "awareness", "AD_RECALL_LIFT" },
+		"phone call":                       func(in *CampaignInput) { in.Objective, in.CallPhoneNumber = "leads", "+14155550100" },
+		"phone call in Stories and Reels": func(in *CampaignInput) {
+			in.Objective, in.CallPhoneNumber, in.Targeting = "leads", "+14155550100", &AudienceTargeting{AgeMin: &age}
+			in.Placements = Placement{Stories: &on, Reels: &on}
+		},
+		"optimization goal": func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
+		"traffic reach":     func(in *CampaignInput) { in.OptimizationGoal = "REACH" },
+		"ad recall":         func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "awareness", "AD_RECALL_LIFT" },
 		"quality lead": func(in *CampaignInput) {
 			in.Objective, in.LeadFormID, in.OptimizationGoal = "leads", "555", "QUALITY_LEAD"
 		},
@@ -233,6 +238,8 @@ func TestPrepareAudienceEstimate_RefusesInTheCreatesWords(t *testing.T) {
 		"age":                          func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AgeMin: &young} },
 		"conversions no pixel":         func(in *CampaignInput) { in.Objective = "conversions" },
 		"website leads no pixel":       func(in *CampaignInput) { in.Objective, in.ConversionEvent = "leads", "LEAD" },
+		"phone call on traffic":        func(in *CampaignInput) { in.CallPhoneNumber = "+14155550100" },
+		"phone call abroad":            func(in *CampaignInput) { in.Objective, in.CallPhoneNumber = "leads", "+4930123456" },
 		"custom conversion on traffic": func(in *CampaignInput) { in.CustomConversionID = "7788" },
 		"custom conversion and a pixel": func(in *CampaignInput) {
 			in.Objective, in.CustomConversionID, in.PixelID = "conversions", "7788", "4242"

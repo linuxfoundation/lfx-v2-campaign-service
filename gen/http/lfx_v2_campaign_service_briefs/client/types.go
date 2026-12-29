@@ -13585,8 +13585,8 @@ type CampaignCreateInputRequestBody struct {
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
-	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only with redditConfig.adGroupBudgets (#881, so
+	// (leads without leadFormId, callPhoneNumber, conversionEvent or
+	// customConversionId); Reddit only with redditConfig.adGroupBudgets (#881, so
 	// REDDIT_ADGROUP_BUDGETS_ENABLED must be "true") and for the traffic objective
 	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
 	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and

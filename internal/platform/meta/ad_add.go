@@ -42,7 +42,7 @@ func WithSingleImageUpload() Option {
 // AdAddInput is one new ad for an existing ad set.
 type AdAddInput struct {
 	// Campaign holds the settings the create applied to every creative: EventName, EventSlug,
-	// RegistrationURL, HSToken, Objective, Placements, InstagramUserID, LeadFormID, CallToAction and
+	// RegistrationURL, HSToken, Objective, Placements, InstagramUserID, LeadFormID, CallPhoneNumber, CallToAction and
 	// CreativeEnrollment. The rest is ignored.
 	Campaign CampaignInput
 	Variant  AdVariant
@@ -91,15 +91,19 @@ func (e *AdAddError) Error() string {
 }
 
 // CampaignObjectiveOf is the ODAX objective the create gives a campaign of objective (as the config
-// carries it), with or without an Instant Form, a conversion event or a custom conversion. ok is false
+// carries it), with or without an Instant Form, a phone number, a conversion event or a custom
+// conversion. ok is false
 // for an objective the create refuses.
-func CampaignObjectiveOf(objective, leadFormID, conversionEvent, customConversionID string) (odax string, ok bool) {
+func CampaignObjectiveOf(objective, leadFormID, callPhoneNumber, conversionEvent, customConversionID string) (odax string, ok bool) {
 	p, ok := objectiveParams[defaultObjective(strings.ToLower(strings.TrimSpace(objective)))]
 	if !ok {
 		return "", false
 	}
 	if strings.TrimSpace(leadFormID) != "" {
 		return leadFormObjectiveParams.CampaignObjective, true
+	}
+	if strings.TrimSpace(callPhoneNumber) != "" {
+		return callObjectiveParams.CampaignObjective, true
 	}
 	if IsWebsiteLeads(objective, conversionEvent, customConversionID) {
 		return websiteLeadObjectiveParams.CampaignObjective, true
@@ -157,8 +161,14 @@ func NormalizeAdAddCampaign(in CampaignInput) (CampaignInput, error) {
 			return unfit(err)
 		}
 	}
-	if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
+	if in.CallPhoneNumber, err = NormalizeCallAd(in); err != nil {
 		return unfit(err)
+	}
+	// A phone call ad's button is its own, and its result must pass this function again (AddAd).
+	if in.CallPhoneNumber == "" {
+		if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
+			return unfit(err)
+		}
 	}
 	if in.CreativeEnrollment, err = NormalizeCreativeEnrollment(in.CreativeEnrollment); err != nil {
 		return unfit(err)

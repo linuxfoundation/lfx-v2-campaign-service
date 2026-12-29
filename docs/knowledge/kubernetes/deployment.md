@@ -328,6 +328,11 @@ before any job exists. See
 `metaConfig.partnerPageId` and `partnerInstagramUserId`, a partner named on every creative. Both also need
 `global_marketing_ops`.
 
+`META_CALL_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1226): it opts a cluster in to
+`metaConfig.callPhoneNumber`, ads on the leads objective whose button calls that number. Off, a create carrying
+one is refused with a 400 before any job exists. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_STORY_IMAGE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1167): it opts a cluster in to
 `metaConfig.variants[].storyImageAssetId` and `storyImageUrl`, a second image shown in Stories. Off, a create
 carrying either is refused with a 400 before any job exists. See
