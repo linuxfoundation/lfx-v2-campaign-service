@@ -64,6 +64,46 @@ func TestMeta_ReadMetrics_Extended(t *testing.T) {
 	}
 }
 
+// ThruPlays (#1201) come from a list whose action type Meta does not name, so only a list of exactly one
+// readable entry is reported. "-" is absent.
+func TestMeta_ReadMetrics_ThruPlays(t *testing.T) {
+	entry := func(v string) string { return `{"action_type":"video_view","value":` + v + `}` }
+	for _, tc := range []struct{ name, flag, field, want string }{
+		{"one entry", "true", `[` + entry(`"22"`) + `]`, "22"},
+		{"a zero entry", "true", `[` + entry(`"0"`) + `]`, "0"},
+		{"two types", "true", `[` + entry(`"22"`) + `,{"action_type":"other","value":"5"}]`, "-"},
+		{"empty list", "true", `[]`, "-"},
+		{"null", "true", `null`, "-"},
+		{"not a list", "true", `"22"`, "-"},
+		{"a null entry", "true", `[null]`, "-"},
+		{"no action type", "true", `[{"value":"22"}]`, "-"},
+		{"fractional", "true", `[` + entry(`"1.5"`) + `]`, "-"},
+		{"negative", "true", `[` + entry(`"-1"`) + `]`, "-"},
+		{"a number, not a string", "true", `[` + entry(`22`) + `]`, "-"},
+		{"flag off", "false", `[` + entry(`"22"`) + `]`, "-"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvMetaExtendedMetricsEnabled, tc.flag)
+			d, queries := metaInsightsServer(t, `{"data":[{"impressions":"1000","clicks":"40","spend":"25.00","reach":"400","video_thruplay_watched_actions":`+tc.field+`}]}`)
+			m, err := d.ReadMetrics(context.Background(), "proj", model.ProviderMetaAds, metaCampaignWithEvent(""), model.MetricsWindowLast30Days)
+			if err != nil {
+				t.Fatalf("ReadMetrics: %v", err)
+			}
+			b, _ := json.Marshal(m.ThruPlays)
+			if got := strings.Replace(string(b), "null", "-", 1); got != tc.want {
+				t.Errorf("thruplays = %s, want %s", got, tc.want)
+			}
+			if tc.flag == "true" && (m.Reach == nil || *m.Reach != 400) {
+				t.Errorf("reach = %v, want 400: an unreadable ThruPlay list must not cost the rest", m.Reach)
+			}
+			q := queries()
+			if len(q) != 1 || strings.Contains(q[0], "video_thruplay_watched_actions") != (tc.flag == "true") {
+				t.Errorf("queries = %v", q)
+			}
+		})
+	}
+}
+
 // A repeated key is refused, not resolved last-wins: it could publish a measured 0 leads.
 func TestMeta_ReadMetrics_ExtendedRefusesARepeatedKey(t *testing.T) {
 	t.Setenv(constants.EnvMetaExtendedMetricsEnabled, "true")

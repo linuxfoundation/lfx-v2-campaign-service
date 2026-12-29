@@ -992,6 +992,9 @@ type CampaignMetrics struct {
 	// LandingPageViews is Meta only (#987), while META_EXTENDED_METRICS_ENABLED is "true": Meta's
 	// landing_page_view action. nil when Meta lists none, which also happens without a pixel.
 	LandingPageViews *int64
+	// ThruPlays is Meta only (#1201), under the same flag: Meta's video_thruplay_watched_actions. nil when
+	// Meta lists none, which also happens for ads without a video, or when the list is not one entry.
+	ThruPlays *int64
 	// Meta also sets Leads (#987, same flag): on-Facebook leads of a campaign created with an instant
 	// form, where 0 is a measured zero in a window with delivery.
 	//

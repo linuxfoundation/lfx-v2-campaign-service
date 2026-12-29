@@ -1785,10 +1785,11 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 		CostMicros:        m.CostMicros,
 		Ctr:               m.Ctr,
 		ConversionsStatus: model.ConversionsUnavailable,
-		// #987; nil unless META_EXTENDED_METRICS_ENABLED is "true".
+		// #987, #1201; nil unless META_EXTENDED_METRICS_ENABLED is "true".
 		Reach:            m.Reach,
 		Frequency:        m.Frequency,
 		LandingPageViews: m.LandingPageViews,
+		ThruPlays:        m.ThruPlays,
 	}
 	if actionType != "" {
 		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero

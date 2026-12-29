@@ -1347,6 +1347,12 @@ type GetCampaignMetricsResponseBody struct {
 	// Meta lists none, which also happens when the page has no pixel, and on every
 	// other channel — never a measured 0.
 	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads only (#1201, while META_EXTENDED_METRICS_ENABLED is "true"):
+	// ThruPlays over the window (Insights video_thruplay_watched_actions), plays
+	// of the video to its end or for at least 15 seconds. ABSENT when Meta lists
+	// none, which also happens when the ads have no video, when its list is not a
+	// single count, and on every other channel — never a measured 0.
+	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -11604,6 +11610,12 @@ type CampaignMetricsResponseBody struct {
 	// Meta lists none, which also happens when the page has no pixel, and on every
 	// other channel — never a measured 0.
 	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads only (#1201, while META_EXTENDED_METRICS_ENABLED is "true"):
+	// ThruPlays over the window (Insights video_thruplay_watched_actions), plays
+	// of the video to its end or for at least 15 seconds. ABSENT when Meta lists
+	// none, which also happens when the ads have no video, when its list is not a
+	// single count, and on every other channel — never a measured 0.
+	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -14666,6 +14678,7 @@ func NewGetCampaignMetricsResponseBody(res *lfxv2campaignservicebriefs.CampaignM
 		Leads:                  res.Leads,
 		LeadFormOpens:          res.LeadFormOpens,
 		LandingPageViews:       res.LandingPageViews,
+		Thruplays:              res.Thruplays,
 		Reach:                  res.Reach,
 		Frequency:              res.Frequency,
 		EngagedClicks:          res.EngagedClicks,

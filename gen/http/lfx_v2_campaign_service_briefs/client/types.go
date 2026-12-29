@@ -1347,6 +1347,12 @@ type GetCampaignMetricsResponseBody struct {
 	// Meta lists none, which also happens when the page has no pixel, and on every
 	// other channel — never a measured 0.
 	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads only (#1201, while META_EXTENDED_METRICS_ENABLED is "true"):
+	// ThruPlays over the window (Insights video_thruplay_watched_actions), plays
+	// of the video to its end or for at least 15 seconds. ABSENT when Meta lists
+	// none, which also happens when the ads have no video, when its list is not a
+	// single count, and on every other channel — never a measured 0.
+	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -11604,6 +11610,12 @@ type CampaignMetricsResponseBody struct {
 	// Meta lists none, which also happens when the page has no pixel, and on every
 	// other channel — never a measured 0.
 	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads only (#1201, while META_EXTENDED_METRICS_ENABLED is "true"):
+	// ThruPlays over the window (Insights video_thruplay_watched_actions), plays
+	// of the video to its end or for at least 15 seconds. ABSENT when Meta lists
+	// none, which also happens when the ads have no video, when its list is not a
+	// single count, and on every other channel — never a measured 0.
+	Thruplays *int64 `form:"thruplays,omitempty" json:"thruplays,omitempty" xml:"thruplays,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
 	// estimate for the campaign over the window, ABSENT when it had no delivery.
 	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
@@ -16919,6 +16931,7 @@ func NewGetCampaignMetricsCampaignMetricsOK(body *GetCampaignMetricsResponseBody
 		Leads:                  body.Leads,
 		LeadFormOpens:          body.LeadFormOpens,
 		LandingPageViews:       body.LandingPageViews,
+		Thruplays:              body.Thruplays,
 		Reach:                  body.Reach,
 		Frequency:              body.Frequency,
 		EngagedClicks:          body.EngagedClicks,
@@ -26441,6 +26454,11 @@ func ValidateGetCampaignMetricsResponseBody(body *GetCampaignMetricsResponseBody
 	if body.LandingPageViews != nil {
 		if *body.LandingPageViews < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_views", *body.LandingPageViews, 0, true))
+		}
+	}
+	if body.Thruplays != nil {
+		if *body.Thruplays < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.thruplays", *body.Thruplays, 0, true))
 		}
 	}
 	if body.Reach != nil {
@@ -39009,6 +39027,11 @@ func ValidateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_views", *body.LandingPageViews, 0, true))
 		}
 	}
+	if body.Thruplays != nil {
+		if *body.Thruplays < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.thruplays", *body.Thruplays, 0, true))
+		}
+	}
 	if body.Reach != nil {
 		if *body.Reach < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
@@ -39115,6 +39138,11 @@ func validateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody, path
 	if body.LandingPageViews != nil {
 		if *body.LandingPageViews < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".landing_page_views", *body.LandingPageViews, 0, true))
+		}
+	}
+	if body.Thruplays != nil {
+		if *body.Thruplays < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".thruplays", *body.Thruplays, 0, true))
 		}
 	}
 	if body.Reach != nil {
