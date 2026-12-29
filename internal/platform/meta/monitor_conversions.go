@@ -37,7 +37,8 @@ func adSetResultAction(goal, promoted json.RawMessage) (action string, wants boo
 	case "OFFSITE_CONVERSIONS", "VALUE":
 	case OptimizationLinkClicks, OptimizationLandingPageViews, OptimizationReach, OptimizationImpressions,
 		OptimizationAdRecallLift, OptimizationThruPlay, "POST_ENGAGEMENT", "PAGE_LIKES", "ENGAGED_USERS",
-		"EVENT_RESPONSES", "PROFILE_VISIT", "VISIT_INSTAGRAM_PROFILE", "PROFILE_AND_PAGE_ENGAGEMENT", "REMINDERS_SET":
+		"EVENT_RESPONSES", "PROFILE_VISIT", "VISIT_INSTAGRAM_PROFILE", "PROFILE_AND_PAGE_ENGAGEMENT", "REMINDERS_SET",
+		"ENGAGED_PAGE_VIEWS", "CLICKS", "NONE": // the last two are read-only values of old ad sets
 		return "", false
 	default:
 		// Unreadable, or a result not counted here (installs, purchases in a chat, calls, or a goal Meta
