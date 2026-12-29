@@ -28,14 +28,14 @@ type adSetResultWire struct {
 // adSetResultAction is the Insights action_type that counts the result an ad set is optimized for.
 // wants is false for a goal that is not a conversion (clicks, reach, ...). wants with an empty
 // action is a conversion this client cannot name: an event outside conversionActionTypes, a custom
-// pixel rule or event string, or a value it cannot read.
+// pixel rule or event string, an app or offline event, or a value it cannot read.
 func adSetResultAction(goal, promoted json.RawMessage) (action string, wants bool) {
 	switch g := rawString(goal); g {
 	case "LEAD_GENERATION", "QUALITY_LEAD":
 		return actionOnFacebookLead, true
 	case "OFFSITE_CONVERSIONS", "VALUE":
-	case "":
-		return "", true // unreadable: it may be a conversion
+	case "", "APP_INSTALLS_AND_OFFSITE_CONVERSIONS":
+		return "", true // unreadable, or a conversion counted together with installs
 	default:
 		return "", false
 	}
@@ -44,6 +44,8 @@ func adSetResultAction(goal, promoted json.RawMessage) (action string, wants boo
 		CustomEventType    json.RawMessage `json:"custom_event_type"`
 		CustomEventStr     json.RawMessage `json:"custom_event_str"`
 		PixelRule          json.RawMessage `json:"pixel_rule"`
+		ApplicationID      json.RawMessage `json:"application_id"`
+		OfflineDataSetID   json.RawMessage `json:"offline_conversion_data_set_id"`
 	}
 	if len(promoted) == 0 || json.Unmarshal(promoted, &po) != nil {
 		return "", true
@@ -54,7 +56,9 @@ func adSetResultAction(goal, promoted json.RawMessage) (action string, wants boo
 		action, _ = CustomConversionActionType(rawString(po.CustomConversionID))
 		return action, true
 	}
-	if len(po.CustomEventStr) > 0 || len(po.PixelRule) > 0 {
+	// The mapped actions count website pixel events, so an app's or an offline data set's event would
+	// read as a false zero.
+	if len(po.CustomEventStr) > 0 || len(po.PixelRule) > 0 || len(po.ApplicationID) > 0 || len(po.OfflineDataSetID) > 0 {
 		return "", true
 	}
 	action, _ = ConversionActionType(rawString(po.CustomEventType))

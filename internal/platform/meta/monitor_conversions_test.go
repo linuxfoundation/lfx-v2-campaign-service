@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -27,6 +28,9 @@ func TestAdSetResultAction(t *testing.T) {
 		{"instant form", `"LEAD_GENERATION"`, `{"page_id":"5"}`, actionOnFacebookLead, true},
 		{"custom event", `"OFFSITE_CONVERSIONS"`, `{"custom_event_type":"OTHER","custom_event_str":"x"}`, "", true},
 		{"pixel rule", `"OFFSITE_CONVERSIONS"`, `{"custom_event_type":"LEAD","pixel_rule":"{}"}`, "", true},
+		{"app event", `"OFFSITE_CONVERSIONS"`, `{"application_id":"9","object_store_url":"https://x","custom_event_type":"PURCHASE"}`, "", true},
+		{"offline event", `"OFFSITE_CONVERSIONS"`, `{"offline_conversion_data_set_id":"9","custom_event_type":"PURCHASE"}`, "", true},
+		{"installs and conversions", `"APP_INSTALLS_AND_OFFSITE_CONVERSIONS"`, leadPixel, "", true},
 		{"unmapped event", `"OFFSITE_CONVERSIONS"`, `{"custom_event_type":"ADD_TO_CART"}`, "", true},
 		{"no promoted object", `"OFFSITE_CONVERSIONS"`, ``, "", true},
 		{"null goal", `null`, ``, "", true},
@@ -41,11 +45,14 @@ func TestAdSetResultAction(t *testing.T) {
 }
 
 // conversionsServer answers the ad sets and Insights reads with the given pages, chained by cursor.
-func conversionsServer(t *testing.T, adSets, insights []string) (*Client, *[]string) {
+func conversionsServer(t *testing.T, adSets, insights []string) (*Client, func() []string) {
 	t.Helper()
+	var mu sync.Mutex
 	var calls []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		calls = append(calls, r.URL.String())
+		mu.Unlock()
 		pages := adSets
 		if strings.HasSuffix(r.URL.Path, "/insights") {
 			pages = insights
@@ -62,7 +69,11 @@ func conversionsServer(t *testing.T, adSets, insights []string) (*Client, *[]str
 		_, _ = fmt.Fprintf(w, `{"data":[%s],"paging":%s}`, pages[i], paging)
 	}))
 	t.Cleanup(srv.Close)
-	return NewClient(Credentials{AccessToken: "t"}, AccountConfig{AccountID: "act_777"}, WithBaseURL(srv.URL)), &calls
+	return NewClient(Credentials{AccessToken: "t"}, AccountConfig{AccountID: "act_777"}, WithBaseURL(srv.URL)), func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), calls...)
+	}
 }
 
 func resultAdSet(id, campaign, goal, promoted string) string {
@@ -96,16 +107,16 @@ func TestReadAccountConversions_CountsEachCampaignsOwnResult(t *testing.T) {
 	if want := map[string]float64{"1": 3, "3": 7, "6": 0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	if len(*calls) != 4 || !strings.Contains((*calls)[2], "level=campaign&fields=campaign_id,actions&time_range=%7B%22since%22%3A%222026-12-01%22%2C%22until%22%3A%222026-12-29%22%7D") {
-		t.Fatalf("calls = %q", *calls)
+	if got := calls(); len(got) != 4 || !strings.Contains(got[2], "level=campaign&fields=campaign_id,actions&time_range=%7B%22since%22%3A%222026-12-01%22%2C%22until%22%3A%222026-12-29%22%7D") {
+		t.Fatalf("calls = %q", got)
 	}
 }
 
 func TestReadAccountConversions_SkipsInsightsWithNothingToCount(t *testing.T) {
 	c, calls := conversionsServer(t, []string{resultAdSet("41", "4", "LINK_CLICKS", `{}`)}, nil)
 	got, err := c.ReadAccountConversions(context.Background(), "act_777", "2026-12-01", "2026-12-29")
-	if err != nil || len(got) != 0 || len(*calls) != 1 {
-		t.Fatalf("got %v, %v after %d calls", got, err, len(*calls))
+	if err != nil || len(got) != 0 || len(calls()) != 1 {
+		t.Fatalf("got %v, %v after %d calls", got, err, len(calls()))
 	}
 }
 

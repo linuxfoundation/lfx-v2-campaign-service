@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestMeta_AccountMonitor_Conversions(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvMetaMonitorConversionsEnabled, tc.flag)
-			var deliveryRange, countRange string
+			var deliveryRange, countRange atomic.Value
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				fields := r.URL.Query().Get("fields")
@@ -82,11 +83,11 @@ func TestMeta_AccountMonitor_Conversions(t *testing.T) {
 						`{"id":"22","campaign_id":"222","account_id":"777","optimization_goal":"LINK_CLICKS"},` +
 						`{"id":"33","campaign_id":"333","account_id":"777","optimization_goal":"LEAD_GENERATION"}],"paging":{}}`))
 				case strings.HasSuffix(r.URL.Path, "/insights") && strings.Contains(fields, "actions"):
-					countRange = r.URL.Query().Get("time_range")
+					countRange.Store(r.URL.Query().Get("time_range"))
 					_, _ = w.Write([]byte(`{"data":[{"campaign_id":"111","actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"4"}]},` +
 						`{"campaign_id":"333","actions":[{"action_type":"onsite_conversion.lead_grouped","value":"6"}]}],"paging":{}}`))
 				case strings.HasSuffix(r.URL.Path, "/insights"):
-					deliveryRange = r.URL.Query().Get("time_range")
+					deliveryRange.Store(r.URL.Query().Get("time_range"))
 					_, _ = w.Write([]byte(`{"data":[{"campaign_id":"111","impressions":"10","clicks":"1","spend":"5"}],"paging":{}}`))
 				default: // the account currency read
 					_, _ = w.Write([]byte(`{"currency":"USD","id":"act_777"}`))
@@ -110,8 +111,8 @@ func TestMeta_AccountMonitor_Conversions(t *testing.T) {
 			if a == nil || *a != 4 || b != nil || total == nil || *total != 10 {
 				t.Fatalf("conversions = %v, %v, total %v; want 4, none, 10", a, b, total)
 			}
-			if countRange == "" || countRange != deliveryRange {
-				t.Fatalf("counted over %q, spend covers %q", countRange, deliveryRange)
+			if got, want := countRange.Load(), deliveryRange.Load(); got == nil || got == "" || got != want {
+				t.Fatalf("counted over %v, spend covers %v", got, want)
 			}
 		})
 	}
