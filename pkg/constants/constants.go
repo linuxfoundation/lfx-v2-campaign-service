@@ -145,8 +145,9 @@ const (
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 
 	// EnvMetaExtendedMetricsEnabled opts a deployment IN to the extended Meta metrics read (#987): the
-	// same Insights request also asks for reach, frequency, actions and video_thruplay_watched_actions (#1201), reported as
-	// reach, frequency, landing_page_views, thruplays and, for a campaign created with an instant form, leads. Only the exact value
+	// same Insights request also asks for reach, frequency, actions, video_thruplay_watched_actions (#1201), results and
+	// cost_per_result (#1204), reported as reach, frequency, landing_page_views, thruplays, results, result_indicator,
+	// cost_per_result_micros and, for a campaign created with an instant form, leads. Only the exact value
 	// "true" enables it; anything else keeps the request and response as before. Read-only, but the
 	// action types have not been read against a live account.
 	EnvMetaExtendedMetricsEnabled = "META_EXTENDED_METRICS_ENABLED"

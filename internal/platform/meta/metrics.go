@@ -83,13 +83,19 @@ type CampaignMetrics struct {
 	// ThruPlays (#1201) is set on the same terms, and is nil when Meta lists none, which it does both for
 	// none and for ads without a video.
 	ThruPlays *int64 `json:"thruPlays,omitempty"`
+	// Results is what Ads Manager calls the campaign's results (#1204), ResultIndicator what they count
+	// ("actions:link_click") and CostPerResultMicros what one cost, in CostMicros' unit. Set on the same
+	// terms, and nil and "" when Meta gives no single count, as for a campaign with none (soleResult).
+	Results             *int64 `json:"results,omitempty"`
+	ResultIndicator     string `json:"resultIndicator,omitempty"`
+	CostPerResultMicros *int64 `json:"costPerResultMicros,omitempty"`
 }
 
 // MetricsOptions are the optional parts of a campaign metrics read.
 type MetricsOptions struct {
 	// ConversionActionType, when set, is counted into Conversions (ConversionActionType).
 	ConversionActionType string
-	// Extended also reads reach, frequency, ThruPlays and the landing page view and on-Facebook lead actions.
+	// Extended also reads reach, frequency, ThruPlays, the results and their cost, and the landing page view and on-Facebook lead actions.
 	Extended bool
 }
 
@@ -131,6 +137,9 @@ type insightsResponse struct {
 		Frequency json.RawMessage `json:"frequency"`
 		// ThruPlays is an AdsActionStats list like Actions, on the same request.
 		ThruPlays json.RawMessage `json:"video_thruplay_watched_actions"`
+		// Results and CostPerResult are AdsInsightsResult lists (resultStat), on the same request.
+		Results       json.RawMessage `json:"results"`
+		CostPerResult json.RawMessage `json:"cost_per_result"`
 	} `json:"data"`
 }
 
@@ -246,6 +255,58 @@ func extendedMetrics(m *CampaignMetrics, reach, frequency, actions, thruPlays js
 	}
 }
 
+// resultStat is one AdsInsightsResult entry. Meta's reference does not describe the type; the shape is
+// from a read of the LF ad account on 2026-12-29 (v25.0, #1204). Values is absent for a campaign with no
+// results, and also under resultIndicatorMixed.
+type resultStat struct {
+	Indicator string `json:"indicator"`
+	Values    []struct {
+		Value              string   `json:"value"`
+		AttributionWindows []string `json:"attribution_windows"`
+	} `json:"values"`
+}
+
+// resultIndicatorMixed is the indicator of a campaign Meta gives no one result for.
+const resultIndicatorMixed = "mixed"
+
+// maxResultIndicator bounds an indicator passed on to the caller, in bytes.
+const maxResultIndicator = 200
+
+// soleResult is the one value of an AdsInsightsResult list and what it counts. ok is false for anything
+// but one entry with one value for at most one attribution window: with more, there is no saying which
+// one Ads Manager shows.
+func soleResult(raw json.RawMessage) (indicator, value string, ok bool) {
+	var entries []resultStat
+	if json.Unmarshal(raw, &entries) != nil || len(entries) != 1 || len(entries[0].Values) != 1 {
+		return "", "", false
+	}
+	e := entries[0]
+	if e.Indicator == "" || len(e.Indicator) > maxResultIndicator || e.Indicator == resultIndicatorMixed ||
+		e.Values[0].Value == "" || len(e.Values[0].AttributionWindows) > 1 {
+		return "", "", false
+	}
+	return e.Indicator, e.Values[0].Value, true
+}
+
+// resultMetrics fills m's result fields. The cost is set only beside the count, and only when Meta says it
+// is the cost of the same thing.
+func resultMetrics(m *CampaignMetrics, results, costPerResult json.RawMessage) {
+	indicator, value, ok := soleResult(results)
+	if !ok {
+		return
+	}
+	n, err := parseMetricInt(value)
+	if err != nil {
+		return
+	}
+	m.Results, m.ResultIndicator = &n, indicator
+	if costOf, cost, ok := soleResult(costPerResult); ok && costOf == indicator {
+		if micros, err := parseSpendMicros(cost); err == nil {
+			m.CostPerResultMicros = &micros
+		}
+	}
+}
+
 // soleActionValue is the value of an AdsActionStats list with exactly one entry. Meta's reference
 // types video_thruplay_watched_actions as such a list but names no action_type for it, so the entry
 // is not picked by type: with several there is no saying which one is the ThruPlay count, or whether
@@ -343,7 +404,7 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 		fields += ",actions"
 	}
 	if opts.Extended {
-		fields += ",video_thruplay_watched_actions"
+		fields += ",video_thruplay_watched_actions,results,cost_per_result"
 	}
 	path := "/" + id + "/insights?fields=" + fields + "&date_preset=" + preset
 	var resp insightsResponse
@@ -430,6 +491,7 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 	// A row without impressions is no delivery, the same as an empty list.
 	if opts.Extended && impressions > 0 {
 		extendedMetrics(m, row.Reach, row.Frequency, row.Actions, row.ThruPlays)
+		resultMetrics(m, row.Results, row.CostPerResult)
 	}
 	return m, nil
 }

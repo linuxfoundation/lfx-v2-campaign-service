@@ -1989,4 +1989,11 @@ snapshot is not used, so a campaign created before #987 reports no `Leads`.
 The same request asks for `video_thruplay_watched_actions` (#1201) into `ThruPlays`. Meta's reference types it as
 `list<AdsActionStats>`, like `actions`, but names no `action_type` for it, so `soleActionValue` reports only a list of
 exactly one readable entry. It is nil otherwise, also when Meta lists none, which happens for ads without a video.
-`cost_per_result` is not read: the shape of its `AdsInsightsResult` entries is not documented.
+A read of the LF ad account on 2026-12-29 (v25.0) returned that shape.
+
+It also asks for `results` and `cost_per_result` (#1204), lists of `AdsInsightsResult`, which Meta's reference does not
+describe. The same live read returned one entry per campaign: `{"indicator":"actions:<type>","values":[{"value":"188",
+"attribution_windows":["default"]}]}`, without `values` on a campaign with no results, and the indicator `mixed`, also
+without `values`, on some. `soleResult` accepts one entry with one value for at most one window, and not `mixed`.
+`resultMetrics` sets `Results` and `ResultIndicator` from it, and `CostPerResultMicros` only when the cost names the same
+indicator. Anything else leaves them out and keeps the rest of the read.

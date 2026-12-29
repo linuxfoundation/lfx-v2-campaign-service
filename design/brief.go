@@ -1270,6 +1270,18 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Minimum(0)
 		Example(1200)
 	})
+	Attribute("results", Int64, "Meta Ads only (#1204, while META_EXTENDED_METRICS_ENABLED is \"true\"): the results Ads Manager shows for the campaign over the window (Insights results). What counts as a result depends on the campaign's goal: see result_indicator. ABSENT when Meta gives no single count, which happens for a campaign with no results and for one whose ad sets count different things, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(188)
+	})
+	Attribute("result_indicator", String, "Meta Ads only (#1204): what `results` counts, as Meta names it. Present exactly when results is.", func() {
+		MaxLength(200)
+		Example("actions:link_click")
+	})
+	Attribute("cost_per_result_micros", Int64, "Meta Ads only (#1204): the average cost of one of the `results`, as Meta reports it (Insights cost_per_result), in micro-units of the ad account's currency like cost_micros. ABSENT without results, or when Meta reports no cost for them.", func() {
+		Minimum(0)
+		Example(1250000)
+	})
 	// Reddit (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. Meta also sets reach and
 	// frequency (#987, META_EXTENDED_METRICS_ENABLED). All OPTIONAL and omitted from
 	// the pinned EMAIL-shaped object example below, which no Reddit response resembles.

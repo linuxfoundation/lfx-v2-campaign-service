@@ -995,6 +995,12 @@ type CampaignMetrics struct {
 	// ThruPlays is Meta only (#1201), under the same flag: Meta's video_thruplay_watched_actions. nil when
 	// Meta lists none, which also happens for ads without a video, or when the list is not one entry.
 	ThruPlays *int64
+	// Results, ResultIndicator and CostPerResultMicros are Meta only (#1204), under the same flag: the
+	// results Ads Manager shows, what Meta says they count, and the cost of one in CostMicros' unit. nil and
+	// "" when Meta gives no single count, which includes a campaign with no results.
+	Results             *int64
+	ResultIndicator     string
+	CostPerResultMicros *int64
 	// Meta also sets Leads (#987, same flag): on-Facebook leads of a campaign created with an instant
 	// form, where 0 is a measured zero in a window with delivery.
 	//

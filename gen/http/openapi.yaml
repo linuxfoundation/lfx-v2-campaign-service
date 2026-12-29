@@ -25326,6 +25326,12 @@ definitions:
                 description: 'Cost over the window, in micro-units of the platform''s native currency (platform-dependent: the ad account''s own currency for LinkedIn, named in `currency` (#821; USD before it), USD for Reddit, X''s billing unit for Twitter, the ad account''s own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.'
                 example: 0
                 format: int64
+            cost_per_result_micros:
+                type: integer
+                description: 'Meta Ads only (#1204): the average cost of one of the `results`, as Meta reports it (Insights cost_per_result), in micro-units of the ad account''s currency like cost_micros. ABSENT without results, or when Meta reports no cost for them.'
+                example: 1250000
+                format: int64
+                minimum: 0
             ctr:
                 type: number
                 description: Clicks/Impressions, 0 when Impressions is 0
@@ -25381,6 +25387,17 @@ definitions:
                 type: integer
                 description: 'Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta''s own estimate for the campaign over the window, ABSENT when it had no delivery. Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique users who saw the ad over the window (report field REACH). Unique users do not add up across report rows, so it is present only when Reddit''s report was a single row for the campaign over the window. ABSENT otherwise, when Reddit sent null, and on every other channel — never a measured 0.'
                 example: 41000
+                format: int64
+                minimum: 0
+            result_indicator:
+                type: string
+                description: 'Meta Ads only (#1204): what `results` counts, as Meta names it. Present exactly when results is.'
+                example: actions:link_click
+                maxLength: 200
+            results:
+                type: integer
+                description: 'Meta Ads only (#1204, while META_EXTENDED_METRICS_ENABLED is "true"): the results Ads Manager shows for the campaign over the window (Insights results). What counts as a result depends on the campaign''s goal: see result_indicator. ABSENT when Meta gives no single count, which happens for a campaign with no results and for one whose ad sets count different things, and on every other channel — never a measured 0.'
+                example: 188
                 format: int64
                 minimum: 0
             roas:
