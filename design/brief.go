@@ -214,7 +214,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"Microsoft within 0.01–1,000 (a legacy microsoftConfig.cpcBid without `bidding` still means a manual "+
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
-		"at dispatch), and only for the traffic or leads objective (leads without leadFormId, conversionEvent or customConversionId); "+
+		"at dispatch), and only for the traffic or leads objective (leads without leadFormId, callPhoneNumber, conversionEvent or customConversionId); "+
 		"Reddit only with redditConfig.adGroupBudgets (#881, so REDDIT_ADGROUP_BUDGETS_ENABLED must be \"true\") and for the traffic objective (a target cost or cost "+
 		"cap: see REDDIT BID STRATEGIES; with REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
 		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
@@ -3650,6 +3650,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is read before anything is created (another Page's or an inactive form fails the job with nothing " +
 			"created). A video variant or a carousel beside it (#1166) is a 400 while META_LEAD_FORM_MEDIA_ENABLED is " +
 			"not \"true\"; a carousel with it takes only image cards, without a linkUrl. " +
+			"So is a metaConfig.callPhoneNumber (#1226: the number the ads' button calls, such as +14155550100) while " +
+			"META_CALL_ADS_ENABLED is not \"true\", on an objective other than leads, that is not a number with its country " +
+			"code, that is not from the one country the campaign targets, with a placement Meta does not show such ads " +
+			"in, a desktop device, manual bidding, or an option that makes another kind of ad. " +
 			"So is a metaConfig.format boost (#1136: one ad promoting boostPost, an existing post of the connection's " +
 			"Page as <page id>_<post id>) without a valid boostPost or boostInstagramMedia, with variants, leadFormId, callToAction, " +
 			"conversionEvent, customConversionId, pixelId, manual bidding or advantageCreative true, or on an objective other than " +
@@ -4378,7 +4382,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
 			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
-			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
+			"category (#1029) any location change or targeting the category does not allow, any location change on a phone call campaign (#1226), or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted), records several ad sets (metaConfig.adSets) and `meta_targeting.ad_set_id` does not say which, or does not record the one it names, or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +

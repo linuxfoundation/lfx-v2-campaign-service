@@ -20,10 +20,13 @@ func adOutcomeUnclear(err error) bool {
 }
 
 // displayDestination is what the Steps line of variant i's ad says it opens: the registration page, or the
-// Instant Form for a video lead ad, which carries no other link (withLeadForm).
+// Instant Form for a video lead ad, which carries no other link (withLeadForm), or a phone call.
 func displayDestination(in CampaignInput, i int, video preparedVideo) string {
 	if in.LeadFormID != "" && video.videoID != "" {
 		return "Instant Form " + in.LeadFormID
+	}
+	if in.CallPhoneNumber != "" {
+		return "a phone call"
 	}
 	return displayMetaUTMURL(in, i)
 }

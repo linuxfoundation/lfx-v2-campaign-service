@@ -1474,6 +1474,24 @@ live: whether the connection's token may read the form node (it may need `pages_
 `leads_retrieval`), the lead-ad CTA subset, the ON_AD ad set payload, and lead ads on the Audience
 Network placement.
 
+**Phone call ads (#1226, `call_ads.go`, `calling_codes.go`).** `CallPhoneNumber` on the leads objective makes ads
+whose button calls that number. `CreateCampaign` and `PrepareAudienceEstimate` swap in `callObjectiveParams`
+(OUTCOME_LEADS, QUALITY_CALL) and a `page_id` promoted object, and target mobile devices; the create also sends
+`destination_type: PHONE_CALL`, and `withCallButton` sets each creative's button to `CALL_NOW` with
+`{"link": "tel:+…"}`. An image ad's own link stays the tracked registration URL; UTM parameters do not measure
+calls. `NormalizeCallAd` refuses, before any request, a number not in E.164 form, another objective, a carousel,
+boost, dynamic creative, several ad sets, Stories image, form, conversion, chosen goal or button, a bid cap,
+desktop devices, and any placement Meta does not list for these ads. `callPlacementTargeting` drops two
+positions the Stories and Reels switches add that Meta does not list: Facebook Stories and Instagram Reels.
+The ad set must target exactly one country, and `callCountries` must find the number's calling code in it
+(`CheckCallTargets` for whole countries, before any request; `checkCallCountry` again once Meta has named a
+region's or city's country, before the first write). Countries that share a code, such as the United States and
+Canada, cannot be told apart. The number is recorded in `CampaignResult.CallPhoneNumber`: a new ad on the
+campaign calls the same number, and `update-campaign-targeting` refuses to change its locations. The dispatcher
+gates it behind `META_CALL_ADS_ENABLED` (default off). Not verified live: Meta's ad set reference leaves
+`PHONE_CALL` out of its `destination_type` list, and its Call Ads page lists `bid_amount` as required, which
+automatic bidding does not send.
+
 **Website leads (#1134, `website_leads.go`).** `ConversionEvent` on the leads objective makes a website
 leads campaign (`IsWebsiteLeads`). `CreateCampaign` and `PrepareAudienceEstimate` swap in
 `websiteLeadObjectiveParams` (OUTCOME_LEADS, OFFSITE_CONVERSIONS) and a promoted object of the pixel and

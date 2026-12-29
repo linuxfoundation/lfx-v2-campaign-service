@@ -120,10 +120,14 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, t); err != nil {
 		return none, err
 	}
+	if err := checkMetaCallAd(cfg, t, cfg.AdSets, false); err != nil {
+		return none, err
+	}
 	return meta.CampaignInput{
 		Objective: cfg.Objective, OptimizationGoal: cfg.OptimizationGoal,
 		PixelID: cfg.PixelID, ConversionEvent: cfg.ConversionEvent, CustomConversionID: cfg.CustomConversionID, LeadFormID: cfg.LeadFormID,
-		GeoTargets: cfg.GeoTargets, Placements: metaPlacements(cfg), Targeting: t, BrandSafety: bs,
+		CallPhoneNumber: cfg.CallPhoneNumber,
+		GeoTargets:      cfg.GeoTargets, Placements: metaPlacements(cfg), Targeting: t, BrandSafety: bs,
 		SpecialAdCategories: cfg.SpecialAdCategories, SpecialAdCategoryCountries: cfg.SpecialAdCategoryCountries,
 	}, nil
 }

@@ -25,6 +25,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -3020,6 +3021,11 @@ type CampaignInput struct {
 	// checked before any request (NormalizeLeadForm) and the form is read before the first write
 	// (checkLeadForm).
 	LeadFormID string
+	// CallPhoneNumber is the number the ads' button calls (metaConfig.callPhoneNumber, #1226), in E.164
+	// form. Only with the leads objective: the campaign is then OUTCOME_LEADS, the ad set a QUALITY_CALL
+	// ad set with destination PHONE_CALL on mobile devices. Empty changes nothing. Checked before any
+	// request (NormalizeCallAd, checkCallCountry).
+	CallPhoneNumber string
 	// FrequencyCap is the awareness ad set's impressions-per-person cap (metaConfig.frequencyCap,
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
@@ -3126,6 +3132,8 @@ type CampaignResult struct {
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
 	LeadFormID string `json:",omitempty"`
+	// CallPhoneNumber is the number this run's ads call (#1226), "" without one, set by LeadFormID's rule.
+	CallPhoneNumber string `json:",omitempty"`
 	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
 	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
 	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
@@ -3488,6 +3496,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, err
 		}
 	}
+	// A phone number (#1226) turns the leads objective into a phone call campaign.
+	if in.CallPhoneNumber, err = NormalizeCallAd(in); err != nil {
+		return nil, err
+	}
+	if in.CallPhoneNumber != "" {
+		objParams, promotedObject = callObjectiveParams, map[string]any{"page_id": c.account.PageID}
+		callPlacementTargeting(placementTargeting)
+	}
 	// The call-to-action button and the conversion event (#550), both checked here with the rest
 	// of the deterministic inputs, before any request.
 	if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
@@ -3609,6 +3625,15 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if p.geoCountries, p.droppedGeos, p.skippedGeos, err = resolveGeoCountries(p.geoTargets, p.audience); err != nil {
 			return nil, p.refuse(err)
 		}
+		if in.CallPhoneNumber == "" {
+			continue
+		}
+		if len(p.geoCountries) > 0 {
+			if err := checkCallCountry(in.CallPhoneNumber, p.geoCountries); err != nil {
+				return nil, p.refuse(err)
+			}
+		}
+		p.audience = callTargeting(p.audience)
 	}
 	// A labelled or later-slot campaign's composed name is bounded (cs-3), BEFORE Step 1's GET:
 	// its inputs are all settled above, so an over-long name costs no upstream round trip and is
@@ -3663,6 +3688,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		dsaDisclosed: in.DSABeneficiary != "" && in.DSAPayor != "", adCategories: adCategories, adCategoryCountries: adCategoryCountries,
 	})
 	if err != nil {
+		return nil, err
+	}
+	// A place smaller than a country has named its country now (#1226).
+	if err := checkCallCountry(in.CallPhoneNumber, slices.Concat(plans[0].geoCountries, plans[0].geoParents)); err != nil {
 		return nil, err
 	}
 	// The post a boost promotes is read here too (#1136), before the first write.
@@ -4039,6 +4068,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if in.LeadFormID != "" {
 		adSetBody["destination_type"] = DestinationOnAd
 	}
+	if in.CallPhoneNumber != "" {
+		adSetBody["destination_type"] = DestinationPhoneCall
+	}
 	if websiteLeads {
 		adSetBody["destination_type"] = DestinationWebsite
 	}
@@ -4347,6 +4379,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		r.ConversionEvent = ev
 		r.CustomConversionID = in.CustomConversionID
 		r.LeadFormID = in.LeadFormID
+		r.CallPhoneNumber = in.CallPhoneNumber
 	}
 	return r, nil
 }
@@ -4997,6 +5030,9 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	// for a video (#1166).
 	if in.LeadFormID != "" {
 		withLeadForm(creativeBody["object_story_spec"].(map[string]any), in.LeadFormID)
+	}
+	if in.CallPhoneNumber != "" {
+		withCallButton(creativeBody["object_story_spec"].(map[string]any), in.CallPhoneNumber)
 	}
 	// Bind the Instagram identity so an ad set requesting an Instagram placement (the
 	// default includes Instagram Feed) is publishable. Without it Meta flags "Please add

@@ -88,6 +88,9 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if err != nil {
 		return metaTargetingFailure(err)
 	}
+	if err := checkMetaCallTargetingUpdate(campaign, change.Meta); err != nil {
+		return err
+	}
 	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, metaAdSetEdit{
 		op: opMetaTargetingUpdate, what: "targeting", adSetID: change.Meta.AdSetID, refuse: metaTargetingUnwritable,
 	})
