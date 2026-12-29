@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,7 @@ func (m *mockRedditConversionSender) SendRedditConversionEvents(_ context.Contex
 // redditConversionService is a connection service whose Reddit dispatcher is d and whose role checker is ops.
 func redditConversionService(d PlatformDispatcher, ops MarketingOpsChecker) *ConnectionService {
 	svc := redditLookupService(d)
+	svc.SetPlatformActionRepo(&fakePlatformActions{})
 	if ops != nil {
 		svc.SetMarketingOpsChecker(ops)
 	}
@@ -151,6 +153,42 @@ func TestSendRedditAdsConversionEvents_ErrorMapping(t *testing.T) {
 				t.Fatalf("err = %T %q, want %s containing %q", err, msg, tc.code, tc.contains)
 			}
 		})
+	}
+}
+
+// Every send records who asked before Reddit is called, then how it ended. A send that cannot be recorded is not made.
+func TestSendRedditAdsConversionEvents_RecordsWhoSent(t *testing.T) {
+	t.Setenv(constants.EnvRedditConversionEventsEnabled, "true")
+	want := []model.PlatformAction{{ProjectID: "cncf", Platform: model.ProviderRedditAds, Action: opSendRedditConversionEvents, TargetID: "t2_5", ActorUsername: "ops"}}
+	for name, tc := range map[string]struct {
+		err     error
+		outcome model.PlatformActionOutcome
+	}{
+		"sent":          {nil, model.PlatformActionDone},
+		"unconfirmed":   {audienceUnconfirmedErr{}, model.PlatformActionUnconfirmed},
+		"refused":       {upstreamRefusal{status: 400}, model.PlatformActionUnconfirmed},
+		"no permission": {upstreamRefusal{status: 403}, model.PlatformActionFailed},
+		"not sent":      {&reddit.ConversionEventsNotSentError{}, model.PlatformActionFailed},
+		"wrong pixel":   {domain.PreflightRefusalf("no"), model.PlatformActionFailed},
+	} {
+		d := &mockRedditConversionSender{res: &model.RedditConversionEventsSent{}, err: tc.err}
+		svc := redditConversionService(d, &fakeMarketingOps{allow: true})
+		f := &fakePlatformActions{onBegin: func() {
+			if d.calls != 0 {
+				t.Errorf("%s: Reddit was called before the send was recorded", name)
+			}
+		}}
+		svc.SetPlatformActionRepo(f)
+		_, err := svc.SendRedditAdsConversionEvents(opsActor, redditConversionPayload())
+		if (err == nil) != (tc.err == nil) || !reflect.DeepEqual(f.begun, want) || !reflect.DeepEqual(f.finished, []string{"row-1 " + string(tc.outcome) + ` "" <nil>`}) {
+			t.Errorf("%s: %v, begun %+v, finished %v", name, err, f.begun, f.finished)
+		}
+	}
+	d := &mockRedditConversionSender{}
+	svc := redditConversionService(d, &fakeMarketingOps{allow: true})
+	svc.SetPlatformActionRepo(&fakePlatformActions{beginErr: errors.New("x")})
+	if _, err := svc.SendRedditAdsConversionEvents(opsActor, redditConversionPayload()); errCode(err) != "503" || !strings.Contains(connErrMessage(err), "no event was sent") || d.calls != 0 {
+		t.Errorf("unrecorded: %v, %d calls", err, d.calls)
 	}
 }
 

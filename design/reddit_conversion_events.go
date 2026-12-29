@@ -111,7 +111,7 @@ func redditAdsConversionEventsMethod() {
 			"are taken only as SHA-256 hashes the caller made; a plain value in one of those fields is a 400, and so is an @ in " +
 			"an event name, an event id or a page address. The IP address, the browser user agent, the click id and Reddit's " +
 			"cookie value are sent as they are. Each event needs click_id, rdt_uuid, client_ip_address or a hashed email, phone " +
-			"or external id. Nothing from an event is stored or logged; only the project, the ad account, the pixel and the counts are " +
+			"or external id. Nothing from an event is stored or logged, and who asked is recorded before Reddit is called (503 when it cannot be); only the project, the ad account, the pixel and the counts are " +
 			"logged. `consent_confirmed` must be true: the caller states that every person agreed to this use, or that the law " +
 			"does not require it. global_marketing_ops only: the shared LF ad account holds every foundation's pixels. Behind " +
 			"REDDIT_CONVERSION_EVENTS_ENABLED, a 400 unless exactly \"true\". Sent once, never retried here. After a 503 or a " +

@@ -278,8 +278,8 @@ name with no value, to a pixel no campaign optimizes for. Never run live.
 (`POST .../reddit-ads/conversion-events`) on the same terms. It sends data about people to Reddit. Before it is turned
 on: a privacy review; a Reddit connection with the `adsconversions` scope (the recorded one is `adsread adsedit`, which
 Reddit answers with a 403); a check of how Reddit wants an email and a phone number written before hashing, which its
-API description does not say; one event sent and seen in Reddit's Events Manager; and the same decision as Meta's on
-where to record who sent events. Reddit does not say whether an event with a `test_id` counts, so make that event a
+API description does not say; and one event sent and seen in Reddit's Events Manager. Who sent events is in the
+`platform_action_log` table. Reddit does not say whether an event with a `test_id` counts, so make that event a
 custom name with no value, to a pixel no campaign optimizes for. Never run live.
 
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a

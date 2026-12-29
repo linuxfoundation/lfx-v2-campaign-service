@@ -89,8 +89,8 @@ func RedditConversionEventsDisabledError() error {
 //
 // The steps are SendMetaAdsConversionEvents's, in the same order and all before anything is resolved or sent: the
 // reserved LF scope, the deployment gate (400), the global_marketing_ops check (403, or 503 when it cannot be made),
-// the caller's word that the people agreed (400), then the events themselves (400). No log line or error holds a value
-// from an event.
+// the caller's word that the people agreed (400), the events themselves (400), then the record of who asked (503 when it
+// cannot be written). No log line or error holds a value from an event.
 func (s *ConnectionService) SendRedditAdsConversionEvents(ctx context.Context, p *conn.SendRedditAdsConversionEventsPayload) (*conn.RedditAdsConversionEventsSent, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err
@@ -118,7 +118,13 @@ func (s *ConnectionService) SendRedditAdsConversionEvents(ctx context.Context, p
 	if err != nil {
 		return nil, err
 	}
+	finish, err := s.beginPlatformAction(ctx, model.PlatformAction{ProjectID: p.ProjectID, Platform: model.ProviderRedditAds,
+		Action: opSendRedditConversionEvents, TargetID: spec.PixelID}, "no event was sent")
+	if err != nil {
+		return nil, err
+	}
 	res, rerr := orch.SendRedditConversionEvents(ctx, p.ProjectID, model.ProviderRedditAds, spec)
+	finish(redditPartialWriteOutcome(rerr), "")
 	if rerr != nil {
 		return nil, s.classifyRedditConversionEventsError(ctx, p.ProjectID, rerr)
 	}
@@ -132,6 +138,24 @@ func (s *ConnectionService) SendRedditAdsConversionEvents(ctx context.Context, p
 	slog.Log(ctx, level, "sent reddit conversion events", "project_id", p.ProjectID, "account_id", res.AccountID, "pixel_id", res.PixelID,
 		"events_sent", res.Sent, "events_processed", processed, "test", spec.TestID != "")
 	return &conn.RedditAdsConversionEventsSent{AccountID: res.AccountID, PixelID: res.PixelID, EventsSent: res.Sent, EventsProcessed: res.Processed}, nil
+}
+
+// redditPartialWriteOutcome is the outcome recorded for a write of many entries that ended with err. A refusal by
+// Reddit is unconfirmed, because some entries may have been taken, unless it refused the credential.
+func redditPartialWriteOutcome(err error) model.PlatformActionOutcome {
+	var notSent *reddit.ConversionEventsNotSentError
+	switch {
+	case err == nil:
+		return model.PlatformActionDone
+	case errors.As(err, &notSent):
+		return model.PlatformActionFailed
+	case reddit.IsOutcomeUnconfirmed(err):
+		return model.PlatformActionUnconfirmed
+	}
+	if status, ok := domain.UpstreamStatus(err); ok && status != http.StatusUnauthorized && status != http.StatusForbidden {
+		return model.PlatformActionUnconfirmed
+	}
+	return model.PlatformActionFailed
 }
 
 // redditConversionEventsSpec copies the payload. The design has already refused an optional text sent blank.

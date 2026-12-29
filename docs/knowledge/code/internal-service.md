@@ -3379,7 +3379,8 @@ counts, never anything from an event; it is a warning when Meta received fewer t
 `SendRedditAdsConversionEvents` serves `POST .../reddit-ads/conversion-events` through the
 `RedditConversionEventSender` dispatcher capability (`Orchestrator.SendRedditConversionEvents`, 45 s, recorded as
 `send_reddit_conversion_events`). The order is the Meta send's above, with the `REDDIT_CONVERSION_EVENTS_ENABLED` gate
-and `reddit.NormalizeConversionEvents`. A refusal by Reddit is a 400 with its status and, when it gave one, the
+and `reddit.NormalizeConversionEvents`. In `platform_action_log` a refusal is `unconfirmed`, except a 401 or 403, which
+is `failed`. A refusal by Reddit is a 400 with its status and, when it gave one, the
 identifier-shaped reason; a 401 or 403 names the `adsconversions` permission instead. The log line holds the project,
 account, pixel and counts (`events_processed` -1 when Reddit named none), never anything from an event; it is a warning
 unless Reddit says it processed every event.
