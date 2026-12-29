@@ -33,8 +33,8 @@ func TestCreateCampaign_DefaultBidPayloadUnchanged(t *testing.T) {
 		{
 			name:     "automatic awareness",
 			in:       redditBiddingInput("awareness", 0),
-			campaign: `{"bid_strategy":"BIDLESS","bid_type":"CPM","configured_status":"PAUSED","conversion_pixel_id":"t2_pixel_from_conn","end_time":"2026-08-31T00:00:00+00:00","goal_type":"LIFETIME_SPEND","goal_value":500000000,"is_campaign_budget_optimization":true,"name":"Events | Open Source Summit | NA | Awareness | Intent | Social | tlf | ToFU","objective":"IMPRESSIONS","optimization_goal":"IMPRESSIONS","start_time":"2026-08-01T00:00:00+00:00"}`,
-			adGroup:  `{"bid_strategy":"BIDLESS","bid_type":"CPM","campaign_id":"camp_123",` + adGroupTail + `"optimization_goal":"IMPRESSIONS",` + targeting,
+			campaign: `{"bid_strategy":"BIDLESS","bid_type":"CPM","configured_status":"PAUSED","conversion_pixel_id":"t2_pixel_from_conn","end_time":"2026-08-31T00:00:00+00:00","goal_type":"LIFETIME_SPEND","goal_value":500000000,"is_campaign_budget_optimization":true,"name":"Events | Open Source Summit | NA | Awareness | Intent | Social | tlf | ToFU","objective":"IMPRESSIONS","start_time":"2026-08-01T00:00:00+00:00"}`,
+			adGroup:  `{"bid_strategy":"BIDLESS","bid_type":"CPM","campaign_id":"camp_123",` + adGroupTail + targeting,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1052,7 +1052,7 @@ adGroupBudgets?: object         — OPTIONAL (#902), turns campaign budget optim
                                   before any job exists, re-checked at dispatch before any Reddit call.
 spendCap?: number               — OPTIONAL (#902), the campaign's spend cap in the ad account's
                                   currency, sent as the campaign's `spend_cap` in micro-units (named in
-                                  Reddit's v3 spec, not yet accepted live). Without adGroupBudgets
+                                  Reddit's v3 spec, accepted live 2026-12-29). Without adGroupBudgets
                                   it needs budgetType "daily": Reddit does not take a cap on a
                                   campaign with one lifetime budget (#1176). > 0,
                                   at most 1,000,000,000, a whole number of micro-units (never

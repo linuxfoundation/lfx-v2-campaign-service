@@ -20,7 +20,7 @@ func TestCreateBidType(t *testing.T) {
 	}{
 		{"traffic", "CLICKS", true, BidTypeCPC},
 		{"traffic", "LANDING_PAGE_VISIT", false, BidTypeCPM}, // #1175
-		{"awareness", "IMPRESSIONS", true, BidTypeCPM},
+		{"awareness", "", true, BidTypeCPM},
 		{"conversions", "PURCHASE", true, BidTypeCPM},
 		{"video_views", "VIDEO_VIEW_6S", true, BidTypeCPM},
 		{"video_views", "VIDEO_VIEW_15S", false, BidTypeCPM},  // unchanged until the deployment opts in
@@ -117,6 +117,42 @@ func TestCreateCampaign_ManualCPMAndCPV15WithAdGroupBudgets(t *testing.T) {
 			}
 			if adGroup["bid_strategy"] != BidStrategyManual || adGroup["bid_type"] != tc.bidType || adGroup["bid_value"] != tc.micros {
 				t.Errorf("ad group bid = %v %v %v, want MANUAL_BIDDING %s %v", adGroup["bid_strategy"], adGroup["bid_type"], adGroup["bid_value"], tc.bidType, tc.micros)
+			}
+		})
+	}
+}
+
+// Awareness sends no optimization_goal on the campaign or the ad group, with campaign budget
+// optimization on or off; Reddit refused IMPRESSIONS (#1191). Other objectives keep theirs.
+func TestCreateCampaign_AwarenessSendsNoOptimizationGoal(t *testing.T) {
+	for _, tc := range []struct {
+		name, objective string
+		budgets         *AdGroupBudgets
+		campaign        any
+		adGroup         any
+	}{
+		{"awareness, campaign budget", "awareness", nil, nil, nil},
+		{"awareness, ad group budgets", "awareness", &AdGroupBudgets{AdGroup: 500}, nil, nil},
+		{"traffic, campaign budget", "traffic", nil, "CLICKS", "CLICKS"},
+		{"traffic, ad group budgets", "traffic", &AdGroupBudgets{AdGroup: 500}, nil, "CLICKS"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &redditBiddingServer{}
+			in := redditBiddingInput(tc.objective, 0)
+			in.AdGroupBudgets = tc.budgets
+			if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
+				t.Fatalf("CreateCampaign: %v", err)
+			}
+			campaign, adGroup, _ := s.snapshot()
+			for _, body := range []struct {
+				name string
+				got  map[string]any
+				want any
+			}{{"campaign", campaign, tc.campaign}, {"ad group", adGroup, tc.adGroup}} {
+				got, has := body.got["optimization_goal"]
+				if has != (body.want != nil) || got != body.want {
+					t.Errorf("%s optimization_goal = %v (sent %v), want %v", body.name, got, has, body.want)
+				}
 			}
 		})
 	}
