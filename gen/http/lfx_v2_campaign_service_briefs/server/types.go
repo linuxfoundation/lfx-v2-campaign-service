@@ -268,7 +268,8 @@ type AddMetaAdRequestBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Optional image stored for THIS brief (upload-creative-asset). With
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
-	// link ad, as at create.
+	// link ad, as at create; on a campaign whose ads open an Instagram chat one of
+	// the two is required (400, #1228).
 	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
 	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
 	// META_LEAD_FORM_MEDIA_ENABLED.

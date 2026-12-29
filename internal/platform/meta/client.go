@@ -2889,6 +2889,7 @@ type CampaignInput struct {
 	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
 	// PixelID, or with CustomConversionID, it optimizes for that conversion on the website
 	// (OUTCOME_LEADS, #1134, #1139). With CallPhoneNumber its ads call that number (OUTCOME_LEADS, #1226).
+	// "engagement" with MessageApp makes ads that open a chat (#1228).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.
@@ -3026,6 +3027,11 @@ type CampaignInput struct {
 	// ad set with destination PHONE_CALL on mobile devices. Empty changes nothing. Checked before any
 	// request (NormalizeCallAd, checkCallCountry).
 	CallPhoneNumber string
+	// MessageApp is the app the ads' button opens a chat in (metaConfig.messageApp, #1228), messenger or
+	// instagram. Only with the engagement objective: the ad set then has the app's destination and the
+	// CONVERSATIONS goal, or LINK_CLICKS when OptimizationGoal says so. Empty changes nothing. Checked
+	// before any request (NormalizeMessageAd, CheckMessageCreatives).
+	MessageApp string
 	// FrequencyCap is the awareness ad set's impressions-per-person cap (metaConfig.frequencyCap,
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
@@ -3134,6 +3140,8 @@ type CampaignResult struct {
 	LeadFormID string `json:",omitempty"`
 	// CallPhoneNumber is the number this run's ads call (#1226), "" without one, set by LeadFormID's rule.
 	CallPhoneNumber string `json:",omitempty"`
+	// MessageApp is the app this run's ads open a chat in (#1228), "" without one, set by LeadFormID's rule.
+	MessageApp string `json:",omitempty"`
 	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
 	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
 	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
@@ -3504,6 +3512,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		objParams, promotedObject = callObjectiveParams, map[string]any{"page_id": c.account.PageID}
 		callPlacementTargeting(placementTargeting)
 	}
+	// A message app (#1228) makes an engagement campaign's ads open a chat.
+	if in.MessageApp, err = NormalizeMessageAd(in); err != nil {
+		return nil, err
+	}
+	if err := CheckMessageCreatives(in.MessageApp, in.InstagramUserID, in.Variants); err != nil {
+		return nil, err
+	}
+	if in.MessageApp != "" {
+		objParams = messageObjectiveParams
+	}
 	// The call-to-action button and the conversion event (#550), both checked here with the rest
 	// of the deterministic inputs, before any request.
 	if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
@@ -3583,7 +3601,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The ad set's optimization goal: the objective's own unless metaConfig.optimizationGoal picks
 	// another one the objective accepts (#550, gap 11), checked here before any request.
 	optimizationGoal := objParams.OptimizationGoal
-	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal)
+	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.MessageApp, in.OptimizationGoal)
 	if err != nil {
 		return nil, err
 	}
@@ -4071,6 +4089,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if in.CallPhoneNumber != "" {
 		adSetBody["destination_type"] = DestinationPhoneCall
 	}
+	if in.MessageApp != "" {
+		adSetBody["destination_type"] = messageApps[in.MessageApp].destination
+	}
 	if websiteLeads {
 		adSetBody["destination_type"] = DestinationWebsite
 	}
@@ -4138,7 +4159,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := c.createSeveralAdSets(ctx, in, accountID, adSetBody, plans, brandSafety, placementTargeting, r); err != nil {
 			return r, err
 		}
-		r.BidApplied, r.CustomConversionID, r.LeadFormID = true, in.CustomConversionID, in.LeadFormID
+		r.BidApplied, r.CustomConversionID, r.LeadFormID, r.MessageApp = true, in.CustomConversionID, in.LeadFormID, in.MessageApp
 		r.ConversionEvent, _ = promotedObject["custom_event_type"].(string)
 		return r, nil
 	}
@@ -4380,6 +4401,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		r.CustomConversionID = in.CustomConversionID
 		r.LeadFormID = in.LeadFormID
 		r.CallPhoneNumber = in.CallPhoneNumber
+		r.MessageApp = in.MessageApp
 	}
 	return r, nil
 }
@@ -5033,6 +5055,9 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	}
 	if in.CallPhoneNumber != "" {
 		withCallButton(creativeBody["object_story_spec"].(map[string]any), in.CallPhoneNumber)
+	}
+	if in.MessageApp != "" {
+		withMessageButton(creativeBody["object_story_spec"].(map[string]any), in.MessageApp)
 	}
 	// Bind the Instagram identity so an ad set requesting an Instagram placement (the
 	// default includes Instagram Feed) is publishable. Without it Meta flags "Please add

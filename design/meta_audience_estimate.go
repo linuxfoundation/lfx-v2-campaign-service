@@ -46,7 +46,7 @@ func metaAdsAudienceEstimateMethod() {
 			"the create's 400, an option whose create flag is off included, and the create's reads of interests, " +
 			"behaviors, work positions, locations, custom audiences, block lists and the lead form run first. Only the " +
 			"fields that decide the audience are used: geoTargets, targeting, placements, advantagePlacements, objective, " +
-			"optimizationGoal, pixelId, conversionEvent, customConversionId, leadFormId, callPhoneNumber, specialAdCategories, specialAdCategoryCountries and " +
+			"optimizationGoal, pixelId, conversionEvent, customConversionId, leadFormId, callPhoneNumber, messageApp, specialAdCategories, specialAdCategoryCountries and " +
 			"brandSafety. The EU DSA disclosures are not required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is " +
 			"\"true\". Gated on campaign_manager of {project_id}, like the create; targeting.customAudiences, " +
 			"targeting.excludedCustomAudiences, leadFormId, customConversionId, boostInstagramMedia, partnerPageId, " +

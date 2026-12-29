@@ -1340,6 +1340,14 @@ openssl rand -base64 32
   from. Only the exact value `true` enables it; anything else fails closed, and
   a create carrying one is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_MESSAGE_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.messageApp` (#1228): Meta ads on the engagement objective
+  whose button opens a Messenger or Instagram chat, and the CONVERSATIONS and
+  LINK_CLICKS goals that come with it. Turn it on only once someone answers
+  the messages. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying one is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_AUDIENCE_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting` (#550): `ageMin`/`ageMax`,
   `genders`, `customAudiences`, `excludedCustomAudiences` and

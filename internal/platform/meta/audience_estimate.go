@@ -109,6 +109,13 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 		params, q.promotedObject = callObjectiveParams, map[string]any{"page_id": pageID}
 		callPlacementTargeting(q.placements)
 	}
+	app, err := NormalizeMessageAd(in)
+	if err != nil {
+		return nil, err
+	}
+	if app != "" {
+		params = messageObjectiveParams
+	}
 	event, err := NormalizeConversionEvent(objective, in.ConversionEvent)
 	if err != nil {
 		return nil, err
@@ -143,7 +150,7 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 		return nil, err
 	}
 	q.goal = params.OptimizationGoal
-	if g, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal); err != nil {
+	if g, err := NormalizeOptimizationGoal(objective, in.LeadFormID, app, in.OptimizationGoal); err != nil {
 		return nil, err
 	} else if err := CheckValueGoal(g, event, customConversion); err != nil {
 		return nil, err

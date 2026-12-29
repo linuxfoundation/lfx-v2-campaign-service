@@ -257,20 +257,21 @@ type Service interface {
 	// synchronous 400 when the objective does not accept it: traffic takes
 	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
 	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
-	// LEAD_GENERATION and QUALITY_LEAD; conversions OFFSITE_CONVERSIONS and VALUE
-	// (#1187: the highest total purchase value); no other objective takes one. So
-	// is any goal but LINK_CLICKS with manual bidding, IMPRESSIONS or
-	// AD_RECALL_LIFT with frequencyCap, REACH or IMPRESSIONS with costCap,
-	// THRUPLAY with a variant that is not a video or a format other than single,
-	// AD_RECALL_LIFT with images and videos mixed, LINK_CLICKS or
-	// LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is not "true", VALUE
-	// with customConversionId, a conversionEvent other than PURCHASE or costCap,
-	// or while META_VALUE_BIDDING_ENABLED is not "true", and any other goal
-	// (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true".
-	// metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each with
-	// its own name, budget, geoTargets and targeting, all running the same ads:
-	// one ad per variant in each. It takes the place of budget, geoTargets and
-	// targeting, which are a synchronous 400 beside it. So is an unknown or
+	// LEAD_GENERATION and QUALITY_LEAD; engagement with messageApp CONVERSATIONS
+	// and LINK_CLICKS, which META_MESSAGE_ADS_ENABLED alone gates; conversions
+	// OFFSITE_CONVERSIONS and VALUE (#1187: the highest total purchase value); no
+	// other objective takes one. So is any goal but LINK_CLICKS with manual
+	// bidding, IMPRESSIONS or AD_RECALL_LIFT with frequencyCap, REACH or
+	// IMPRESSIONS with costCap, THRUPLAY with a variant that is not a video or a
+	// format other than single, AD_RECALL_LIFT with images and videos mixed,
+	// LINK_CLICKS or LANDING_PAGE_VIEWS while META_OPTIMIZATION_GOAL_ENABLED is
+	// not "true", VALUE with customConversionId, a conversionEvent other than
+	// PURCHASE or costCap, or while META_VALUE_BIDDING_ENABLED is not "true", and
+	// any other goal (#1159) while META_MORE_OPTIMIZATION_GOALS_ENABLED is not
+	// "true". metaConfig.adSets (#1161) makes 2 to 5 ad sets in one campaign, each
+	// with its own name, budget, geoTargets and targeting, all running the same
+	// ads: one ad per variant in each. It takes the place of budget, geoTargets
+	// and targeting, which are a synchronous 400 beside it. So is an unknown or
 	// wrong-typed field, a blank, long or repeated name, a carousel, boost or
 	// dynamic creative, whatever a check of the campaign-level fields refuses in
 	// any entry (the message names it: "metaConfig.adSets entry 2: …"), and the
@@ -355,16 +356,21 @@ type Service interface {
 	// is not a number with its country code, that is not from the one country the
 	// campaign targets, with a placement Meta does not show such ads in, a desktop
 	// device, manual bidding, or an option that makes another kind of ad. So is a
-	// metaConfig.format boost (#1136: one ad promoting boostPost, an existing post
-	// of the connection's Page as <page id>_<post id>) without a valid boostPost
-	// or boostInstagramMedia, with variants, leadFormId, callToAction,
-	// conversionEvent, customConversionId, pixelId, manual bidding or
-	// advantageCreative true, or on an objective other than awareness, engagement
-	// and traffic; either with another format; or a boostPost, or that format
-	// without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not "true".
-	// The post is read before anything is created: one the connected Page did not
-	// publish, that is not public or not promotable, or that cannot be read fails
-	// the job with nothing created. Instead of boostPost it takes
+	// metaConfig.messageApp (#1228: messenger or instagram, the app the ads'
+	// button opens a chat in) while META_MESSAGE_ADS_ENABLED is not "true", on an
+	// objective other than engagement, with another value, a format other than
+	// single, dynamicCreative or callToAction, or for instagram without
+	// instagramUserId, a placement on Instagram, or an image or video in every
+	// variant. So is a metaConfig.format boost (#1136: one ad promoting boostPost,
+	// an existing post of the connection's Page as <page id>_<post id>) without a
+	// valid boostPost or boostInstagramMedia, with variants, leadFormId,
+	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
+	// or advantageCreative true, or on an objective other than awareness,
+	// engagement and traffic; either with another format; or a boostPost, or that
+	// format without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not
+	// "true". The post is read before anything is created: one the connected Page
+	// did not publish, that is not public or not promotable, or that cannot be
+	// read fails the job with nothing created. Instead of boostPost it takes
 	// boostInstagramMedia (#1202), the numeric id of an existing Instagram post,
 	// which needs global_marketing_ops (403 without it): a 400 beside boostPost,
 	// without instagramUserId (the account that published it), without a placement
@@ -1622,15 +1628,15 @@ type Service interface {
 	// limits, the brief's event name and registration URL with the create's UTM
 	// parameters (utm_content variant-<n>, n the ads Meta lists in the ad set +
 	// 1), and a stored image or MP4 of THIS brief uploaded the create's way. The
-	// button, lead form, Instagram identity, Advantage+ creative setting and
-	// partner come from the campaign's recorded configuration, so they are not in
-	// the request. When that configuration names a partner (#1224), the ad names
-	// it too, Meta may hold the ad pending until the partner agrees, and the call
-	// needs global_marketing_ops on the project (403 without it, 503 when the role
-	// cannot be checked). The new ad has one image for every placement: a separate
-	// Stories image (#1167) can only be set at create. Refused with 400 before
-	// anything else unless the deployment sets META_AD_ADD_ENABLED to exactly
-	// "true" (off by default: it has not run against a live ad account). A
+	// button, lead form, message app, Instagram identity, Advantage+ creative
+	// setting and partner come from the campaign's recorded configuration, so they
+	// are not in the request. When that configuration names a partner (#1224), the
+	// ad names it too, Meta may hold the ad pending until the partner agrees, and
+	// the call needs global_marketing_ops on the project (403 without it, 503 when
+	// the role cannot be checked). The new ad has one image for every placement: a
+	// separate Stories image (#1167) can only be set at create. Refused with 400
+	// before anything else unless the deployment sets META_AD_ADD_ENABLED to
+	// exactly "true" (off by default: it has not run against a live ad account). A
 	// MUTATION on a live paid campaign, guarded like toggle-meta-ad-status:
 	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
 	// and the campaign's write lock is held for the call. EVERYTHING THAT CAN BE
@@ -1640,24 +1646,25 @@ type Service interface {
 	// META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while
 	// META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign
 	// created to optimize for THRUPLAY, an image beside videos or a video beside
-	// images on one created to optimize for AD_RECALL_LIFT, a brief that is not
-	// approved, or has no event name or usable registration URL. 409: a brief
-	// whose approval was withdrawn during the call, an ADOPTED, carousel, boost or
-	// dynamic creative campaign, one made with several ad sets (metaConfig.adSets)
-	// without `ad_set_id`, an `ad_set_id` this service did not create for the
-	// campaign, one whose recorded configuration cannot be used (or needs a
-	// feature this deployment has off), a campaign or ad set Meta reports DELETED
-	// or ARCHIVED, under another ad account than the connection's, or with another
-	// objective than recorded, and an Instant Form that is not ACTIVE or not the
-	// connection's Page's. The new ad is created PAUSED. `activate` true then
-	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
-	// later toggle-campaign-status ACTIVE activates it with the campaign's other
-	// ads, unless it is paused through toggle-meta-ad-status. REPLACE:
-	// `replaces_ad_id` names an ad of the same ad set to pause once the new one is
-	// ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise)
-	// and is READ before anything is created (409 when Meta reports it under
-	// another ad set, campaign or account, or DELETED or ARCHIVED). After the new
-	// ad is confirmed ACTIVE, the old one is paused exactly as
+	// images on one created to optimize for AD_RECALL_LIFT, an ad with neither on
+	// a campaign whose ads open an Instagram chat (metaConfig.messageApp, #1228),
+	// a brief that is not approved, or has no event name or usable registration
+	// URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED,
+	// carousel, boost or dynamic creative campaign, one made with several ad sets
+	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
+	// create for the campaign, one whose recorded configuration cannot be used (or
+	// needs a feature this deployment has off), a campaign or ad set Meta reports
+	// DELETED or ARCHIVED, under another ad account than the connection's, or with
+	// another objective than recorded, and an Instant Form that is not ACTIVE or
+	// not the connection's Page's. The new ad is created PAUSED. `activate` true
+	// then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE
+	// PAUSE: a later toggle-campaign-status ACTIVE activates it with the
+	// campaign's other ads, unless it is paused through toggle-meta-ad-status.
+	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
+	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
+	// otherwise) and is READ before anything is created (409 when Meta reports it
+	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
+	// the new ad is confirmed ACTIVE, the old one is paused exactly as
 	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
 	// row; a failure of that pause is answered with toggle-meta-ad-status's status
 	// code (409 for a stale row) and a message that says the new ad WAS added and
@@ -3083,7 +3090,8 @@ type AddMetaAdPayload struct {
 	Description *string
 	// Optional image stored for THIS brief (upload-creative-asset). With
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
-	// link ad, as at create.
+	// link ad, as at create; on a campaign whose ads open an Instagram chat one of
+	// the two is required (400, #1228).
 	ImageAssetID *string
 	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
 	// META_LEAD_FORM_MEDIA_ENABLED.

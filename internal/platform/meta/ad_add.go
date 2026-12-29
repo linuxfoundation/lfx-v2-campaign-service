@@ -42,7 +42,7 @@ func WithSingleImageUpload() Option {
 // AdAddInput is one new ad for an existing ad set.
 type AdAddInput struct {
 	// Campaign holds the settings the create applied to every creative: EventName, EventSlug,
-	// RegistrationURL, HSToken, Objective, Placements, InstagramUserID, LeadFormID, CallPhoneNumber, CallToAction and
+	// RegistrationURL, HSToken, Objective, Placements, InstagramUserID, LeadFormID, CallPhoneNumber, MessageApp, CallToAction and
 	// CreativeEnrollment. The rest is ignored.
 	Campaign CampaignInput
 	Variant  AdVariant
@@ -164,8 +164,15 @@ func NormalizeAdAddCampaign(in CampaignInput) (CampaignInput, error) {
 	if in.CallPhoneNumber, err = NormalizeCallAd(in); err != nil {
 		return unfit(err)
 	}
-	// A phone call ad's button is its own, and its result must pass this function again (AddAd).
-	if in.CallPhoneNumber == "" {
+	if in.MessageApp, err = NormalizeMessageAd(in); err != nil {
+		return unfit(err)
+	}
+	// Only the account: a replaced snapshot can keep the app and lose it. The caller checks the new ad.
+	if err := CheckMessageCreatives(in.MessageApp, in.InstagramUserID, nil); err != nil {
+		return unfit(err)
+	}
+	// The button of a phone call or message ad is its own, and the result must pass this function again (AddAd).
+	if in.CallPhoneNumber == "" && in.MessageApp == "" {
 		if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
 			return unfit(err)
 		}

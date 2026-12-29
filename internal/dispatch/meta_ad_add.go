@@ -93,6 +93,10 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if err := checkMetaAdAddGoal(campaign, adSetID, variant); err != nil {
 		return nil, err
 	}
+	// An Instagram chat ad has no link to take an image from (meta.CheckMessageCreatives).
+	if strings.EqualFold(strings.TrimSpace(snap.MessageApp), meta.MessageAppInstagram) && variant.ImageAssetID == "" && variant.VideoAssetID == "" {
+		return nil, metaAdAddInvalid(domain.PreflightRefusalf("this campaign's ads open an Instagram chat and have no link to take an image from; set image_asset_id or video_asset_id"))
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, metaAdAddInvalid(domain.PreflightRefusalf("the brief's event name or registration URL cannot be read"))
@@ -111,6 +115,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 
 		LeadFormID:         snap.LeadFormID,
 		CallPhoneNumber:    snap.CallPhoneNumber,
+		MessageApp:         snap.MessageApp,
 		CallToAction:       snap.CallToAction,
 		CreativeEnrollment: metaCreativeEnrollment(snap),
 	})
@@ -265,7 +270,7 @@ func checkMetaAdAddGoal(campaign *model.Campaign, adSetID string, variant meta.A
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
 // a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a phone
-// number, a custom conversion, a partner or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
+// number, a message app, a custom conversion, a partner or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
 // off now.
 //
 // update-campaign can replace the snapshot, so what the row's result also records (the format, the
@@ -300,6 +305,9 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	if strings.TrimSpace(result.CallPhoneNumber) != strings.TrimSpace(snap.CallPhoneNumber) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same phone number; add the ad in Meta Ads Manager", nil)
 	}
+	if !strings.EqualFold(strings.TrimSpace(result.MessageApp), strings.TrimSpace(snap.MessageApp)) {
+		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same message app; add the ad in Meta Ads Manager", nil)
+	}
 	if strings.TrimSpace(result.CustomConversionID) != strings.TrimSpace(snap.CustomConversionID) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same custom conversion; add the ad in Meta Ads Manager", nil)
 	}
@@ -321,6 +329,7 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 		{strings.TrimSpace(snap.CallToAction) != "", "a chosen button", constants.EnvMetaCallToActionEnabled},
 		{strings.TrimSpace(snap.LeadFormID) != "", "a lead form", constants.EnvMetaLeadFormsEnabled},
 		{strings.TrimSpace(snap.CallPhoneNumber) != "", "a phone number", constants.EnvMetaCallAdsEnabled},
+		{strings.TrimSpace(snap.MessageApp) != "", "a message app", constants.EnvMetaMessageAdsEnabled},
 		{snap.AdvantageCreative, "Advantage+ creative", constants.EnvMetaAdvantageCreativeEnabled},
 		{strings.TrimSpace(snap.PartnerPageID+snap.PartnerInstagramUserID) != "", "a partner", constants.EnvMetaPartnershipAdsEnabled},
 	} {

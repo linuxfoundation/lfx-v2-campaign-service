@@ -1493,6 +1493,19 @@ gates it behind `META_CALL_ADS_ENABLED` (default off). Not verified live: Meta's
 `PHONE_CALL` out of its `destination_type` list, and its Call Ads page lists `bid_amount` as required, which
 automatic bidding does not send.
 
+**Ads that open a chat (#1228, `message_ads.go`).** `MessageApp` (`messenger` or `instagram`) on the engagement
+objective makes ads whose button opens a chat with the Page or with `InstagramUserID`. `CreateCampaign` and
+`PrepareAudienceEstimate` swap in `messageObjectiveParams`: OUTCOME_ENGAGEMENT and CONVERSATIONS, or LINK_CLICKS
+through `OptimizationGoal`, with a `page_id` promoted object; the create also sends `destination_type` MESSENGER or
+INSTAGRAM_DIRECT. `withMessageButton` sets the button (`MESSAGE_PAGE` or `INSTAGRAM_MESSAGE`) and what it opens. A
+Messenger image ad keeps the tracked registration URL as its link; an Instagram one carries no link, as in Meta's
+guide, so `CheckMessageCreatives` asks for an image or video in every variant, and for the Instagram account.
+`NormalizeMessageAd` refuses, before any request, another objective, app, format or button, a dynamic creative, and
+Instagram without a placement there. The app is recorded in `CampaignResult.MessageApp`, and a new ad on the campaign
+opens the same one. No greeting is sent, so Meta shows its default. The dispatcher gates it, its goals included,
+behind `META_MESSAGE_ADS_ENABLED` (default off). Not verified live: either ad, whether `instagram_user_id` is taken
+where Meta's guide writes `instagram_actor_id`, and whether Meta still limits CONVERSATIONS in Europe and Japan.
+
 **Website leads (#1134, `website_leads.go`).** `ConversionEvent` on the leads objective makes a website
 leads campaign (`IsWebsiteLeads`). `CreateCampaign` and `PrepareAudienceEstimate` swap in
 `websiteLeadObjectiveParams` (OUTCOME_LEADS, OFFSITE_CONVERSIONS) and a promoted object of the pixel and

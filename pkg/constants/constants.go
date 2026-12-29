@@ -1240,6 +1240,13 @@ const (
 	// the ad set and the creative are verified against a live ad account.
 	EnvMetaCallAdsEnabled = "META_CALL_ADS_ENABLED"
 
+	// EnvMetaMessageAdsEnabled opts a deployment IN to metaConfig.messageApp (#1228): Meta ads on the
+	// engagement objective whose button opens a Messenger or Instagram chat, and the two optimization goals
+	// that come with it. Only the exact value "true" enables it; unset or any other value fails closed, and a
+	// create carrying one is refused with a 400 before any job exists. Off until one of each is verified
+	// against a live ad account and someone answers the messages.
+	EnvMetaMessageAdsEnabled = "META_MESSAGE_ADS_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a
