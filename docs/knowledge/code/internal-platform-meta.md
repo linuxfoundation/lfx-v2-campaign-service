@@ -1705,6 +1705,19 @@ campaign budget. It also refuses `ReconcileByName`: a reused campaign keeps the 
 edit (`GetCampaignBudget`, `UpdateCampaignBudget`), of the checks before a bid edit, and of the settings readback (`CampaignSettings.Budget`) by it.
 From Meta's docs only, not verified live.
 
+## Advantage+ sales and leads (`advantage_plus.go`, #1233)
+
+Meta counts a campaign as Advantage+ because of its settings, not a type, and takes neither `advantage_state` nor
+`smart_promotion_type` on create. So `CampaignInput.AdvantagePlus` (`metaConfig.advantagePlus`) changes no request body.
+`CheckAdvantagePlus` refuses, before any request, a create without the conversions objective (or leads with a form or a
+website conversion), `CampaignBudget`, automatic placements, or an Advantage+ audience on at least one ad set. It also
+refuses a phone number, a special ad category, and device or operating system targeting, which limits placements.
+
+`GetAdvantageState` reads `advantage_state_info` after the last ad set is created, since the state covers the ad sets, and
+`CampaignResult.AdvantageState` records it. A state that is off, or a failed read, is a warning step and never an error:
+the campaign exists by then. Brand safety controls are not refused: whether they turn the state off is not documented, and
+the readback says. From Meta's docs only, not verified live, including how soon after the create the state is right.
+
 ## Audience targeting (`targeting.go`, #550)
 
 `CampaignInput.Targeting` (`metaConfig.targeting`) adds an age range, a gender, custom audiences to

@@ -169,6 +169,10 @@ this way do not need it. See [internal/platform/meta](../code/internal-platform-
 only: the budget edit and the settings readback of a campaign made this way do not need it. See
 [internal/platform/meta](../code/internal-platform-meta.md).
 
+`META_ADVANTAGE_PLUS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1233), for
+`metaConfig.advantagePlus` (an Advantage+ sales or leads campaign). The settings it needs also need their own flags. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.

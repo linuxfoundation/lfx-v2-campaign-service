@@ -3000,6 +3000,10 @@ type CampaignInput struct {
 	// ad sets (metaConfig.campaignBudget, #1205); AdSets entries then carry no Budget. Refused before any
 	// request by CheckCampaignBudget. False budgets each ad set.
 	CampaignBudget bool
+	// AdvantagePlus asks for an Advantage+ sales or leads campaign (metaConfig.advantagePlus, #1233). It
+	// changes no request body: CheckAdvantagePlus refuses settings Meta does not count as one, and the state
+	// Meta gives the campaign is read back.
+	AdvantagePlus bool
 	// Targeting is the optional audience targeting (metaConfig.targeting, #550): age, gender,
 	// custom audiences to include and exclude, and the Advantage+ audience flag. Nil or zero adds
 	// nothing to the ad set's targeting. It is validated (NormalizeAudienceTargeting) before any
@@ -3177,6 +3181,10 @@ type CampaignResult struct {
 	// CampaignBudget reports that the campaign holds the budget and bid strategy, not its ad sets (#1205).
 	// Set on a partial result too: the budget edit and the settings readback pick the level by it.
 	CampaignBudget bool `json:",omitempty"`
+	// AdvantageState is what Meta says of a campaign asked for as Advantage+ (#1233), read once its ad sets
+	// exist: AdvantageStateSales, AdvantageStateLeads, or another value for one it does not count. "" when
+	// it was not asked for or could not be read.
+	AdvantageState string `json:",omitempty"`
 	// Ads carries one entry per SUCCESSFULLY-created ad (so len(Ads) == AdCount), in
 	// variant order, each with its ad/creative ids and the image_hash attached to its
 	// creative. A per-variant failure contributes a Steps line, not an Ads entry.
@@ -3268,6 +3276,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// The campaign budget (#1205) decides whether an adSets entry carries a budget.
 	if err := CheckCampaignBudget(in); err != nil {
+		return nil, err
+	}
+	// The Advantage+ settings (#1233), before any request.
+	if err := CheckAdvantagePlus(in); err != nil {
 		return nil, err
 	}
 	// Several ad sets (#1161) take the place of the campaign-level budget and audience.
@@ -4056,7 +4068,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if boost {
 		resultFormat = FormatBoost
 	}
-	createdGoal := "" // the chosen goal, from this run's attempt to create the ad set on
+	createdGoal := ""         // the chosen goal, from this run's attempt to create the ad set on
+	var advantageState string // set once the ad set exists (#1233)
 	partialResult := func() *CampaignResult {
 		var vids map[string]string
 		if len(videoIDs) > 0 {
@@ -4079,6 +4092,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			DynamicCreative:  in.DynamicCreative != nil,
 			OptimizationGoal: createdGoal,
 			CampaignBudget:   in.CampaignBudget,
+			AdvantageState:   advantageState,
 
 			PartnerPageID:          in.PartnerPageID,
 			PartnerInstagramUserID: in.PartnerInstagramUserID,
@@ -4268,6 +4282,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// Currency-neutral: Meta interprets the budget in the ad account's currency,
 		// which may not be USD, so don't prefix with '$'.
 		steps = append(steps, fmt.Sprintf("Ad set created: %s (%.2f %s, geo: %s)", adSetID, in.Budget, budgetLabel, geoSummary(only.geoCountries, only.audience)))
+		var stateSteps []string
+		advantageState, stateSteps = c.advantageStateStep(ctx, in, campaignID)
+		steps = append(steps, stateSteps...)
 	}
 
 	// Step 4: creative + ad per variant (per-variant failures are non-fatal).

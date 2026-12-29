@@ -5076,6 +5076,9 @@ campaignBudget?: boolean        — OPTIONAL (#1205). true → `budget` and the 
                                   "Meta campaign budget" below. false/absent → each ad set has its
                                   own. true is refused with a 400 unless
                                   META_CAMPAIGN_BUDGET_ENABLED is exactly "true".
+advantagePlus?: boolean         — OPTIONAL (#1233). true → an Advantage+ sales or leads campaign; see
+                                  "Meta Advantage+ campaign" below. true is refused with a 400 unless
+                                  META_ADVANTAGE_PLUS_ENABLED is exactly "true".
 objective?: string              — awareness | traffic | engagement | leads | conversions.
                                   Omitted or blank → defaults to `traffic`.
                                   NOTE: `leads` WITHOUT `leadFormId`, `callPhoneNumber`,
@@ -5922,6 +5925,18 @@ reports its bid strategy. For such a campaign this replaces what the `settings`,
 Meta, including the budget row's `409` for a budget held by the campaign: that still answers for one LFX did not create
 this way. Moving an existing campaign between the two kinds is done in Meta Ads Manager. Not verified against a live ad
 account.
+
+**Meta Advantage+ campaign** (`metaConfig.advantagePlus: true`, #1233). Meta has no campaign type for it: it counts a
+campaign as Advantage+ sales or leads because of its settings, and one wrong setting turns that off without an error. The
+field changes nothing that is sent. It refuses a create whose settings would not count, with a synchronous 400 naming the
+one to change. It needs `campaignBudget: true`, `advantagePlacements: true`, `targeting.advantageAudience: true` (with
+`adSets`, on at least one entry), and `objective: conversions`, or `leads` with `leadFormId`, `conversionEvent` or
+`customConversionId`. Each needs its own flag. `callPhoneNumber`, `specialAdCategories`, `targeting.devicePlatforms` and
+`targeting.userOs` are refused beside it.
+
+Once the ad sets exist, the create reads `advantage_state_info`. The result's `AdvantageState` is `ADVANTAGE_PLUS_SALES`,
+`ADVANTAGE_PLUS_LEADS`, or another value such as `DISABLED` when Meta does not count the campaign. That, or a read that
+failed (no `AdvantageState`), adds a warning step. Neither fails the create. Not verified against a live ad account.
 
 **Meta boost** (`metaConfig.format: "boost"` + `boostPost`, #1136). One campaign, one ad set and one
 ad, all PAUSED; the creative names the post (`object_story_id`) instead of new copy:
