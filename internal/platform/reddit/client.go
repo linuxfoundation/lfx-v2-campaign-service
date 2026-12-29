@@ -669,8 +669,8 @@ type CampaignInput struct {
 	// dispatcher admits it only behind REDDIT_ADGROUP_BUDGETS_ENABLED.
 	AdGroupBudgets *AdGroupBudgets
 	// SpendCap is the campaign's spend_cap (#902) in the ad account's currency (major units), sent
-	// in micro-units; zero sends none. The field name is UNVERIFIED (see adgroup_budgets.go). The
-	// dispatcher admits it only behind REDDIT_SPEND_CAP_ENABLED.
+	// in micro-units; zero sends none. Under CBO Reddit takes it only with goal_type DAILY_SPEND
+	// (see adgroup_budgets.go). The dispatcher admits it only behind REDDIT_SPEND_CAP_ENABLED.
 	SpendCap float64
 }
 
@@ -1471,8 +1471,9 @@ type apiError struct {
 	// (#703): the error code and the names of the fields it refused, each held to an
 	// identifier shape (safeErrorReason). No other message: Reddit's messages can echo request
 	// values, a destination_url's secret query among them. The one exception is a refused enum
-	// field's message in a strict word shape (#794, redditEnumErrorFields). Empty when the body
-	// has neither code nor fields.
+	// field's message in a strict word shape (#794, redditEnumErrorFields). When the body lists no
+	// usable field, the create fields its message mentions are named by our own names (#1173,
+	// mentionedErrorFields). Empty when the body has none of these.
 	Reason string
 }
 
@@ -1545,7 +1546,7 @@ func safeErrorReason(body string) string {
 	var parsed struct {
 		Error struct {
 			Code    json.RawMessage `json:"code"`
-			Message string          `json:"message"`
+			Message json.RawMessage `json:"message"`
 			Fields  []struct {
 				Field   string `json:"field"`
 				Message string `json:"message"`
@@ -1587,8 +1588,14 @@ func safeErrorReason(body string) string {
 	}
 	if len(fields) > 0 {
 		parts = append(parts, "refused fields: "+strings.Join(fields, ", "))
-	} else if mentioned := mentionedErrorFields(parsed.Error.Message); len(mentioned) > 0 {
-		parts = append(parts, "message mentions: "+strings.Join(mentioned, ", "))
+	} else {
+		// Decoded apart from the envelope, so a message that is not a string costs only itself.
+		var message string
+		if json.Unmarshal(parsed.Error.Message, &message) == nil {
+			if mentioned := mentionedErrorFields(message); len(mentioned) > 0 {
+				parts = append(parts, "message mentions: "+strings.Join(mentioned, ", "))
+			}
+		}
 	}
 	// A message is added only while the whole reason stays within redditErrorReasonMaxLen:
 	// domain.UpstreamReason drops a longer reason whole, field names included.
@@ -2954,7 +2961,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if viewThroughConversionType != "" && !cboOff {
 		campaignData["view_through_conversion_type"] = viewThroughConversionType
 	}
-	// The campaign spend cap (#902), in micro-units like goal_value. The field name is UNVERIFIED.
+	// The campaign spend cap (#902), in micro-units like goal_value. Not yet accepted live.
 	if spendCapMicros > 0 {
 		campaignData["spend_cap"] = spendCapMicros
 	}

@@ -33,6 +33,9 @@ func TestSafeErrorReason(t *testing.T) {
 		// by our own names, and nothing else from it.
 		{"message naming known fields", `{"error":{"code":400,"message":"Start time and bid_type 's3cret' cannot be set, see https://e.example/?token=s3cret"}}`,
 			"reddit error code 400; message mentions: bid_type, start_time"},
+		{"message that is not a string costs only itself", `{"error":{"code":400,"message":{"text":"start_time"},"fields":[{"field":"end_time"}]}}`,
+			"reddit error code 400; refused fields: end_time"},
+		{"message that is not a string, no fields", `{"error":{"code":400,"message":["start_time"]}}`, "reddit error code 400"},
 		{"fields win over the message", `{"error":{"code":400,"message":"start_time is wrong","fields":[{"field":"end_time"}]}}`,
 			"reddit error code 400; refused fields: end_time"},
 		{"request material where a field name belongs", `{"error":{"fields":[{"field":"https://e.example/?token=s3cret"},{"field":"a b"}]}}`, ""},

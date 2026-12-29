@@ -32,9 +32,10 @@ import (
 // The budget lever (PATCH .../budget) keeps refusing a CBO-off campaign with 409
 // (domain.ErrBudgetUnwritable): it will not choose how to split an amount across ad groups.
 //
-// CampaignInput.SpendCap is the campaign's spend_cap in micro-units. Reddit's reference could not
-// be fetched and nothing in this repository names the field, so the name is UNVERIFIED; the
-// dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED until a paused live create confirms it.
+// CampaignInput.SpendCap is the campaign's spend_cap in micro-units. Reddit's v3 spec (2026-12-29)
+// names the field, "Available for non-CBO campaigns and when goal_type is DAILY_SPEND for CBO
+// campaigns", so a lifetime budget with a cap is expected to be refused under CBO. No live create
+// has sent it yet; the dispatcher keeps it behind REDDIT_SPEND_CAP_ENABLED.
 
 // cboOnlyCampaignFields are the campaign fields left out when campaign budget optimization is off.
 // Reddit's v3 spec (2026-12-29) describes goal_type, goal_value, bid_strategy, bid_type and

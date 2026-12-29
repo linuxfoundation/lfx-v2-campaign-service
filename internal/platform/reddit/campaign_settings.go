@@ -16,10 +16,11 @@ import (
 
 // CampaignSettings is one campaign's live configuration as the settings readback reads it.
 //
-// The create path puts EVERYTHING the readback compares on the CAMPAIGN — name, the budget as
-// goal_type/goal_value under is_campaign_budget_optimization=true, the flight as
-// start_time/end_time, bid_strategy — so one campaign read answers every field and no ad group
-// is read.
+// With campaign budget optimization on, the create path puts EVERYTHING the readback compares on
+// the CAMPAIGN — name, the budget as goal_type/goal_value, the flight as start_time/end_time,
+// bid_strategy — so one campaign read answers every field and no ad group is read. A create with
+// ad-group budgets turns it off and sends the budget, flight and bidding on the ad groups only
+// (#1173, cboOnlyCampaignFields), so for that campaign those fields are nil here.
 //
 // Every optional field is a POINTER and nil means "Reddit did not report it", never zero.
 type CampaignSettings struct {

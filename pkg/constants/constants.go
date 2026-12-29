@@ -406,8 +406,9 @@ const (
 	EnvRedditAdGroupBudgetsEnabled = "REDDIT_ADGROUP_BUDGETS_ENABLED"
 
 	// EnvRedditSpendCapEnabled opts a deployment IN to redditConfig.spendCap (#902), sent as the
-	// campaign's spend_cap in micro-units. The field name is UNVERIFIED: Reddit's reference could
-	// not be fetched, so it stays off until a paused live create confirms it. Only the exact value
+	// campaign's spend_cap in micro-units. Reddit's v3 spec names the field and, with
+	// campaign budget optimization on, takes it only with a daily budget; no live create has sent it
+	// yet, so keep it off until a paused one confirms it. Only the exact value
 	// "true" enables it; unset or any other value fails closed, and a create that sets the field is
 	// refused with a 400 before any job exists (and again at dispatch). Not role-gated. Turn it on
 	// per environment, in lfx-v2-argocd.

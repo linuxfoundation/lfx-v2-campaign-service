@@ -704,8 +704,8 @@ optimization, and Reddit's Ads API v3 spec puts bidding on the campaign under CB
 `bid_strategy` "Required when `is_campaign_budget_optimization` is `true`", enum `BIDLESS`,
 `MAXIMIZE_VOLUME`, `TARGET_CPX`; campaign `bid_value` "If set at campaign level, it can't be set at
 ad group level"; an ad group's `bid_strategy` and `bid_type` must match the campaign's). So the
-campaign gets `bid_strategy`, the objective's `bid_type` (`CPC` for `traffic`, `CPM` for
-`awareness` and `conversions`) and `bid_value` in micro-units; every ad group, both of a split
+campaign gets `bid_strategy`, the objective's `bid_type` (`CPC` for `traffic`, or `CPM` with
+`trafficGoal` `LANDING_PAGE_VISIT`; `CPM` for `awareness` and `conversions`) and `bid_value` in micro-units; every ad group, both of a split
 subreddit + keyword create included, gets the same `bid_strategy` and `bid_type` and no
 `bid_value`. Objectives `awareness`, `traffic` and `conversions` (the default) only: `video_views`
 is refused because no live create has sent a video target (a `VIDEO_VIEW_15S` campaign bids
@@ -739,7 +739,7 @@ be changed later; `automatic` is refused there (409) until an operator switches 
 | --- | --- | --- | --- |
 | Microsoft | campaign `BiddingScheme` `MaxClicks`, ad group without `CpcBid` | campaign `BiddingScheme` `EnhancedCpc`, ad group `CpcBid` = bid (Microsoft silently converts `ManualCpc` to `EnhancedCpc` on Search campaigns) | 0.01–1,000 (the bid lever's bounds); at most two decimals (a zero-decimal account currency is Microsoft's to judge — the currency is not known before dispatch) |
 | Meta | ad set `LOWEST_COST_WITHOUT_CAP` (`COST_CAP` with `metaConfig.costCap`), `billing_event` `IMPRESSIONS` | ad set `LOWEST_COST_WITH_BID_CAP`, `billing_event` `LINK_CLICKS`, `bid_amount` in minor units | objective `traffic` or `leads` (without `leadFormId`, `conversionEvent` or `customConversionId`) only; at most two decimals; a whole minor unit of the account currency (checked against the currency Meta reports, at dispatch, before anything is created); a DAILY budget of at least 5 × the bid (Meta's Ad Set reference: "Clicks/Actions: 5x the bid_amount"), compared in the account currency's ENCODED minor units at dispatch, before anything is created (in JPY a 4.6 budget encodes to 5 and satisfies 5 × 1) |
-| Reddit | campaign and ad group `BIDLESS` (unchanged) | campaign and ad group `MANUAL_BIDDING`, `bid_type` `CPC`, ad group `bid_value` in micro-units | objective `traffic` (CPC); with `adGroupBudgets` and `REDDIT_MANUAL_CPM_CPV_ENABLED` also `awareness` (CPM, 3.50–100) and `video_views` + `VIDEO_VIEW_15S` (CPV15), on the ad group only, recorded `manual` with no `max_cpc_bid` and not re-biddable (#943); `targetCost` / `costCap` (#880): see above |
+| Reddit | campaign and ad group `BIDLESS` (unchanged) | campaign and ad group `MANUAL_BIDDING`, `bid_type` `CPC`, ad group `bid_value` in micro-units | objective `traffic` (CPC), except with `trafficGoal` `LANDING_PAGE_VISIT`, which bids CPM; with `adGroupBudgets` and `REDDIT_MANUAL_CPM_CPV_ENABLED` also `awareness` (CPM, 3.50–100) and `video_views` + `VIDEO_VIEW_15S` (CPV15), on the ad group only, recorded `manual` with no `max_cpc_bid` and not re-biddable (#943); `targetCost` / `costCap` (#880): see above |
 | X | line item `bid_strategy` `AUTO` (unchanged), named `… \| AUTO` | line item `bid_strategy` `MAX`, `pay_by` `LINK_CLICK`, `bid_amount_local_micro`, named `… \| MAX` | the bid may not exceed the daily `budgetAmount` (X: a line item's bid "should not exceed daily_budget_amount_local_micro … of the parent campaign"), compared in micro-units |
 | LinkedIn | `objectiveType` `WEBSITE_VISIT`, `optimizationTargetType` `MAX_CLICK`, `costType` `CPM`, no `unitCost`; name segment `Traffic` | `objectiveType` `WEBSITE_CONVERSION`, `costType` `CPC`, `optimizationTargetType` `NONE`, `unitCost` = bid (USD); name segment `Conversions` | whole cents; the OBJECTIVE follows the strategy (see below) unless `linkedInConfig.objective` names one: `conversions` with automatic is `WEBSITE_CONVERSION` / `MAX_CONVERSION` / `CPM`, named `Conversions`, and requires `conversions` (#582); `traffic` with manual is `WEBSITE_VISIT` / `CPC` / `NONE` / `unitCost` = bid, named `Traffic`, behind `LINKEDIN_ADS_TRAFFIC_MANUAL_BID_ENABLED` (#675; LinkedInConfig objective) |
 
@@ -1046,8 +1046,10 @@ adGroupBudgets?: object         — OPTIONAL (#902), turns campaign budget optim
                                   **400** "invalid campaign config: redditConfig.adGroupBudgets: ..."
                                   before any job exists, re-checked at dispatch before any Reddit call.
 spendCap?: number               — OPTIONAL (#902), the campaign's spend cap in the ad account's
-                                  currency, sent as the campaign's `spend_cap` in micro-units (the
-                                  Reddit field name is UNVERIFIED pending a paused live create). > 0,
+                                  currency, sent as the campaign's `spend_cap` in micro-units (named in
+                                  Reddit's v3 spec, not yet accepted live; without adGroupBudgets
+                                  Reddit takes it only with a daily budget, which is not checked
+                                  here). > 0,
                                   at most 1,000,000,000, a whole number of micro-units (never
                                   rounded); with or without adGroupBudgets. null, not a number, a bad
                                   amount, a case variant of the key, or the field set while

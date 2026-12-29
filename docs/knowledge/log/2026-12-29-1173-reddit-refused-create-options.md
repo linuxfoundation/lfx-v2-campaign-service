@@ -14,5 +14,6 @@ campaign request, before anything was created:
   whether CPM settles that is open.
 
 When a refusal lists no fields, the error reason now names the create fields its message mentions, by
-this service's own names only (`mentionedErrorFields`). No new flags. Each option still needs one
+this service's own names only (`mentionedErrorFields`). A campaign with ad-group budgets now has no flight
+of its own, so its dates read unknown and the end-date lever refuses it with the budget reason. No new flags. Each option still needs one
 paused live create after the release.

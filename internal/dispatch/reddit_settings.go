@@ -25,6 +25,8 @@ import (
 // goal_type/goal_value with campaign budget optimization on, and the flight as
 // start_time/end_time (the ad group carries the same window and no budget) — so no ad group is
 // read, and an ADOPTED row, which records no ad group, reads exactly as a created one does.
+// The exception is a create with ad-group budgets (campaign budget optimization off): its budget,
+// flight and bidding are on the ad groups only (#1173), so those fields read `unknown`.
 //
 //   - compared: budget_amount, budget_type, campaign_name, start_date, end_date.
 //   - upstream-only: status (configured_status — a different axis from the row's lifecycle

@@ -764,7 +764,10 @@ message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimiza
 `bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
 `redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
 quote or bracket), and only while the whole reason stays within the 600 characters
-`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. So a refused campaign POST now
+`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. When the body lists no
+usable field, the reason adds `message mentions: <names>` instead (#1173): the names in the fixed
+`redditMentionableFields` list that the top-level message contains (`mentionedErrorFields`), never
+the message's own text. So a refused campaign POST now
 says which field Reddit refused without exposing the body. `apiError` also implements
 `domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
 error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
@@ -1201,7 +1204,7 @@ its `bid_value` is "Used when `is_campaign_budget_optimization` is `true`. Optio
 `bid_strategy` is `MAXIMIZE_VOLUME`. If set at campaign level, it **can't be set** at ad group
 level"; and the ad group's `bid_strategy` and `bid_type` (`components_schema_ad_group_manual`) must
 match the campaign's for CBO. So `CreateCampaign` sends the strategy and the objective's `bid_type`
-on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
+(`createBidType`: CPM for `traffic` with `LANDING_PAGE_VISIT`, #1175) on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
 only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
 `traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
 `VIDEO_VIEW_15S` and no live create has sent a video target, #943) and the amount (finite, above zero, at most
@@ -1463,10 +1466,13 @@ If Reddit refuses a split create's communities, the subreddit ad group is skippe
 budget is simply not spent; the keyword ad group keeps its own. The budget lever (`budget_update.go`
 via the dispatcher's `WriteBudget`) keeps refusing a CBO-off campaign with 409
 (`domain.ErrBudgetUnwritable`): it will not choose how to split an amount across ad groups. The
-settings readback reports the budget unknown for a CBO-off campaign, as before.
+settings readback reports the budget unknown for a CBO-off campaign, as before, and since #1173 its
+dates too, because the campaign carries no flight; the account monitor likewise shows no flight for
+it, so its pacing is unknown. The end-date lever refuses it with 409 and the CBO-off reason.
 
 `CampaignInput.SpendCap` (major units) is the campaign's `spend_cap` in micro-units, with CBO on
-or off. `SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
+or off; under CBO the spec takes it only with a daily budget, which this service does not check.
+`SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
 never rounded). The `Campaign created` step names the ad-group budgets and the cap.
 
 Not verified live: that Reddit accepts the CBO-off campaign in this shape, `goal_type`, `goal_value`
