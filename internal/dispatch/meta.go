@@ -489,7 +489,7 @@ func metaTargetingEnabled() bool {
 
 // checkMetaTargeting refuses a metaConfig.targeting the create cannot send: a field whose
 // deployment flag is off, and otherwise a block meta.NormalizeAudienceTargeting refuses. Each later
-// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, zips with the excluded locations and cityRadius, and narrow, whose lists also need the flags of the lists they are named after) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
+// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, zips with the excluded locations and cityRadius, geoMarkets, and narrow, whose lists also need the flags of the lists they are named after) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
 // and any block that sets none of the later ones, an empty block included, as it did before. A
 // desktop-only device list is also checked against the placements (meta.CheckDevicePlacements), and
 // a userOs list against the devices and the objective (meta.CheckUserOS).

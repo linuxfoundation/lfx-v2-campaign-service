@@ -1767,7 +1767,7 @@ readback does not report them. Not verified live: that Meta takes `cities` in
 `COMSCORE_MARKET:2001`, at most `MaxGeoKeys`) joins `geo_locations.geo_markets`. Meta's docs (read
 2026-12-29) no longer show the older `DMA:` keys, and `adgeolocationmeta` documents no geo market
 parameter. So `checkGeoMarkets` takes the country as US, refuses the US as a country and any US region,
-city or postal code beside them (an overlap could not be told), and confirms the keys with one
+city or postal code beside them, targeted or excluded (an overlap could not be told), and confirms the keys with one
 `GET /act_<id>/delivery_estimate` whose targeting is only them, before any write. Behind
 `META_GEO_MARKET_TARGETING_ENABLED`. A special ad category refuses them: Meta's page lists `metro_area`
 as unsupported and does not name geo markets. The targeting update refuses new locations on such an ad

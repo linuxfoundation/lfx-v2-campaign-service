@@ -73,21 +73,24 @@ func TestCreateCampaign_GeoMarketRefusalsCreateNothing(t *testing.T) {
 		name, lookup string
 		countries    []string
 		regions      []string
+		excluded     []string
 		status       int
 		body, want   string
 		refusal      bool
 		estimates    int
 	}{
-		{"the US as a country", "", []string{"US"}, nil, 200, ready, "could overlap", true, 0},
-		{"a US region", usRegion, nil, []string{"3847"}, 200, ready, "could overlap", true, 0},
-		{"a key Meta refuses", "", []string{"CA"}, nil, 400, `{"error":{"message":"Invalid parameter","code":100}}`, "could not be confirmed with Meta", false, 1},
-		{"no estimate", "", nil, nil, 200, `{"data":[]}`, "gave no estimate", false, 1},
+		{"the US as a country", "", []string{"US"}, nil, nil, 200, ready, "could overlap", true, 0},
+		{"a US region", usRegion, nil, []string{"3847"}, nil, 200, ready, "could overlap", true, 0},
+		{"an excluded US region", usRegion, nil, nil, []string{"3847"}, 200, ready, "which metro area a place is in", true, 0},
+		{"a key Meta refuses", "", []string{"CA"}, nil, nil, 400, `{"error":{"message":"Invalid parameter","code":100}}`, "could not be confirmed with Meta", false, 1},
+		{"no estimate", "", nil, nil, nil, 200, `{"data":[]}`, "gave no estimate", false, 1},
+		{"an empty estimate", "", nil, nil, nil, 200, `{"data":[{}]}`, "gave no estimate", false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gs, url, specs := marketServer(t, tc.lookup, tc.status, tc.body)
 			in := metaFieldInput()
 			in.GeoTargets = tc.countries
-			in.Targeting = &AudienceTargeting{GeoMarkets: []string{"COMSCORE_MARKET:2001"}, Regions: tc.regions}
+			in.Targeting = &AudienceTargeting{GeoMarkets: []string{"COMSCORE_MARKET:2001"}, Regions: tc.regions, ExcludedRegions: tc.excluded}
 			_, err := biddingClient(url, 100).CreateCampaign(context.Background(), in)
 			var refusal *domain.PreflightRefusal
 			if err == nil || !strings.Contains(err.Error(), tc.want) || errors.As(err, &refusal) != tc.refusal {

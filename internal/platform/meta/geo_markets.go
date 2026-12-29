@@ -47,6 +47,15 @@ func normalizeGeoMarkets(markets []string) ([]string, error) {
 	return out, nil
 }
 
+// excludedBesideGeoMarkets refuses an excluded US place beside metro areas: Meta names no market for
+// it, so whether it lies in one, and the exclusion does anything, cannot be told.
+func excludedBesideGeoMarkets(t *AudienceTargeting, kind, key, cc string) error {
+	if len(t.GeoMarkets) == 0 || cc != geoMarketCountry {
+		return nil
+	}
+	return domain.PreflightRefusalf("meta targeting: excluded %s %s is in the US and cannot be combined with geoMarkets, because Meta does not say which metro area a place is in; remove one; nothing was created", kind, domain.CallerValue(key))
+}
+
 // checkGeoMarkets proves, before the first mutating call, that t's metro areas overlap no other
 // targeted place and that Meta accepts their keys. countries are every country the ad set targets or
 // has a smaller place in. A US one is refused: Meta refuses overlapping locations and names no market
@@ -68,9 +77,12 @@ func (c *Client) checkGeoMarkets(ctx context.Context, t *AudienceTargeting, coun
 		return fmt.Errorf("meta targeting: the metro areas could not be confirmed with Meta, so nothing was created: %w", err)
 	}
 	var page struct {
-		Data []json.RawMessage `json:"data"`
+		Data []struct {
+			Ready *bool `json:"estimate_ready"`
+		} `json:"data"`
 	}
-	if err := json.Unmarshal(raw, &page); err != nil || len(page.Data) == 0 {
+	// Ready or not, one answered estimate means Meta took the keys.
+	if err := json.Unmarshal(raw, &page); err != nil || len(page.Data) != 1 || page.Data[0].Ready == nil {
 		return fmt.Errorf("meta targeting: Meta gave no estimate for the metro areas, so nothing was created")
 	}
 	return nil

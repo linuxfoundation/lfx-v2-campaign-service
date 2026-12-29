@@ -283,6 +283,9 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 			return err
 		}
 		regionCountries[cc] = true
+		if err := excludedBesideGeoMarkets(t, "region", key, cc); err != nil {
+			return err
+		}
 		if !targeted[cc] {
 			return domain.PreflightRefusalf("meta targeting: excluded region %s is in %s, which geoTargets does not target, so excluding it would do nothing; nothing was created", domain.CallerValue(key), cc)
 		}
@@ -290,6 +293,9 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 	for _, key := range t.ExcludedCities {
 		loc, cc, err := answeredLocation(cities, "city", key)
 		if err != nil {
+			return err
+		}
+		if err := excludedBesideGeoMarkets(t, "city", key, cc); err != nil {
 			return err
 		}
 		region := strings.TrimSpace(string(loc.RegionID))

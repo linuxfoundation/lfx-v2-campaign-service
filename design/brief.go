@@ -3567,7 +3567,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
 			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
 			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
-			"behaviors, workPositions, narrow, cities without a cityRadius of at least 15 miles or 25 kilometers, zips, " +
+			"behaviors, workPositions, narrow, cities without a cityRadius of at least 15 miles or 25 kilometers, zips, geoMarkets, " +
 			"excludedRegions, excludedCities or advantageAudience true), or either sent while " +
 			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +

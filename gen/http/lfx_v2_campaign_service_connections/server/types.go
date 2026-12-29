@@ -1547,7 +1547,7 @@ type EstimateMetaAdsAudienceResponseBody struct {
 	// The whole countries targeted, as the create would send them: a geoTargets
 	// entry Meta does not accept, or that needs a regional declaration, is left
 	// out, and US stands in when no place is named. Empty when only regions,
-	// cities or postal codes are targeted.
+	// cities, postal codes or metro areas are targeted.
 	Countries []string `form:"countries" json:"countries" xml:"countries"`
 }
 
