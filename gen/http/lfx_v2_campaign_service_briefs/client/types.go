@@ -13380,13 +13380,14 @@ type CampaignCreateInputRequestBody struct {
 	// the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign
 	// and every ad group, split ones included, and bidAmount only as the
 	// campaign's bid_value. Objectives awareness, traffic and conversions only,
-	// and targetCost not with traffic, which Reddit refuses (#1192). Recorded as
-	// automatic, so update-campaign-bid answers 409. It is OFF unless
-	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
-	// flag is off, without bidAmount, with objective video_views, targetCost with
-	// objective traffic, or an amount breaking the rules above is refused with 400
-	// "invalid campaign config: redditConfig.bidding: ..." before any job exists.
-	// REDDIT LEAD GENERATION (#946): redditConfig.objective also takes
+	// but Reddit refuses targetCost with traffic (#1192) and costCap with
+	// conversions (#1196). Recorded as automatic, so update-campaign-bid answers
+	// 409. It is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly "true".
+	// Either strategy while the flag is off, without bidAmount, with objective
+	// video_views, targetCost with objective traffic, costCap with objective
+	// conversions or none, or an amount breaking the rules above is refused with
+	// 400 "invalid campaign config: redditConfig.bidding: ..." before any job
+	// exists. REDDIT LEAD GENERATION (#946): redditConfig.objective also takes
 	// "lead_generation", Reddit's LEAD_GENERATION objective as an offsite lead
 	// campaign (no lead form): optimization_goal LEAD on the account pixel, bid
 	// type CPM, view_through_conversion_type SEVEN_DAY_CLICKS_ONE_DAY_VIEW. It is

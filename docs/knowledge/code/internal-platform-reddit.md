@@ -1225,7 +1225,10 @@ only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`
 1,000,000, whole micro-units), all before the first mutating call; `ManualCPCBid` with a strategy is
 refused too. `TARGET_CPX` on `traffic` is refused as well (#1192): on 2026-12-29 Reddit answered a
 paused prod create with "Target Cost is not supported for campaign budget optimized campaigns with
-this objective. Use Lowest Cost or Cost Cap instead." Omitted, the request is byte-for-byte as before
+this objective. Use Lowest Cost or Cost Cap instead." `MAXIMIZE_VOLUME` on `conversions`, the default
+objective, is refused for the same reason (#1196): that day Reddit answered "Cost Cap is not supported
+for campaign budget optimized campaigns with this objective. Use Lowest Cost or Target Cost instead."
+Omitted, the request is byte-for-byte as before
 (`TestCreateCampaign_DefaultBidPayloadUnchanged`).
 
 The dispatcher exposes them as `redditConfig.bidding.strategy` `"targetCost"` and `"costCap"` with
@@ -1236,8 +1239,8 @@ row records `automatic` with no `max_cpc_bid`, so the bid lever refuses the camp
 snapshot keeps `bidding` verbatim and replays through the same plan. No new top-level redditConfig
 key, so the marketing-ops field classification is unchanged.
 
-Not verified: no live create has sent a target cost on `awareness` or `conversions`, or a cost cap on
-any objective. The spec states no objective or
+Accepted in paused prod creates on 2026-12-29: `TARGET_CPX` on `conversions` with `bid_type` `CPM`, and
+`MAXIMIZE_VOLUME` on `traffic`. Not verified: either strategy on `awareness`. The spec states no objective or
 optimization-goal table for `TARGET_CPX` or `MAXIMIZE_VOLUME` (only that `bid_type` "must fit the
 `optimization_goal` and campaign `objective`"), no minimum or maximum for a campaign-level
 `bid_value` (the "$3.50 and $100 USD when `bid_type` is `CPM`" range is stated on the ad group's

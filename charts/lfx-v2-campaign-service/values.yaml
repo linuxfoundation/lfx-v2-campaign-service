@@ -549,8 +549,9 @@ app:
     # Opts this deployment IN to redditConfig.bidding strategies "targetCost"
     # (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME) (#880): bidAmount is
     # sent as the campaign's bid_value and the strategy on the campaign and every
-    # ad group. A target cost with objective traffic is refused either way (#1192).
-    # Default off: no live create has been accepted with one. Not role-gated. While
+    # ad group. A target cost with objective traffic (#1192) and a cost cap with
+    # objective conversions (#1196) are refused either way. Default off. Not
+    # role-gated. While
     # off, a create naming either strategy is refused with a 400 before any job
     # exists. Any value other than "true" is treated as off.
     REDDIT_BID_STRATEGIES_ENABLED:

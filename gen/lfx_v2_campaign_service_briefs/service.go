@@ -163,8 +163,9 @@ type Service interface {
 	// is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a
 	// redditConfig.bidding with strategy targetCost or costCap that has no
 	// bidAmount, has objective video_views, is targetCost with objective traffic
-	// (#1192), or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is
-	// a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
+	// (#1192), is costCap with objective conversions or none (#1196), or is sent
+	// while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
+	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
 	// (#854). So is a redditConfig.trafficGoal that is not CLICKS or
@@ -3920,13 +3921,14 @@ type CampaignCreateInput struct {
 	// the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign
 	// and every ad group, split ones included, and bidAmount only as the
 	// campaign's bid_value. Objectives awareness, traffic and conversions only,
-	// and targetCost not with traffic, which Reddit refuses (#1192). Recorded as
-	// automatic, so update-campaign-bid answers 409. It is OFF unless
-	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
-	// flag is off, without bidAmount, with objective video_views, targetCost with
-	// objective traffic, or an amount breaking the rules above is refused with 400
-	// "invalid campaign config: redditConfig.bidding: ..." before any job exists.
-	// REDDIT LEAD GENERATION (#946): redditConfig.objective also takes
+	// but Reddit refuses targetCost with traffic (#1192) and costCap with
+	// conversions (#1196). Recorded as automatic, so update-campaign-bid answers
+	// 409. It is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly "true".
+	// Either strategy while the flag is off, without bidAmount, with objective
+	// video_views, targetCost with objective traffic, costCap with objective
+	// conversions or none, or an amount breaking the rules above is refused with
+	// 400 "invalid campaign config: redditConfig.bidding: ..." before any job
+	// exists. REDDIT LEAD GENERATION (#946): redditConfig.objective also takes
 	// "lead_generation", Reddit's LEAD_GENERATION objective as an offsite lead
 	// campaign (no lead form): optimization_goal LEAD on the account pixel, bid
 	// type CPM, view_through_conversion_type SEVEN_DAY_CLICKS_ONE_DAY_VIEW. It is
