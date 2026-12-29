@@ -443,8 +443,9 @@ openssl rand -base64 32
   must be their total). Refused with `attributionWindow`, `schedule` or a
   `targetCost`/`costCap` bidding. Only the exact value `true` enables it;
   anything else fails closed, and a create naming the field is refused with a
-  400 before any job exists. Not role-gated. Reddit has not accepted a create
-  with it yet (#1173). The chart sets it to `"false"`.
+  400 before any job exists. Not role-gated. Every Reddit manual bid
+  needs this flag too (#881). Reddit has not accepted a create with it yet
+  (#1173). The chart sets it to `"false"`.
 - `REDDIT_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `redditConfig.spendCap` (#902), sent as the campaign's `spend_cap` in
   micro-units. Without `adGroupBudgets` it needs `budgetType` `"daily"`,

@@ -37,6 +37,16 @@ func redditSpendCapEnabled() bool {
 	return os.Getenv(constants.EnvRedditSpendCapEnabled) == "true"
 }
 
+// redditAdGroupBudgetsOffHint is what a refusal that suggests adGroupBudgets adds while this
+// deployment refuses that field, so the caller is not sent to a second 400; empty while it is on.
+func redditAdGroupBudgetsOffHint() string {
+	if redditAdGroupBudgetsEnabled() {
+		return ""
+	}
+	env := constants.EnvRedditAdGroupBudgetsEnabled
+	return fmt.Sprintf(" (%s is disabled on this deployment; an operator can set %s to \"true\")", reddit.FieldAdGroupBudgets, env)
+}
+
 // redditFieldInvalid is the refusal for one redditConfig key: an ErrCreateConfigInvalid
 // (PreflightCreate answers 400) and a domain.PreflightRefusal (a Dispatch copies it verbatim).
 func redditFieldInvalid(key, format string, args ...any) error {
@@ -143,7 +153,11 @@ func checkRedditSpendCap(config json.RawMessage, cfg redditConfig) error {
 		return redditFieldInvalid(reddit.FieldBudgetType, "%s", err.Error())
 	}
 	if err := reddit.CheckSpendCapBudget(goalType, cfg.AdGroupBudgets != nil); err != nil {
-		return redditFieldInvalid(key, "%s", err.Error())
+		hint := redditAdGroupBudgetsOffHint()
+		if !redditDailyBudgetEnabled() {
+			hint = fmt.Sprintf(" (%s is disabled on this deployment; an operator can set %s to \"true\")", reddit.FieldBudgetType, constants.EnvRedditDailyBudgetEnabled) + hint
+		}
+		return redditFieldInvalid(key, "%s%s", err.Error(), hint)
 	}
 	return nil
 }

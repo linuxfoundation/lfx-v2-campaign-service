@@ -12879,7 +12879,8 @@ type CampaignCreateInputRequestBody struct {
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
 	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
-	// only with redditConfig.adGroupBudgets (#881) and for the traffic objective
+	// only with redditConfig.adGroupBudgets (#881, so
+	// REDDIT_ADGROUP_BUDGETS_ENABLED must be "true") and for the traffic objective
 	// (a target cost or cost cap: see REDDIT BID STRATEGIES; with
 	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
 	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
@@ -13261,12 +13262,12 @@ type CampaignCreateInputRequestBody struct {
 	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
 	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
 	// account's currency (> 0, at most 1,000,000, whole micro-units). Under
-	// campaign budget optimization, which every Reddit campaign here uses, Reddit
-	// takes bidding on the campaign: the strategy and the objective's bid_type
-	// (CPC for traffic, CPM otherwise) go on the campaign and every ad group,
-	// split ones included, and bidAmount only as the campaign's bid_value.
-	// Objectives awareness, traffic and conversions only. Recorded as automatic,
-	// so update-campaign-bid answers 409. It is OFF unless
+	// campaign budget optimization, which every Reddit campaign without
+	// adGroupBudgets uses, Reddit takes bidding on the campaign: the strategy and
+	// the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign
+	// and every ad group, split ones included, and bidAmount only as the
+	// campaign's bid_value. Objectives awareness, traffic and conversions only.
+	// Recorded as automatic, so update-campaign-bid answers 409. It is OFF unless
 	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
 	// flag is off, without bidAmount, with objective video_views, or an amount
 	// breaking the rules above is refused with 400 "invalid campaign config:

@@ -11,5 +11,6 @@ when they come with a budget Reddit does not take them with:
   needs `budgetType` `"daily"` or `adGroupBudgets`. No live create has sent one; this rule comes from
   the spec alone.
 
-No new flags. Automatic, target cost and cost cap creates send exactly what they did before. Each
+No new flags, but manual CPC on traffic, which had no flag, now needs `REDDIT_ADGROUP_BUDGETS_ENABLED`
+because it needs `adGroupBudgets`. Automatic, target cost and cost cap creates send exactly what they did before. Each
 option still needs one paused live create after the release.

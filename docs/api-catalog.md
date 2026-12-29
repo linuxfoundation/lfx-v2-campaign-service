@@ -699,8 +699,8 @@ platform.
 `{"strategy": "costCap", "bidAmount": 4}` (`MAXIMIZE_VOLUME`, "maximize result volume" with
 `bid_value` as the cost cap), exact spelling. `bidAmount` is REQUIRED with either: the target cost
 or cost cap per result in the ad account's currency, with the same rules as a manual bid (> 0, at
-most 1,000,000, whole micro-units, never rounded). Every Reddit campaign here uses campaign budget
-optimization, and Reddit's Ads API v3 spec puts bidding on the campaign under CBO (campaign
+most 1,000,000, whole micro-units, never rounded). Every Reddit campaign without `adGroupBudgets` uses campaign
+budget optimization, and Reddit's Ads API v3 spec puts bidding on the campaign under CBO (campaign
 `bid_strategy` "Required when `is_campaign_budget_optimization` is `true`", enum `BIDLESS`,
 `MAXIMIZE_VOLUME`, `TARGET_CPX`; campaign `bid_value` "If set at campaign level, it can't be set at
 ad group level"; an ad group's `bid_strategy` and `bid_type` must match the campaign's). So the
@@ -718,7 +718,7 @@ an amount breaking the rules above; objective `video_views`. With the flag on, a
 request is byte-for-byte as before.
 
 `{"strategy": "manual", "bidAmount": …}` needs campaign budget optimization off (`adGroupBudgets`,
-#902): `MANUAL_BIDDING` is not in the spec's campaign `bid_strategy` enum, and Reddit refused a paused
+#902, so `REDDIT_ADGROUP_BUDGETS_ENABLED` must be `"true"`): `MANUAL_BIDDING` is not in the spec's campaign `bid_strategy` enum, and Reddit refused a paused
 manual CPC create that sent it on a CBO campaign (2026-12-29, #881). Without `adGroupBudgets` it is
 the synchronous **400** `invalid campaign config: redditConfig.bidding: …` on every objective. On
 `traffic` it bids `CPC`. It also works beyond traffic (#943), behind `REDDIT_MANUAL_CPM_CPV_ENABLED` (default off): objective

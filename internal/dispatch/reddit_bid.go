@@ -26,8 +26,9 @@ import (
 // old amount, so that bid is changed in Reddit Ads Manager.
 //
 // WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW, and that is stated rather than hidden:
-// CreateCampaign sends bid_strategy=BIDLESS — Reddit's automatic bidding — on BOTH the campaign
-// and its ad group, with Campaign Budget Optimization on, so every Reddit campaign this service
+// an automatic create sends bid_strategy=BIDLESS on BOTH the campaign and its ad group, with
+// Campaign Budget Optimization on (a manual one needs adGroupBudgets, which turns it off, and its
+// one ad group is already MANUAL_BIDDING, #881), so every automatic Reddit campaign this service
 // creates is refused here (ErrBidUnwritable, 409) until an operator switches BOTH the campaign's
 // bid strategy and the ad group to MANUAL_BIDDING in Reddit Ads Manager (the campaign is
 // checked first, then the ad group). Writing a bid_value under BIDLESS would

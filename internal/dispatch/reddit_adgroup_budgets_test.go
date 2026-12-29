@@ -40,6 +40,13 @@ func TestRedditAdGroupBudgets_PreflightRefusesWhileTheGatesAreOff(t *testing.T) 
 			requireConversionEventRefusal(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(extra)), want)
 		}
 	}
+	// A refusal that suggests a field this deployment refuses names that field's flag.
+	requireConversionEventRefusal(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds,
+		adGroupBudgetsCfg(`,"objective":"traffic","bidding":{"strategy":"manual","bidAmount":0.5}`)), constants.EnvRedditAdGroupBudgetsEnabled)
+	t.Setenv(constants.EnvRedditSpendCapEnabled, "true")
+	for _, env := range []string{constants.EnvRedditAdGroupBudgetsEnabled, constants.EnvRedditDailyBudgetEnabled} {
+		requireConversionEventRefusal(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(`,"spendCap":500`)), env)
+	}
 	if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(``)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 		t.Fatalf("absent with the gates off: want admitted, got %v", err)
 	}

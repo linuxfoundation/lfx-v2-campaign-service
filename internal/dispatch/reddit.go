@@ -114,7 +114,8 @@ type redditConfig struct {
 	TrafficGoal string `json:"trafficGoal,omitempty"`
 	VideoGoal   string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign; "targetCost" and
+	// (BIDLESS, unchanged); manual puts a MANUAL_BIDDING bid on the ad groups and needs
+	// adGroupBudgets (#881); "targetCost" and
 	// "costCap" (#880, behind REDDIT_BID_STRATEGIES_ENABLED) create a TARGET_CPX or MAXIMIZE_VOLUME
 	// campaign — see redditBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
@@ -202,7 +203,7 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
 		}
 		if err := reddit.CheckManualBidBudgets(cfg.AdGroupBudgets != nil); err != nil {
-			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
+			return bidPlan{}, biddingInvalid(key, "%s%s", err.Error(), redditAdGroupBudgetsOffHint())
 		}
 		return plan, nil
 	}
@@ -211,7 +212,7 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	if redditManualCPMCPVEnabled() {
 		bidType, ok := reddit.ManualBidSupported(cfg.Objective, cfg.VideoGoal, cfg.AdGroupBudgets != nil)
 		if !ok {
-			return bidPlan{}, biddingInvalid(key, "manual bidding needs adGroupBudgets, with objective \"traffic\" (cost per click), \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective")
+			return bidPlan{}, biddingInvalid(key, "manual bidding needs adGroupBudgets, with objective \"traffic\" (cost per click), \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective%s", redditAdGroupBudgetsOffHint())
 		}
 		if err := reddit.CheckManualBidRange(bidType, plan.amount); err != nil {
 			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
@@ -219,7 +220,7 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 		plan.nonCPC = bidType != reddit.BidTypeCPC
 		return plan, nil
 	}
-	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\"; use automatic bidding for this objective")
+	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\" and adGroupBudgets; use automatic bidding for this objective%s", redditAdGroupBudgetsOffHint())
 }
 
 // redditVideoCPV15Enabled reports whether this deployment sends bid_type CPV15 for a
