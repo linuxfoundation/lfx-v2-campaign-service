@@ -354,6 +354,20 @@ refused, and so is a brief that is not approved, because the brief supplies the 
 
 The whole flow is unverified against a live ad account.
 
+## Automated rules (#1209)
+
+`GET` and `POST …/campaigns/{id}/meta-rules`, `POST …/meta-rules/{rule_id}/status` and `DELETE …/meta-rules/{rule_id}`,
+all `campaign_manager`. Meta checks a rule every half hour, every hour or daily, and pauses the campaign, its ad sets
+or its ads when every condition holds. The writes are behind `META_AD_RULES_ENABLED`, default off.
+
+- The ad account is shared, so a rule always names this campaign, and only a rule limited to it is shown or changed.
+- Pausing is the only action made. A rule from Ads Manager that does something else can be turned off or deleted here,
+  not turned on.
+- LFX is not told when a rule pauses something. The row's status stays as it was, and no deliberate pause is recorded,
+  so a campaign resume here also resumes the recorded ad sets and ads a rule paused.
+
+No rule has been written against a live ad account.
+
 ## Verified from Meta's docs only (not against a live account)
 
 The `/adsets` edge's default population (whether DELETED/ARCHIVED ad sets are omitted — the

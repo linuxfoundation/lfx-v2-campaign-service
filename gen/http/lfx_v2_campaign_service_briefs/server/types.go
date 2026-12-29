@@ -283,6 +283,33 @@ type AddMetaAdRequestBody struct {
 	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
 }
 
+// CreateMetaRuleRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// request body.
+type CreateMetaRuleRequestBody struct {
+	// The rule's name in Meta: 1-200 characters after trimming (this service's cap)
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What to pause, and what the conditions are measured on: the campaign, each
+	// ad set, or each ad
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
+	// The days the conditions look at. The day windows include today.
+	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
+	// How often Meta checks: every half hour, every hour, or daily at midnight in
+	// the ad account's time zone
+	Schedule *string `form:"schedule,omitempty" json:"schedule,omitempty" xml:"schedule,omitempty"`
+	// 1-5 conditions, all of which must hold. A metric and operator can be used
+	// once.
+	Conditions []*MetaRuleConditionInputRequestBody `form:"conditions,omitempty" json:"conditions,omitempty" xml:"conditions,omitempty"`
+}
+
+// SetMetaRuleStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP request body.
+type SetMetaRuleStatusRequestBody struct {
+	// ENABLED or DISABLED
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // ToggleRedditAdGroupStatusRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP request body.
@@ -2316,6 +2343,58 @@ type AddMetaAdResponseBody struct {
 	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
 	// nothing was replaced.
 	ReplacedOutcome *string `form:"replaced_outcome,omitempty" json:"replaced_outcome,omitempty" xml:"replaced_outcome,omitempty"`
+}
+
+// ListMetaRulesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body.
+type ListMetaRulesResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Meta campaign id the rules are limited to
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The rules limited to this campaign, in Meta's order. Empty when there is
+	// none.
+	Rules []*MetaRuleResponseBody `form:"rules" json:"rules" xml:"rules"`
+}
+
+// CreateMetaRuleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body.
+type CreateMetaRuleResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The rule's Meta id
+	RuleID string `form:"rule_id" json:"rule_id" xml:"rule_id"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+}
+
+// SetMetaRuleStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body.
+type SetMetaRuleStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The rule's Meta id
+	RuleID string `form:"rule_id" json:"rule_id" xml:"rule_id"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+}
+
+// DeleteMetaRuleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body.
+type DeleteMetaRuleResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The rule's Meta id
+	RuleID string `form:"rule_id" json:"rule_id" xml:"rule_id"`
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 }
 
 // ListRedditCampaignEntitiesResponseBody is the type of the
@@ -7161,6 +7240,298 @@ type AddMetaAdPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
 // response body for the "Unauthorized" error.
 type AddMetaAdUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListMetaRulesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "Conflict" error.
+type ListMetaRulesConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListMetaRulesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListMetaRulesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListMetaRulesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "NotFound" error.
+type ListMetaRulesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListMetaRulesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaRulesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListMetaRulesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRuleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "BadRequest" error.
+type CreateMetaRuleBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRuleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "Conflict" error.
+type CreateMetaRuleConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// CreateMetaRuleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type CreateMetaRuleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRuleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "InternalServerError" error.
+type CreateMetaRuleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRuleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "NotFound" error.
+type CreateMetaRuleNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type CreateMetaRulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateMetaRuleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint HTTP
+// response body for the "Unauthorized" error.
+type CreateMetaRuleUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "BadRequest" error.
+type SetMetaRuleStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "Conflict" error.
+type SetMetaRuleStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// SetMetaRuleStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type SetMetaRuleStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "InternalServerError" error.
+type SetMetaRuleStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "NotFound" error.
+type SetMetaRuleStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type SetMetaRuleStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SetMetaRuleStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint
+// HTTP response body for the "Unauthorized" error.
+type SetMetaRuleStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRuleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "BadRequest" error.
+type DeleteMetaRuleBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRuleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "Conflict" error.
+type DeleteMetaRuleConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// DeleteMetaRuleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type DeleteMetaRuleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRuleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "InternalServerError" error.
+type DeleteMetaRuleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRuleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "NotFound" error.
+type DeleteMetaRuleNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type DeleteMetaRulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteMetaRuleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint HTTP
+// response body for the "Unauthorized" error.
+type DeleteMetaRuleUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -12121,6 +12492,47 @@ type MetaAdReviewReasonResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
+// MetaRuleResponseBody is used to define fields on response body types.
+type MetaRuleResponseBody struct {
+	// The rule's Meta id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The rule's name
+	Name string `form:"name" json:"name" xml:"name"`
+	// Meta's status: ENABLED, DISABLED or HAS_ISSUES
+	Status string `form:"status" json:"status" xml:"status"`
+	// What the rule does, in Meta's words. PAUSE for every rule made here.
+	Action string `form:"action" json:"action" xml:"action"`
+	// What it acts on: campaign, ad_set or ad. Absent when Meta does not say.
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
+	// The days its conditions look at, in create-meta-rule's words or Meta's own.
+	// Absent when Meta does not say.
+	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
+	// How often Meta checks it: half_hourly, hourly, daily, or Meta's own word.
+	// Absent for a rule that runs on an event.
+	Schedule *string `form:"schedule,omitempty" json:"schedule,omitempty" xml:"schedule,omitempty"`
+	// Every condition must hold
+	Conditions []*MetaRuleConditionResponseBody `form:"conditions" json:"conditions" xml:"conditions"`
+	// True when the rule holds something not shown here, such as a condition that
+	// is not a number or a custom schedule: read it in Meta Ads Manager
+	MoreInMeta bool `form:"more_in_meta" json:"more_in_meta" xml:"more_in_meta"`
+}
+
+// MetaRuleConditionResponseBody is used to define fields on response body
+// types.
+type MetaRuleConditionResponseBody struct {
+	// The metric, in create-meta-rule's words, or Meta's own name for one it does
+	// not offer
+	Metric string `form:"metric" json:"metric" xml:"metric"`
+	// greater_than or less_than, or Meta's own name for another comparison
+	Operator string `form:"operator" json:"operator" xml:"operator"`
+	// The number as text. An amount is in whole units of the ad account's
+	// currency, unless `minor_units` is true.
+	Value string `form:"value" json:"value" xml:"value"`
+	// True when `value` is an amount in the currency's smallest unit, because this
+	// service has no scale for the currency
+	MinorUnits bool `form:"minor_units" json:"minor_units" xml:"minor_units"`
+}
+
 // RedditCampaignEntityResponseBody is used to define fields on response body
 // types.
 type RedditCampaignEntityResponseBody struct {
@@ -14142,6 +14554,19 @@ type KeywordAdditionInputRequestBody struct {
 	CpcBid *float64 `form:"cpc_bid,omitempty" json:"cpc_bid,omitempty" xml:"cpc_bid,omitempty"`
 }
 
+// MetaRuleConditionInputRequestBody is used to define fields on request body
+// types.
+type MetaRuleConditionInputRequestBody struct {
+	// What to compare. A cost or spend is in whole units of the ad account's
+	// currency.
+	Metric *string `form:"metric,omitempty" json:"metric,omitempty" xml:"metric,omitempty"`
+	// How to compare it with `value`
+	Operator *string `form:"operator,omitempty" json:"operator,omitempty" xml:"operator,omitempty"`
+	// The number to compare with, above 0. A whole number for impressions, reach,
+	// clicks and results.
+	Value *float64 `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+}
+
 // EmailConfigSenderInputRequestBody is used to define fields on request body
 // types.
 type EmailConfigSenderInputRequestBody struct {
@@ -15300,6 +15725,65 @@ func NewAddMetaAdResponseBody(res *lfxv2campaignservicebriefs.MetaAdAdd) *AddMet
 		Status:          res.Status,
 		ReplacedAdID:    res.ReplacedAdID,
 		ReplacedOutcome: res.ReplacedOutcome,
+	}
+	return body
+}
+
+// NewListMetaRulesResponseBody builds the HTTP response body from the result
+// of the "list-meta-rules" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewListMetaRulesResponseBody(res *lfxv2campaignservicebriefs.MetaRules) *ListMetaRulesResponseBody {
+	body := &ListMetaRulesResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+	}
+	if res.Rules != nil {
+		body.Rules = make([]*MetaRuleResponseBody, len(res.Rules))
+		for i, val := range res.Rules {
+			if val == nil {
+				body.Rules[i] = nil
+				continue
+			}
+			body.Rules[i] = marshalLfxv2campaignservicebriefsMetaRuleToMetaRuleResponseBody(val)
+		}
+	} else {
+		body.Rules = []*MetaRuleResponseBody{}
+	}
+	return body
+}
+
+// NewCreateMetaRuleResponseBody builds the HTTP response body from the result
+// of the "create-meta-rule" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewCreateMetaRuleResponseBody(res *lfxv2campaignservicebriefs.MetaRuleChange) *CreateMetaRuleResponseBody {
+	body := &CreateMetaRuleResponseBody{
+		CampaignID: res.CampaignID,
+		RuleID:     res.RuleID,
+		Outcome:    res.Outcome,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusResponseBody builds the HTTP response body from the
+// result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusResponseBody(res *lfxv2campaignservicebriefs.MetaRuleChange) *SetMetaRuleStatusResponseBody {
+	body := &SetMetaRuleStatusResponseBody{
+		CampaignID: res.CampaignID,
+		RuleID:     res.RuleID,
+		Outcome:    res.Outcome,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleResponseBody builds the HTTP response body from the result
+// of the "delete-meta-rule" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewDeleteMetaRuleResponseBody(res *lfxv2campaignservicebriefs.MetaRuleChange) *DeleteMetaRuleResponseBody {
+	body := &DeleteMetaRuleResponseBody{
+		CampaignID: res.CampaignID,
+		RuleID:     res.RuleID,
+		Outcome:    res.Outcome,
 	}
 	return body
 }
@@ -20422,6 +20906,318 @@ func NewAddMetaAdUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.Unauth
 	return body
 }
 
+// NewListMetaRulesBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ListMetaRulesBadRequestResponseBody {
+	body := &ListMetaRulesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaRulesConflictResponseBody builds the HTTP response body from the
+// result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ListMetaRulesConflictResponseBody {
+	body := &ListMetaRulesConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListMetaRulesServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ListMetaRulesServiceUnavailableResponseBody {
+	body := &ListMetaRulesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaRulesInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ListMetaRulesInternalServerErrorResponseBody {
+	body := &ListMetaRulesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaRulesNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ListMetaRulesNotFoundResponseBody {
+	body := &ListMetaRulesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaRulesPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ListMetaRulesPayloadTooLargeResponseBody {
+	body := &ListMetaRulesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaRulesUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-meta-rules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaRulesUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ListMetaRulesUnauthorizedResponseBody {
+	body := &ListMetaRulesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRuleBadRequestResponseBody builds the HTTP response body from
+// the result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *CreateMetaRuleBadRequestResponseBody {
+	body := &CreateMetaRuleBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRuleConflictResponseBody builds the HTTP response body from the
+// result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *CreateMetaRuleConflictResponseBody {
+	body := &CreateMetaRuleConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewCreateMetaRuleServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *CreateMetaRuleServiceUnavailableResponseBody {
+	body := &CreateMetaRuleServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRuleInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *CreateMetaRuleInternalServerErrorResponseBody {
+	body := &CreateMetaRuleInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRuleNotFoundResponseBody builds the HTTP response body from the
+// result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *CreateMetaRuleNotFoundResponseBody {
+	body := &CreateMetaRuleNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRulePayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRulePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *CreateMetaRulePayloadTooLargeResponseBody {
+	body := &CreateMetaRulePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateMetaRuleUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "create-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateMetaRuleUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *CreateMetaRuleUnauthorizedResponseBody {
+	body := &CreateMetaRuleUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusBadRequestResponseBody builds the HTTP response body
+// from the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *SetMetaRuleStatusBadRequestResponseBody {
+	body := &SetMetaRuleStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusConflictResponseBody builds the HTTP response body from
+// the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *SetMetaRuleStatusConflictResponseBody {
+	body := &SetMetaRuleStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *SetMetaRuleStatusServiceUnavailableResponseBody {
+	body := &SetMetaRuleStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *SetMetaRuleStatusInternalServerErrorResponseBody {
+	body := &SetMetaRuleStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusNotFoundResponseBody builds the HTTP response body from
+// the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *SetMetaRuleStatusNotFoundResponseBody {
+	body := &SetMetaRuleStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *SetMetaRuleStatusPayloadTooLargeResponseBody {
+	body := &SetMetaRuleStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSetMetaRuleStatusUnauthorizedResponseBody builds the HTTP response body
+// from the result of the "set-meta-rule-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewSetMetaRuleStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *SetMetaRuleStatusUnauthorizedResponseBody {
+	body := &SetMetaRuleStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleBadRequestResponseBody builds the HTTP response body from
+// the result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *DeleteMetaRuleBadRequestResponseBody {
+	body := &DeleteMetaRuleBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleConflictResponseBody builds the HTTP response body from the
+// result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *DeleteMetaRuleConflictResponseBody {
+	body := &DeleteMetaRuleConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *DeleteMetaRuleServiceUnavailableResponseBody {
+	body := &DeleteMetaRuleServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *DeleteMetaRuleInternalServerErrorResponseBody {
+	body := &DeleteMetaRuleInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleNotFoundResponseBody builds the HTTP response body from the
+// result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *DeleteMetaRuleNotFoundResponseBody {
+	body := &DeleteMetaRuleNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRulePayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRulePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *DeleteMetaRulePayloadTooLargeResponseBody {
+	body := &DeleteMetaRulePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteMetaRuleUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "delete-meta-rule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteMetaRuleUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *DeleteMetaRuleUnauthorizedResponseBody {
+	body := &DeleteMetaRuleUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditCampaignEntitiesBadRequestResponseBody builds the HTTP response
 // body from the result of the "list-reddit-campaign-entities" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -25415,6 +26211,71 @@ func NewAddMetaAdPayload(body *AddMetaAdRequestBody, projectID string, briefID s
 	return v
 }
 
+// NewListMetaRulesPayload builds a lfx-v2-campaign-service-briefs service
+// list-meta-rules endpoint payload.
+func NewListMetaRulesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ListMetaRulesPayload {
+	v := &lfxv2campaignservicebriefs.ListMetaRulesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewCreateMetaRulePayload builds a lfx-v2-campaign-service-briefs service
+// create-meta-rule endpoint payload.
+func NewCreateMetaRulePayload(body *CreateMetaRuleRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.CreateMetaRulePayload {
+	v := &lfxv2campaignservicebriefs.CreateMetaRulePayload{
+		Name:     *body.Name,
+		Level:    *body.Level,
+		Window:   *body.Window,
+		Schedule: *body.Schedule,
+	}
+	v.Conditions = make([]*lfxv2campaignservicebriefs.MetaRuleConditionInput, len(body.Conditions))
+	for i, val := range body.Conditions {
+		if val == nil {
+			v.Conditions[i] = nil
+			continue
+		}
+		v.Conditions[i] = unmarshalMetaRuleConditionInputRequestBodyToLfxv2campaignservicebriefsMetaRuleConditionInput(val)
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewSetMetaRuleStatusPayload builds a lfx-v2-campaign-service-briefs service
+// set-meta-rule-status endpoint payload.
+func NewSetMetaRuleStatusPayload(body *SetMetaRuleStatusRequestBody, projectID string, briefID string, campaignID string, ruleID string, bearerToken *string) *lfxv2campaignservicebriefs.SetMetaRuleStatusPayload {
+	v := &lfxv2campaignservicebriefs.SetMetaRuleStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.RuleID = ruleID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewDeleteMetaRulePayload builds a lfx-v2-campaign-service-briefs service
+// delete-meta-rule endpoint payload.
+func NewDeleteMetaRulePayload(projectID string, briefID string, campaignID string, ruleID string, bearerToken *string) *lfxv2campaignservicebriefs.DeleteMetaRulePayload {
+	v := &lfxv2campaignservicebriefs.DeleteMetaRulePayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.RuleID = ruleID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewListRedditCampaignEntitiesPayload builds a lfx-v2-campaign-service-briefs
 // service list-reddit-campaign-entities endpoint payload.
 func NewListRedditCampaignEntitiesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload {
@@ -26808,6 +27669,74 @@ func ValidateAddMetaAdRequestBody(body *AddMetaAdRequestBody) (err error) {
 	return
 }
 
+// ValidateCreateMetaRuleRequestBody runs the validations defined on
+// CreateMetaRuleRequestBody
+func ValidateCreateMetaRuleRequestBody(body *CreateMetaRuleRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Level == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("level", "body"))
+	}
+	if body.Window == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window", "body"))
+	}
+	if body.Schedule == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schedule", "body"))
+	}
+	if body.Conditions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conditions", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	if body.Level != nil {
+		if !(*body.Level == "campaign" || *body.Level == "ad_set" || *body.Level == "ad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"campaign", "ad_set", "ad"}))
+		}
+	}
+	if body.Window != nil {
+		if !(*body.Window == "today" || *body.Window == "last_3_days" || *body.Window == "last_7_days" || *body.Window == "last_14_days" || *body.Window == "last_30_days" || *body.Window == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.window", *body.Window, []any{"today", "last_3_days", "last_7_days", "last_14_days", "last_30_days", "lifetime"}))
+		}
+	}
+	if body.Schedule != nil {
+		if !(*body.Schedule == "half_hourly" || *body.Schedule == "hourly" || *body.Schedule == "daily") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.schedule", *body.Schedule, []any{"half_hourly", "hourly", "daily"}))
+		}
+	}
+	if len(body.Conditions) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.conditions", body.Conditions, len(body.Conditions), 1, true))
+	}
+	if len(body.Conditions) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.conditions", body.Conditions, len(body.Conditions), 5, false))
+	}
+	for _, e := range body.Conditions {
+		if e != nil {
+			if err2 := validateMetaRuleConditionInputRequestBody(e, "body.conditions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateSetMetaRuleStatusRequestBody runs the validations defined on
+// SetMetaRuleStatusRequestBody
+func ValidateSetMetaRuleStatusRequestBody(body *SetMetaRuleStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ENABLED" || *body.Status == "DISABLED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ENABLED", "DISABLED"}))
+		}
+	}
+	return
+}
+
 // ValidateToggleRedditAdGroupStatusRequestBody runs the validations defined on
 // ToggleRedditAdGroupStatusRequestBody
 func ValidateToggleRedditAdGroupStatusRequestBody(body *ToggleRedditAdGroupStatusRequestBody) (err error) {
@@ -28134,6 +29063,56 @@ func validateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBo
 		}
 		if *body.CpcBid > 100000 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cpc_bid", *body.CpcBid, 100000, false))
+		}
+	}
+	return
+}
+
+// ValidateMetaRuleConditionInputRequestBody runs the validations defined on
+// meta-rule-condition-input
+func ValidateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputRequestBody) (err error) {
+	if body.Metric == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("metric", "body"))
+	}
+	if body.Operator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("operator", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	if body.Metric != nil {
+		if !(*body.Metric == "spend" || *body.Metric == "impressions" || *body.Metric == "reach" || *body.Metric == "frequency" || *body.Metric == "clicks" || *body.Metric == "results" || *body.Metric == "cost_per_result" || *body.Metric == "cost_per_click" || *body.Metric == "cost_per_1000_impressions") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.metric", *body.Metric, []any{"spend", "impressions", "reach", "frequency", "clicks", "results", "cost_per_result", "cost_per_click", "cost_per_1000_impressions"}))
+		}
+	}
+	if body.Operator != nil {
+		if !(*body.Operator == "greater_than" || *body.Operator == "less_than") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.operator", *body.Operator, []any{"greater_than", "less_than"}))
+		}
+	}
+	return
+}
+
+// validateMetaRuleConditionInputRequestBody checks meta-rule-condition-input
+// and reports errors using the path supplied by its caller
+func validateMetaRuleConditionInputRequestBody(body *MetaRuleConditionInputRequestBody, path string) (err error) {
+	if body.Metric == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("metric", path))
+	}
+	if body.Operator == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("operator", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	if body.Metric != nil {
+		if !(*body.Metric == "spend" || *body.Metric == "impressions" || *body.Metric == "reach" || *body.Metric == "frequency" || *body.Metric == "clicks" || *body.Metric == "results" || *body.Metric == "cost_per_result" || *body.Metric == "cost_per_click" || *body.Metric == "cost_per_1000_impressions") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".metric", *body.Metric, []any{"spend", "impressions", "reach", "frequency", "clicks", "results", "cost_per_result", "cost_per_click", "cost_per_1000_impressions"}))
+		}
+	}
+	if body.Operator != nil {
+		if !(*body.Operator == "greater_than" || *body.Operator == "less_than") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".operator", *body.Operator, []any{"greater_than", "less_than"}))
 		}
 	}
 	return

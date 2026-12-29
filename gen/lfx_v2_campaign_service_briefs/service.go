@@ -1660,6 +1660,73 @@ type Service interface {
 	// with the LF system connection, stored-credential decryption or this service
 	// itself is 500. Any platform but Meta is 400.
 	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
+	// List Meta's automated rules limited to one Meta campaign, live (#1209): what
+	// each checks, how often, and whether it is on. A pure read, with no feature
+	// flag. Rules made in Meta Ads Manager are listed too. A rule that also names
+	// another campaign, or none, is left out. Upstream: GET
+	// /act_{id}/adrules_library (bounded cursor paging, all or nothing) and, when
+	// a rule holds an amount, the account's currency. Only a rule limited to this
+	// campaign can be addressed (409 otherwise): the ad account is shared, and any
+	// other rule can be another foundation's. The campaign must record its ad
+	// account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The three writes are refused with 400 unless the deployment
+	// sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has
+	// been written against a live ad account). A write is sent once and never
+	// retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	ListMetaRules(context.Context, *ListMetaRulesPayload) (res *MetaRules, err error)
+	// Create one automated rule that PAUSES this Meta campaign, its ad sets or its
+	// ads when every condition holds (#1209). Meta checks it on the schedule, from
+	// the next check on, without LFX. The rule never turns anything back on, and
+	// never changes a budget or a bid. It is limited to this campaign, and starts
+	// ENABLED. At least one condition must be greater_than: with only less_than, a
+	// campaign that has not delivered yet would be paused at once. A name this
+	// campaign already uses is 409, as is an eleventh rule. LFX is not told when
+	// Meta pauses something: the campaign's status in LFX stays as it was, and
+	// resuming the campaign in LFX also resumes the ad sets and ads LFX made that
+	// a rule paused. Nothing on the campaign row changes, so there is no If-Match.
+	// A definite refusal by Meta is a 400 naming only its status and codes. Only a
+	// rule limited to this campaign can be addressed (409 otherwise): the ad
+	// account is shared, and any other rule can be another foundation's. The
+	// campaign must record its ad account and that account must be the
+	// connection's (409). Any platform but Meta is 400. The three writes are
+	// refused with 400 unless the deployment sets META_AD_RULES_ENABLED to exactly
+	// "true" (off by default: no rule has been written against a live ad account).
+	// A write is sent once and never retried; one whose outcome is unknown is a
+	// 503 saying so, and list-meta-rules shows what happened. No Meta connection
+	// is 404, an unusable one is 409, and a problem with the LF system connection
+	// or this service is 500.
+	CreateMetaRule(context.Context, *CreateMetaRulePayload) (res *MetaRuleChange, err error)
+	// Turn one automated rule of this Meta campaign on or off (#1209). The rule is
+	// READ first; one already in the requested status is ALREADY_IN_STATE and
+	// nothing is sent. Only a rule that pauses can be turned ON (409): one made in
+	// Meta Ads Manager could raise a budget. Any can be turned off. Only a rule
+	// limited to this campaign can be addressed (409 otherwise): the ad account is
+	// shared, and any other rule can be another foundation's. The campaign must
+	// record its ad account and that account must be the connection's (409). Any
+	// platform but Meta is 400. The three writes are refused with 400 unless the
+	// deployment sets META_AD_RULES_ENABLED to exactly "true" (off by default: no
+	// rule has been written against a live ad account). A write is sent once and
+	// never retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	SetMetaRuleStatus(context.Context, *SetMetaRuleStatusPayload) (res *MetaRuleChange, err error)
+	// Delete one automated rule of this Meta campaign, for good (#1209). The rule
+	// is READ first. What it already paused stays paused. Only a rule limited to
+	// this campaign can be addressed (409 otherwise): the ad account is shared,
+	// and any other rule can be another foundation's. The campaign must record its
+	// ad account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The three writes are refused with 400 unless the deployment
+	// sets META_AD_RULES_ENABLED to exactly "true" (off by default: no rule has
+	// been written against a live ad account). A write is sent once and never
+	// retried; one whose outcome is unknown is a 503 saying so, and
+	// list-meta-rules shows what happened. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	DeleteMetaRule(context.Context, *DeleteMetaRulePayload) (res *MetaRuleChange, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
 	// and toggle-reddit-ad-status accept — each with its live configured_status
@@ -2794,7 +2861,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [92]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [96]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-meta-rules", "create-meta-rule", "set-meta-rule-status", "delete-meta-rule", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5208,6 +5275,32 @@ type CreateCampaignsPayload struct {
 	Input   *CampaignCreateInput
 }
 
+// CreateMetaRulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service create-meta-rule method.
+type CreateMetaRulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The rule's name in Meta: 1-200 characters after trimming (this service's cap)
+	Name string
+	// What to pause, and what the conditions are measured on: the campaign, each
+	// ad set, or each ad
+	Level string
+	// The days the conditions look at. The day windows include today.
+	Window string
+	// How often Meta checks: every half hour, every hour, or daily at midnight in
+	// the ad account's time zone
+	Schedule string
+	// 1-5 conditions, all of which must hold. A metric and operator can be used
+	// once.
+	Conditions []*MetaRuleConditionInput
+}
+
 // CreateSendWorkflowPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service create-send-workflow method.
 type CreateSendWorkflowPayload struct {
@@ -5463,6 +5556,21 @@ type DeleteCreativeAssetPayload struct {
 	BriefID string
 	// Creative asset UUID
 	AssetID string
+}
+
+// DeleteMetaRulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service delete-meta-rule method.
+type DeleteMetaRulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Meta rule id: digits, no leading zero, at most 32.
+	RuleID string
 }
 
 type EmailConfigAudienceInput struct {
@@ -7413,6 +7521,19 @@ type ListMetaAdsPayload struct {
 	Window *string
 }
 
+// ListMetaRulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-meta-rules method.
+type ListMetaRulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // ListRedditCampaignEntitiesPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service list-reddit-campaign-entities method.
 type ListRedditCampaignEntitiesPayload struct {
@@ -7764,6 +7885,79 @@ type MetaLearningPhase struct {
 	// Conversions since the ad set's last significant edit, which restarts the
 	// phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
 	Conversions *int64
+}
+
+type MetaRule struct {
+	// The rule's Meta id
+	ID string
+	// The rule's name
+	Name string
+	// Meta's status: ENABLED, DISABLED or HAS_ISSUES
+	Status string
+	// What the rule does, in Meta's words. PAUSE for every rule made here.
+	Action string
+	// What it acts on: campaign, ad_set or ad. Absent when Meta does not say.
+	Level *string
+	// The days its conditions look at, in create-meta-rule's words or Meta's own.
+	// Absent when Meta does not say.
+	Window *string
+	// How often Meta checks it: half_hourly, hourly, daily, or Meta's own word.
+	// Absent for a rule that runs on an event.
+	Schedule *string
+	// Every condition must hold
+	Conditions []*MetaRuleCondition
+	// True when the rule holds something not shown here, such as a condition that
+	// is not a number or a custom schedule: read it in Meta Ads Manager
+	MoreInMeta bool
+}
+
+// MetaRuleChange is the result type of the lfx-v2-campaign-service-briefs
+// service create-meta-rule method.
+type MetaRuleChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The rule's Meta id
+	RuleID string
+	// CREATED, APPLIED (the status changed), ALREADY_IN_STATE (nothing was sent)
+	// or DELETED, each as Meta confirmed it
+	Outcome string
+}
+
+type MetaRuleCondition struct {
+	// The metric, in create-meta-rule's words, or Meta's own name for one it does
+	// not offer
+	Metric string
+	// greater_than or less_than, or Meta's own name for another comparison
+	Operator string
+	// The number as text. An amount is in whole units of the ad account's
+	// currency, unless `minor_units` is true.
+	Value string
+	// True when `value` is an amount in the currency's smallest unit, because this
+	// service has no scale for the currency
+	MinorUnits bool
+}
+
+type MetaRuleConditionInput struct {
+	// What to compare. A cost or spend is in whole units of the ad account's
+	// currency.
+	Metric string
+	// How to compare it with `value`
+	Operator string
+	// The number to compare with, above 0. A whole number for impressions, reach,
+	// clicks and results.
+	Value float64
+}
+
+// MetaRules is the result type of the lfx-v2-campaign-service-briefs service
+// list-meta-rules method.
+type MetaRules struct {
+	// Campaign UUID
+	CampaignID string
+	// The Meta campaign id the rules are limited to
+	PlatformCampaignID string
+	// The rules limited to this campaign, in Meta's order. Empty when there is
+	// none.
+	Rules []*MetaRule
 }
 
 type MetaTargetingUpdate struct {
@@ -8440,6 +8634,23 @@ type SendWorkflowResult struct {
 	// The new workflow's whole suppression set: the source workflow's own
 	// suppression lists plus the audience's.
 	SuppressionListIds []string
+}
+
+// SetMetaRuleStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service set-meta-rule-status method.
+type SetMetaRuleStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Meta rule id: digits, no leading zero, at most 32.
+	RuleID string
+	// ENABLED or DISABLED
+	Status string
 }
 
 // SetWizardSendListPayload is the payload type of the

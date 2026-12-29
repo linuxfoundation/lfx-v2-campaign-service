@@ -60,6 +60,10 @@ type Server struct {
 	ToggleMetaAdSetStatus            http.Handler
 	ToggleMetaAdStatus               http.Handler
 	AddMetaAd                        http.Handler
+	ListMetaRules                    http.Handler
+	CreateMetaRule                   http.Handler
+	SetMetaRuleStatus                http.Handler
+	DeleteMetaRule                   http.Handler
 	ListRedditCampaignEntities       http.Handler
 	ToggleRedditAdGroupStatus        http.Handler
 	ToggleRedditAdStatus             http.Handler
@@ -181,6 +185,10 @@ func New(
 			{"ToggleMetaAdSetStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/status"},
 			{"ToggleMetaAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status"},
 			{"AddMetaAd", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads"},
+			{"ListMetaRules", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules"},
+			{"CreateMetaRule", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules"},
+			{"SetMetaRuleStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}/status"},
+			{"DeleteMetaRule", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}"},
 			{"ListRedditCampaignEntities", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities"},
 			{"ToggleRedditAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status"},
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
@@ -274,6 +282,10 @@ func New(
 		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdStatus:               NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
 		AddMetaAd:                        NewAddMetaAdHandler(e.AddMetaAd, mux, decoder, encoder, errhandler, formatter),
+		ListMetaRules:                    NewListMetaRulesHandler(e.ListMetaRules, mux, decoder, encoder, errhandler, formatter),
+		CreateMetaRule:                   NewCreateMetaRuleHandler(e.CreateMetaRule, mux, decoder, encoder, errhandler, formatter),
+		SetMetaRuleStatus:                NewSetMetaRuleStatusHandler(e.SetMetaRuleStatus, mux, decoder, encoder, errhandler, formatter),
+		DeleteMetaRule:                   NewDeleteMetaRuleHandler(e.DeleteMetaRule, mux, decoder, encoder, errhandler, formatter),
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
@@ -374,6 +386,10 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ToggleMetaAdSetStatus = m(s.ToggleMetaAdSetStatus)
 	s.ToggleMetaAdStatus = m(s.ToggleMetaAdStatus)
 	s.AddMetaAd = m(s.AddMetaAd)
+	s.ListMetaRules = m(s.ListMetaRules)
+	s.CreateMetaRule = m(s.CreateMetaRule)
+	s.SetMetaRuleStatus = m(s.SetMetaRuleStatus)
+	s.DeleteMetaRule = m(s.DeleteMetaRule)
 	s.ListRedditCampaignEntities = m(s.ListRedditCampaignEntities)
 	s.ToggleRedditAdGroupStatus = m(s.ToggleRedditAdGroupStatus)
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
@@ -474,6 +490,10 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountToggleMetaAdSetStatusHandler(mux, h.ToggleMetaAdSetStatus)
 	MountToggleMetaAdStatusHandler(mux, h.ToggleMetaAdStatus)
 	MountAddMetaAdHandler(mux, h.AddMetaAd)
+	MountListMetaRulesHandler(mux, h.ListMetaRules)
+	MountCreateMetaRuleHandler(mux, h.CreateMetaRule)
+	MountSetMetaRuleStatusHandler(mux, h.SetMetaRuleStatus)
+	MountDeleteMetaRuleHandler(mux, h.DeleteMetaRule)
 	MountListRedditCampaignEntitiesHandler(mux, h.ListRedditCampaignEntities)
 	MountToggleRedditAdGroupStatusHandler(mux, h.ToggleRedditAdGroupStatus)
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
@@ -2670,6 +2690,222 @@ func NewAddMetaAdHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "add-meta-ad")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListMetaRulesHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "list-meta-rules" endpoint.
+func MountListMetaRulesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules", f)
+}
+
+// NewListMetaRulesHandler creates a HTTP handler which loads the HTTP request
+// and calls the "lfx-v2-campaign-service-briefs" service "list-meta-rules"
+// endpoint.
+func NewListMetaRulesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListMetaRulesRequest(mux, decoder)
+		encodeResponse = EncodeListMetaRulesResponse(encoder)
+		encodeError    = EncodeListMetaRulesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-meta-rules")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCreateMetaRuleHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "create-meta-rule" endpoint.
+func MountCreateMetaRuleHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules", f)
+}
+
+// NewCreateMetaRuleHandler creates a HTTP handler which loads the HTTP request
+// and calls the "lfx-v2-campaign-service-briefs" service "create-meta-rule"
+// endpoint.
+func NewCreateMetaRuleHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCreateMetaRuleRequest(mux, decoder)
+		encodeResponse = EncodeCreateMetaRuleResponse(encoder)
+		encodeError    = EncodeCreateMetaRuleError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "create-meta-rule")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSetMetaRuleStatusHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "set-meta-rule-status" endpoint.
+func MountSetMetaRuleStatusHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}/status", f)
+}
+
+// NewSetMetaRuleStatusHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "set-meta-rule-status" endpoint.
+func NewSetMetaRuleStatusHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSetMetaRuleStatusRequest(mux, decoder)
+		encodeResponse = EncodeSetMetaRuleStatusResponse(encoder)
+		encodeError    = EncodeSetMetaRuleStatusError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "set-meta-rule-status")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountDeleteMetaRuleHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "delete-meta-rule" endpoint.
+func MountDeleteMetaRuleHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-rules/{rule_id}", f)
+}
+
+// NewDeleteMetaRuleHandler creates a HTTP handler which loads the HTTP request
+// and calls the "lfx-v2-campaign-service-briefs" service "delete-meta-rule"
+// endpoint.
+func NewDeleteMetaRuleHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeDeleteMetaRuleRequest(mux, decoder)
+		encodeResponse = EncodeDeleteMetaRuleResponse(encoder)
+		encodeError    = EncodeDeleteMetaRuleError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "delete-meta-rule")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

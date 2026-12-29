@@ -1217,6 +1217,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// Adding an ad to a Meta campaign (#1105).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ads", true},
+		// The automated rules of a Meta campaign (#1209): list and create, delete, and on or off.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006/status", true},
 		// The LinkedIn campaign archive (cs#1040).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment

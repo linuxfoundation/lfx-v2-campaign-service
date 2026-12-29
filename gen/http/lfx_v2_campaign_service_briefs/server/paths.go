@@ -209,6 +209,26 @@ func AddMetaAdLfxV2CampaignServiceBriefsPath(projectID string, briefID string, c
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-ads", projectID, briefID, campaignID)
 }
 
+// ListMetaRulesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-meta-rules HTTP endpoint.
+func ListMetaRulesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-rules", projectID, briefID, campaignID)
+}
+
+// CreateMetaRuleLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service create-meta-rule HTTP endpoint.
+func CreateMetaRuleLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-rules", projectID, briefID, campaignID)
+}
+
+// SetMetaRuleStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service set-meta-rule-status HTTP endpoint.
+func SetMetaRuleStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, ruleID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-rules/%v/status", projectID, briefID, campaignID, ruleID)
+}
+
+// DeleteMetaRuleLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service delete-meta-rule HTTP endpoint.
+func DeleteMetaRuleLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, ruleID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-rules/%v", projectID, briefID, campaignID, ruleID)
+}
+
 // ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-reddit-campaign-entities HTTP endpoint.
 func ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-entities", projectID, briefID, campaignID)
