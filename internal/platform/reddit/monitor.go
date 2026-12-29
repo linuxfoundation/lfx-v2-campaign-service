@@ -12,6 +12,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -403,8 +404,8 @@ const AccountTotalsSourceAccountReport = "reddit_account_report"
 // ReadAccountDeliveryTotals is the account's whole delivery over the monitor's window (#784): ONE
 // report with the per-campaign read's fields and CAMPAIGN_ID breakdown but no campaign filter, so
 // it covers every campaign on the account that delivered, whatever its configured_status. The
-// monitor's own reads are one report per ACTIVE or PAUSED campaign, so a completed or archived
-// campaign's delivery never reaches its rows.
+// account-wide monitor's own reads are one report per ACTIVE campaign, so a paused, completed or
+// archived campaign's delivery never reaches its rows.
 //
 // window is the one the account read used (MonitorWindow, resolved once by the dispatcher), so the
 // rows and the totals cover the same days. Every row is held to the per-campaign
@@ -581,7 +582,19 @@ func (c *Client) ListAccountCampaignsInWindow(ctx context.Context, accountID str
 	if window.End.Before(window.Start) {
 		return nil, "", fmt.Errorf("list account campaigns: the window ends before it starts")
 	}
-	return c.listAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only)
+	return c.listAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only, StatusActive, StatusPaused)
+}
+
+// ListActiveAccountCampaignsInWindow is ListAccountCampaignsInWindow over every ACTIVE campaign on
+// the account, for the account-wide monitor (#1178), which drops every other status from its rows
+// (service.keepEnabledAccountWideRows). A report for a PAUSED campaign there is discarded unseen,
+// yet takes one of the account's reporting slots (reportBudgetTotal): on an account with many
+// paused campaigns they left none for the active ones or for ReadAccountDeliveryTotals.
+func (c *Client) ListActiveAccountCampaignsInWindow(ctx context.Context, accountID string, window model.MonitorWindow, withCurrency bool) ([]AccountCampaignRow, string, error) {
+	if window.End.Before(window.Start) {
+		return nil, "", fmt.Errorf("list active account campaigns: the window ends before it starts")
+	}
+	return c.listAccountCampaignsInWindow(ctx, accountID, window, withCurrency, nil, StatusActive)
 }
 
 // listAccountCampaigns is the body of the three public reads: withCurrency adds the account
@@ -596,11 +609,12 @@ func (c *Client) listAccountCampaigns(ctx context.Context, accountID string, day
 		// caller from rendering a range whose start is after its end.
 		return nil, "", fmt.Errorf("list account campaigns: days must be at least 1, got %d", days)
 	}
-	return c.listAccountCampaignsInWindow(ctx, accountID, c.MonitorWindow(days), withCurrency, only)
+	return c.listAccountCampaignsInWindow(ctx, accountID, c.MonitorWindow(days), withCurrency, only, StatusActive, StatusPaused)
 }
 
-// listAccountCampaignsInWindow is listAccountCampaigns over an already-resolved window.
-func (c *Client) listAccountCampaignsInWindow(ctx context.Context, accountID string, window model.MonitorWindow, withCurrency bool, only map[string]bool) ([]AccountCampaignRow, string, error) {
+// listAccountCampaignsInWindow is listAccountCampaigns over an already-resolved window, for the
+// campaigns whose configured_status is one of statuses.
+func (c *Client) listAccountCampaignsInWindow(ctx context.Context, accountID string, window model.MonitorWindow, withCurrency bool, only map[string]bool, statuses ...string) ([]AccountCampaignRow, string, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, "", fmt.Errorf("list account campaigns: %w", err)
 	}
@@ -625,16 +639,16 @@ func (c *Client) listAccountCampaignsInWindow(ctx context.Context, accountID str
 		currencyDone <- ""
 	}
 
-	// activeCampaigns: filter to configured_status ACTIVE or PAUSED, matching
+	// Filter to the caller's statuses: ACTIVE and PAUSED on the project-scoped read, matching
 	// reddit-ads.service.ts:219 exactly (every other configured_status, e.g. ARCHIVED or
-	// DELETED, is dropped from the monitor view). This is the read's only scope filter, and
-	// the scope audit (LFXV2-2665, Track M3) found it matches the BFF.
+	// DELETED, is dropped from the monitor view), and ACTIVE alone on the account-wide read
+	// (#1178). The scope audit (LFXV2-2665, Track M3) found the former matches the BFF.
 	active := make([]campaignElement, 0, len(elements))
 	for _, e := range elements {
 		if only != nil && !only[e.ID] {
 			continue // another foundation's campaign on a shared account: no report (#659)
 		}
-		if e.ConfiguredStatus == StatusActive || e.ConfiguredStatus == StatusPaused {
+		if slices.Contains(statuses, e.ConfiguredStatus) {
 			active = append(active, e)
 		}
 	}

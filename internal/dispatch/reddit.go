@@ -1164,7 +1164,7 @@ func (d *RedditDispatcher) ReadMetrics(ctx context.Context, projectID string, pl
 // It makes NO ad-account read: the currency costs Reddit one extra call, which only
 // ReadAccountMonitor (the monitor's path) pays.
 func (d *RedditDispatcher) ListAccountCampaignMetrics(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) ([]model.AccountCampaignMetrics, error) {
-	read, err := d.readAccountMonitor(ctx, projectID, platform, accountID, days, false, nil)
+	read, err := d.readAccountMonitor(ctx, projectID, platform, accountID, days, false, false, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1178,7 +1178,7 @@ var _ service.AccountMonitorReader = (*RedditDispatcher)(nil)
 // identity-checked account read (reddit.Client.ListAccountCampaignsWithCurrency), best-effort and
 // run beside the report fan-out on its own short budget.
 func (d *RedditDispatcher) ReadAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
-	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, true, nil)
+	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, true, false, nil)
 }
 
 var _ service.ScopedAccountMonitorReader = (*RedditDispatcher)(nil)
@@ -1189,14 +1189,25 @@ func (d *RedditDispatcher) ReadAccountMonitorIn(ctx context.Context, projectID s
 	if campaignIDs == nil {
 		campaignIDs = map[string]bool{} // nil means "every campaign" below; an empty scope means none
 	}
-	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, true, campaignIDs)
+	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, true, false, campaignIDs)
 }
 
-// readAccountMonitor is the body of ListAccountCampaignMetrics, ReadAccountMonitor and
-// ReadAccountMonitorIn: withCurrency also reads the account's currency, and a non-nil only limits
-// the reports to those campaign ids (nil reads every campaign) — see
+var _ service.EnabledAccountMonitorReader = (*RedditDispatcher)(nil)
+
+// ReadEnabledAccountMonitor implements service.EnabledAccountMonitorReader: ReadAccountMonitor with
+// a report sent only for the ACTIVE campaigns (#1178). See
+// reddit.Client.ListActiveAccountCampaignsInWindow; the paused campaigns' delivery is in
+// ReadAccountDeliveryTotals.
+func (d *RedditDispatcher) ReadEnabledAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
+	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, true, true, nil)
+}
+
+// readAccountMonitor is the body of ListAccountCampaignMetrics, ReadAccountMonitor,
+// ReadAccountMonitorIn and ReadEnabledAccountMonitor: withCurrency also reads the account's
+// currency, activeOnly limits the reports to every ACTIVE campaign (only is then not read), and
+// otherwise a non-nil only limits them to those campaign ids (nil reads every campaign) — see
 // reddit.Client.ListAccountCampaignsIn.
-func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int, withCurrency bool, only map[string]bool) (*model.AccountMonitorRead, error) {
+func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int, withCurrency, activeOnly bool, only map[string]bool) (*model.AccountMonitorRead, error) {
 	// Validated up front, before any credential is resolved — mirrors googleads.ValidateCustomerID's
 	// ordering (internal/dispatch/googleads.go): an unauthenticated malformed-id caller should never
 	// cost a credential decrypt.
@@ -1213,7 +1224,14 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 	// Resolved once and reported on the read, so the account-wide totals read the same days
 	// (ReadAccountDeliveryTotals, #784).
 	window := client.MonitorWindow(days)
-	rows, currency, lerr := client.ListAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only)
+	var rows []reddit.AccountCampaignRow
+	var currency string
+	var lerr error
+	if activeOnly {
+		rows, currency, lerr = client.ListActiveAccountCampaignsInWindow(ctx, accountID, window, withCurrency)
+	} else {
+		rows, currency, lerr = client.ListAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only)
+	}
 	if lerr != nil {
 		// Defense in depth only: reachable if ListAccountCampaignsIn's own shape check ever
 		// diverges from ValidateAccountID's above it.
@@ -1268,8 +1286,8 @@ var _ service.AccountDeliveryTotalsReader = (*RedditDispatcher)(nil)
 
 // ReadAccountDeliveryTotals implements service.AccountDeliveryTotalsReader for the account-wide
 // monitor (#784): one unfiltered account report over window, the one the account read reported
-// (reddit.Client.ReadAccountDeliveryTotals), because the account read reports only on ACTIVE and
-// PAUSED campaigns. Same guards and credential as readAccountMonitor.
+// (reddit.Client.ReadAccountDeliveryTotals), because the account-wide read reports only on
+// ACTIVE campaigns. Same guards and credential as readAccountMonitor.
 func (d *RedditDispatcher) ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
 	if err := reddit.ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)

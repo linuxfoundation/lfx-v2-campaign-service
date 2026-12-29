@@ -83,11 +83,11 @@ func TestGoogleAds_AccountWideMonitor_TotalsFromCustomerQuery(t *testing.T) {
 }
 
 // #784 for Reddit, end to end: the only listed campaign is PAUSED (left out of the account-wide
-// list), and the unfiltered account report also holds a completed campaign the list never
+// list, and sent no report there, #1178), and the unfiltered account report also holds a completed campaign the list never
 // returns. The account-wide totals are the whole report; the project-scoped read sends no
 // unfiltered report.
 func TestReddit_AccountWideMonitor_TotalsFromAccountReport(t *testing.T) {
-	var unfiltered atomic.Int64
+	var unfiltered, filtered atomic.Int64
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
 	}))
@@ -109,6 +109,7 @@ func TestReddit_AccountWideMonitor_TotalsFromAccountReport(t *testing.T) {
 					`{"campaign_id":"t2_done","impressions":4000,"clicks":20,"spend":75000000}]}}`))
 				return
 			}
+			filtered.Add(1)
 			_, _ = w.Write([]byte(`{"data":{"metrics":[{"campaign_id":"t2_c1","impressions":1000,"clicks":150,"spend":25000000}]}}`))
 		case strings.HasSuffix(r.URL.Path, "/campaigns"):
 			_, _ = w.Write([]byte(`{"data":{"campaigns":[{"id":"t2_c1","name":"tlf","configured_status":"PAUSED"}]}}`))
@@ -137,6 +138,9 @@ func TestReddit_AccountWideMonitor_TotalsFromAccountReport(t *testing.T) {
 	if n := unfiltered.Load(); n != 1 {
 		t.Errorf("unfiltered reports = %d, want 1", n)
 	}
+	if n := filtered.Load(); n != 0 {
+		t.Errorf("per-campaign reports = %d, want none for a PAUSED campaign", n)
+	}
 
 	unfiltered.Store(0)
 	scoped, err := o.ReadAccountCampaignMetrics(context.Background(), "tlf", model.ProviderRedditAds, "t2_acct", 30)
@@ -145,6 +149,9 @@ func TestReddit_AccountWideMonitor_TotalsFromAccountReport(t *testing.T) {
 	}
 	if scoped.AccountTotals != nil || unfiltered.Load() != 0 {
 		t.Errorf("project-scoped read: totals %+v and %d unfiltered reports, want none of either", scoped.AccountTotals, unfiltered.Load())
+	}
+	if n := filtered.Load(); n != 1 || len(scoped.Rows) != 1 {
+		t.Errorf("project-scoped read: %d per-campaign reports and %d rows, want the project's own PAUSED campaign", n, len(scoped.Rows))
 	}
 }
 

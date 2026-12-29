@@ -859,7 +859,7 @@ other foundations' spend) and still sums its own rows.
 | LinkedIn | the whole Ad Analytics pivot=CAMPAIGN map the read already makes (filtered by account only), including campaigns missing from the ACTIVE/PAUSED list (`linkedin_analytics_pivot`) | none |
 | Meta | every row of the account-level Insights read (`level=campaign`, unfiltered), including campaigns the campaign list does not return; an unparseable row counts as unmeasured (`meta_insights`) | none |
 | Google Ads | `SELECT customer.currency_code, metrics.* FROM customer` over the same window, every status and channel (`google_customer_metrics`); the account read itself asks only for ENABLED, not-ENDED campaigns | one GAQL query, account-wide read only |
-| Reddit | one report with the CAMPAIGN_ID breakdown and no campaign filter (`reddit_account_report`); the read's own reports cover ACTIVE/PAUSED campaigns only. Its completeness rests on the report's unverified pagination envelope (see the guard below) | one report, account-wide read only |
+| Reddit | one report with the CAMPAIGN_ID breakdown and no campaign filter (`reddit_account_report`); the account-wide read's own reports cover ACTIVE campaigns only (#1178), so its `listed_rows` fallback leaves out what paused campaigns delivered. Its completeness rests on the report's unverified pagination envelope (see the guard below) | one report, account-wide read only |
 | Microsoft Ads, X | every row of the finished account-scoped report (`account_report`) | none |
 
 Google's and Reddit's extra read is the optional

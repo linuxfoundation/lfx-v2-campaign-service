@@ -544,6 +544,17 @@ type ScopedAccountMonitorReader interface {
 		accountID string, days int, campaignIDs map[string]bool) (*model.AccountMonitorRead, error)
 }
 
+// EnabledAccountMonitorReader is an OPTIONAL capability of an AccountMonitorReader: the same read,
+// but asking the platform only for the campaigns enabled now (accountWideEnabledStatus), so the
+// others cost no upstream calls (#1178). The account-wide read uses it, as it drops every other
+// status anyway (keepEnabledAccountWideRows still filters the rows afterwards). An implementation
+// must also be an AccountDeliveryTotalsReader or set AccountTotals: its rows leave out what the
+// other campaigns delivered, so their sum is not the account's.
+type EnabledAccountMonitorReader interface {
+	ReadEnabledAccountMonitor(ctx context.Context, projectID string, platform model.Provider,
+		accountID string, days int) (*model.AccountMonitorRead, error)
+}
+
 // AccountMonitorScoper is an OPTIONAL dispatcher capability, discovered by type assertion like
 // AccountMonitorReader: it reduces the project's campaign scope to the upstream campaign ids that
 // can be read under the monitored account (linuxfoundation/lfx-self-serve-ops#897).
@@ -3971,7 +3982,8 @@ func (o *Orchestrator) ReadAccounts(ctx context.Context, projectID string, platf
 // the account-monitor endpoints, with the account's currency when the dispatcher reports it. On a
 // shared-tenancy platform (AccountMonitorScoper) only the project's own campaigns are returned;
 // elsewhere every campaign visible on the account is. Modeled directly on ReadAccounts above: type-assert for the reader
-// (ScopedAccountMonitorReader first when the read is scoped, then AccountMonitorReader, then
+// (EnabledAccountMonitorReader first when the read is account-wide, ScopedAccountMonitorReader when
+// it is scoped, then AccountMonitorReader, then
 // AccountMetricsReader), bound the call, record it through
 // recordUpstream, and treat a nil result with no error as a contract violation rather than an
 // authoritative empty answer.
@@ -4015,7 +4027,10 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 	var read *model.AccountMonitorRead
 	var rerr error
 	scopedReader, canScope := d.(ScopedAccountMonitorReader)
-	if withCurrency && scoped && canScope {
+	enabledReader, canEnabled := d.(EnabledAccountMonitorReader)
+	if accountWide && canEnabled {
+		read, rerr = enabledReader.ReadEnabledAccountMonitor(callCtx, projectID, platform, accountID, days)
+	} else if withCurrency && scoped && canScope {
 		read, rerr = scopedReader.ReadAccountMonitorIn(callCtx, projectID, platform, accountID, days, scopeIDs)
 	} else if withCurrency {
 		read, rerr = monitorReader.ReadAccountMonitor(callCtx, projectID, platform, accountID, days)
@@ -4095,7 +4110,7 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 
 // AccountDeliveryTotalsReader is implemented by a live-read dispatcher whose account read cannot
 // see every campaign that delivered in the window (Google Ads asks only for enabled campaigns,
-// Reddit reports only on ACTIVE and PAUSED ones), so the account-wide read's totals (#784) need
+// Reddit's account-wide read reports only on ACTIVE ones), so the account-wide read's totals (#784) need
 // one more, account-level call. Only the account-wide read makes it.
 type AccountDeliveryTotalsReader interface {
 	// window is the one the account read reported (AccountMonitorRead.Window): the totals must
