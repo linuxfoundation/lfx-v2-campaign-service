@@ -26,6 +26,9 @@ const (
 	redditSchedCommPath     = "/api/v3/ad_groups/t5_comm"
 	redditSchedKwPath       = "/api/v3/ad_groups/t5_kw"
 	redditSchedNewEndWire   = "2027-03-31T00:00:00+00:00"
+
+	// A CBO-off campaign as CreateCampaign leaves it: no budget and no flight of its own (#1173).
+	redditSchedCBOOffAsCreated = "CBO off, as created with ad-group budgets"
 )
 
 // redditSchedCampaign is a live campaign as CreateCampaign leaves it: CBO on, LIFETIME_SPEND
@@ -248,6 +251,12 @@ func TestReddit_WriteSchedule_RefusalsBeforeAnyWrite(t *testing.T) {
 		{"ended", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["end_time"] = "2027-01-10T00:00:00+00:00" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"start unreported", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "start_time") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"CBO off", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["is_campaign_budget_optimization"] = false })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{redditSchedCBOOffAsCreated, redditSchedGets(redditSchedCampaign(func(c map[string]any) {
+			c["is_campaign_budget_optimization"] = false
+			for _, k := range []string{"goal_type", "goal_value", "start_time", "end_time"} {
+				delete(c, k)
+			}
+		})), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"ad group gone", map[string]string{redditSchedCampaignPath: redditSchedCampaign(nil), redditSchedCommPath: redditSchedAdGroup("t5_comm", "t3_c", "2027-02-01T00:00:00+00:00")}, redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"ad group of another campaign", map[string]string{redditSchedCampaignPath: redditSchedCampaign(nil), redditSchedCommPath: redditSchedAdGroup("t5_comm", "t3_other", "2027-02-01T00:00:00+00:00"), redditSchedKwPath: redditSchedAdGroup("t5_kw", "t3_c", "x")}, redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"adopted row records no ad group", redditSchedGets(redditSchedCampaign(nil)), func() *model.Campaign {
@@ -266,6 +275,8 @@ func TestReddit_WriteSchedule_RefusalsBeforeAnyWrite(t *testing.T) {
 			var r interface{ ScheduleRefusalReason() string }
 			if !errors.As(err, &r) || r.ScheduleRefusalReason() == "" {
 				t.Errorf("no client-safe reason: %v", err)
+			} else if tc.name == redditSchedCBOOffAsCreated && !strings.Contains(r.ScheduleRefusalReason(), "campaign budget optimization is off or unreported") {
+				t.Errorf("reason = %q, want the CBO-off one", r.ScheduleRefusalReason())
 			}
 			if p := s.patchPaths(); len(p) != 0 {
 				t.Fatalf("refusal still wrote: %v", p)

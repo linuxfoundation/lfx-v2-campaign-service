@@ -584,8 +584,8 @@ app:
     # traffic campaign's and its ad group's optimization_goal: CLICKS (the
     # default when omitted) or LANDING_PAGE_VISIT. Not role-gated. While off, a
     # create naming it (either value) is refused with a 400 before any job
-    # exists. No live create has sent LANDING_PAGE_VISIT yet: turn it on only
-    # after a paused create. Any value other than "true" is treated as off.
+    # exists. LANDING_PAGE_VISIT bids CPM; Reddit refused it with CPC on
+    # 2026-12-29 (#1175), so turn it on only after a paused create passes. Any value other than "true" is treated as off.
     REDDIT_TRAFFIC_GOAL_ENABLED:
       value: "false"
 
@@ -609,8 +609,9 @@ app:
       value: "false"
 
     # Opts this deployment IN to redditConfig.spendCap (#902), sent as the
-    # campaign's spend_cap in micro-units. The field name is UNVERIFIED against
-    # Reddit's reference: keep it off until a paused live create confirms it.
+    # campaign's spend_cap in micro-units. Reddit's v3 spec names the field and,
+    # with campaign budget optimization on, takes it only with a daily budget.
+    # Keep it off until a paused live create confirms it.
     # Not role-gated. While off, a create naming it is refused with a 400 before
     # any job exists. Any value other than "true" is treated as off.
     REDDIT_SPEND_CAP_ENABLED:

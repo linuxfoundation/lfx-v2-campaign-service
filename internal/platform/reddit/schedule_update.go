@@ -23,7 +23,9 @@ import (
 // group it creates (00:00 UTC of the brief's end date — so the end date itself is not a day of
 // the flight; budget_floor.go measures the flight the same way). Moving the end therefore means
 // moving it on the campaign and on each recorded ad group: an ad group keeps its own end_time,
-// so a campaign extended alone would still stop at the ad groups' old end.
+// so a campaign extended alone would still stop at the ad groups' old end. A create with ad-group
+// budgets (campaign budget optimization off) sends the flight on the ad groups only (#1173); the
+// dispatcher refuses to move the end of such a campaign.
 //
 // THE WRITE is PATCH /campaigns/{id} and PATCH /ad_groups/{id} (the top-level single-entity paths,
 // cs#800) with {"data":{"end_time": "<YYYY-MM-DDT00:00:00+00:00>"}} — end_time ONLY, so start,

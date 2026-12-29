@@ -247,6 +247,12 @@ func redditScheduleGuards(current *reddit.CampaignSettings, campaignID string, c
 		return redditScheduleRefused("the end date is already past; Reddit ends a campaign at 00:00 UTC of its end date, so choose a later day",
 			errors.New("end in the past"), domain.ErrScheduleRejected)
 	}
+	// Before the start check: a create with ad-group budgets sends the campaign no start_time
+	// (#1173), so this is the reason that holds for it.
+	if current.CampaignBudgetOptimization == nil || !*current.CampaignBudgetOptimization {
+		return redditScheduleRefused("the campaign's budget is not held on the campaign (campaign budget optimization is off or unreported), so the daily minimum for a longer flight cannot be checked; change the end date in Reddit Ads Manager",
+			fmt.Errorf("campaign %s CBO not on", campaignID), domain.ErrScheduleUnwritable)
+	}
 	if current.StartTime == nil {
 		return redditScheduleRefused("Reddit did not report the campaign's start; change the end date in Reddit Ads Manager",
 			fmt.Errorf("campaign %s reported no start_time", campaignID), domain.ErrScheduleUnwritable)
@@ -259,10 +265,6 @@ func redditScheduleGuards(current *reddit.CampaignSettings, campaignID string, c
 	if !newEnd.After(start) {
 		return redditScheduleRefused("the end date must be after the campaign's start; Reddit ends a campaign at 00:00 UTC of its end date",
 			errors.New("end not after start"), domain.ErrScheduleRejected)
-	}
-	if current.CampaignBudgetOptimization == nil || !*current.CampaignBudgetOptimization {
-		return redditScheduleRefused("the campaign's budget is not held on the campaign (campaign budget optimization is off or unreported), so the daily minimum for a longer flight cannot be checked; change the end date in Reddit Ads Manager",
-			fmt.Errorf("campaign %s CBO not on", campaignID), domain.ErrScheduleUnwritable)
 	}
 	// A LONGER flight must clear the $5-a-day floor, so its budget must be legible: an unreported or
 	// unknown goal_type, or a lifetime budget that is unreported or not positive, is refused before

@@ -267,8 +267,8 @@ const (
 	// the campaign's and the ad group's optimization_goal. Only the exact value "true" enables it;
 	// unset or any other value fails closed, and a create that sets the field (either value) is
 	// refused with a 400 before any job exists (and again at dispatch). It names no account
-	// resource, so it is not role-gated. Default-off because no live create has sent
-	// LANDING_PAGE_VISIT; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	// resource, so it is not role-gated. Default-off because Reddit has not accepted a
+	// LANDING_PAGE_VISIT create yet (#1175); turn it on per environment, in lfx-v2-argocd, after a paused create.
 	EnvRedditTrafficGoalEnabled = "REDDIT_TRAFFIC_GOAL_ENABLED"
 
 	// EnvRedditManualCPMCPVEnabled opts a deployment IN to manual CPM and CPV15 bids at create
@@ -406,8 +406,9 @@ const (
 	EnvRedditAdGroupBudgetsEnabled = "REDDIT_ADGROUP_BUDGETS_ENABLED"
 
 	// EnvRedditSpendCapEnabled opts a deployment IN to redditConfig.spendCap (#902), sent as the
-	// campaign's spend_cap in micro-units. The field name is UNVERIFIED: Reddit's reference could
-	// not be fetched, so it stays off until a paused live create confirms it. Only the exact value
+	// campaign's spend_cap in micro-units. Reddit's v3 spec names the field and, with
+	// campaign budget optimization on, takes it only with a daily budget; no live create has sent it
+	// yet, so keep it off until a paused one confirms it. Only the exact value
 	// "true" enables it; unset or any other value fails closed, and a create that sets the field is
 	// refused with a 400 before any job exists (and again at dispatch). Not role-gated. Turn it on
 	// per environment, in lfx-v2-argocd.

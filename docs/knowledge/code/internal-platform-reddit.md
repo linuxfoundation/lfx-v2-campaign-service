@@ -764,7 +764,10 @@ message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimiza
 `bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
 `redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
 quote or bracket), and only while the whole reason stays within the 600 characters
-`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. So a refused campaign POST now
+`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. When the body lists no
+usable field, the reason adds `message mentions: <names>` instead (#1173): the names in the fixed
+`redditMentionableFields` list that the top-level message contains (`mentionedErrorFields`), never
+the message's own text. So a refused campaign POST now
 says which field Reddit refused without exposing the body. `apiError` also implements
 `domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
 error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
@@ -1201,7 +1204,7 @@ its `bid_value` is "Used when `is_campaign_budget_optimization` is `true`. Optio
 `bid_strategy` is `MAXIMIZE_VOLUME`. If set at campaign level, it **can't be set** at ad group
 level"; and the ad group's `bid_strategy` and `bid_type` (`components_schema_ad_group_manual`) must
 match the campaign's for CBO. So `CreateCampaign` sends the strategy and the objective's `bid_type`
-on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
+(`createBidType`: CPM for `traffic` with `LANDING_PAGE_VISIT`, #1175) on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
 only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
 `traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
 `VIDEO_VIEW_15S` and no live create has sent a video target, #943) and the amount (finite, above zero, at most
@@ -1392,12 +1395,15 @@ lead campaign. Reddit's v3 OpenAPI document (fetched 2026-12-20) marks the lead-
 deprecated (form create answers 410 Gone since 2026-09-30) and points to offsite lead campaigns,
 so no form is attached: the ad sends people to the registration page and the campaign optimizes
 toward the pixel's `LEAD` event with a CPM bid, like conversions. That goal and bid type are this
-service's reading, not documented for the objective. `CountedConversionEvent` returns `LEAD` for
+service's reading, not documented for the objective. The campaign also carries
+`view_through_conversion_type` `SEVEN_DAY_CLICKS_ONE_DAY_VIEW`, the conversions default: Reddit
+refused a paused prod create without it on 2026-12-29 (#1174). `attributionWindow` stays
+conversions-only, so the value is fixed. `CountedConversionEvent` returns `LEAD` for
 it, so the metrics read counts lead conversions. The dispatcher keeps the objective behind
 `REDDIT_LEAD_GENERATION_ENABLED` (`reddit_lead_generation.go`), refused as the synchronous 400
 while off and re-checked at dispatch, on the decode-failure path too. The gate reads both the raw
 `objective` key and the decoded value, so a duplicated key ending in `null` (raw lookup sees the
-null, the decode keeps the string) cannot slip past it. Not yet sent live.
+null, the decode keeps the string) cannot slip past it. No live create has been accepted yet.
 
 ## Attribution window (#854)
 
@@ -1420,22 +1426,30 @@ Omitted keeps the default.
 `redditObjectiveParams` fixes at `CLICKS`. Reddit's optimization-goal enum also has
 `LANDING_PAGE_VISIT`, which optimizes delivery toward people who load the landing page
 (`TrafficGoals`). Like the conversion event it is sent on the campaign and the ad group, which
-campaign budget optimization requires to match; the bid type stays CPC. `ResolveTrafficGoal`
+campaign budget optimization requires to match. The bid type is CPM for `LANDING_PAGE_VISIT`
+(`createBidType`) and CPC for `CLICKS`: Reddit refused CPC on 2026-12-29 ("Bid type must be CPM for
+this campaign budget optimized Landing Page Optimization campaign", #1175). A manual bid is a cost
+per click, so `CheckManualBidTrafficGoal` refuses it with this goal, in the dispatcher's preflight
+and in `CreateCampaign`. `ResolveTrafficGoal`
 canonicalises the value (case-insensitive) and refuses it on any objective but traffic before the
 first upstream call. The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it
 behind `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (either
 value), a case variant of the key, null, blank, not a string or not a documented value, it is the
 synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
-Omitted keeps CLICKS. No live create has sent `LANDING_PAGE_VISIT`, so the flag stays off until a
-paused create confirms it, with automatic bidding, a manual CPC bid and a target cost: the goal is
-not cross-checked against the bidding, so the probe must cover each.
+Omitted keeps CLICKS. The same refusal also said the goal "is not valid for this campaign objective
+type". Whether that followed from the wrong bid type is not known: a paused create with CPM has to
+show it, with automatic bidding and with a target cost.
 
 ## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
 
 `CampaignInput.AdGroupBudgets`, when non-nil, turns campaign budget optimization OFF. The campaign
 is sent `is_campaign_budget_optimization: false` and none of `goal_type`, `goal_value`,
-`bid_strategy`, `bid_type` or `view_through_conversion_type`; `buildAdGroupBody` gives each ad
-group `goal_type` (the create's pacing, `ResolveBudgetGoalType`) and `goal_value` in micro-units,
+`bid_strategy`, `bid_type`, `start_time`, `end_time`, `optimization_goal`
+(`cboOnlyCampaignFields`), `conversion_pixel_id` or `view_through_conversion_type`. Reddit refused a
+campaign that still carried the flight and the goal (2026-12-29, #1173); its spec says `start_time`
+is "Required and only available when `is_campaign_budget_optimization` is `true`". Each ad group
+carries the flight, goal, bidding and pixel, plus the objective's default
+`view_through_conversion_type` when it has one; `buildAdGroupBody` also gives it `goal_type` (the create's pacing, `ResolveBudgetGoalType`) and `goal_value` in micro-units,
 picked by the ad group's split role (`adGroupBudgetPlan.forTargeting`): `Communities` and
 `Keywords` on a split create (#804, decided by `SplitsAdGroups`, the create's own rule), `AdGroup`
 otherwise. The communities/interests retry re-sends the same budget. `resolveAdGroupBudgets`
@@ -1452,17 +1466,19 @@ If Reddit refuses a split create's communities, the subreddit ad group is skippe
 budget is simply not spent; the keyword ad group keeps its own. The budget lever (`budget_update.go`
 via the dispatcher's `WriteBudget`) keeps refusing a CBO-off campaign with 409
 (`domain.ErrBudgetUnwritable`): it will not choose how to split an amount across ad groups. The
-settings readback reports the budget unknown for a CBO-off campaign, as before.
+settings readback reports the budget unknown for a CBO-off campaign, as before, and since #1173 its
+dates too, because the campaign carries no flight; the account monitor likewise shows no flight for
+it, so its pacing is unknown. The end-date lever refuses it with 409 and the CBO-off reason.
 
 `CampaignInput.SpendCap` (major units) is the campaign's `spend_cap` in micro-units, with CBO on
-or off. `SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
+or off; under CBO the spec takes it only with a daily budget, which this service does not check.
+`SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
 never rounded). The `Campaign created` step names the ad-group budgets and the cap.
 
-Not verified live: Reddit's reference could not be fetched and no repository source names a spend
-cap field, so `spend_cap` is an assumption. Also unconfirmed: that Reddit accepts `goal_type` and
-`goal_value` on an ad group of a CBO-off campaign, a CBO-off campaign with no `bid_strategy` and
-`bid_type`, `optimization_goal` still on such a campaign, and which attribution window Reddit
-applies when none is sent. The dispatcher keeps each behind its own flag,
+Not verified live: that Reddit accepts the CBO-off campaign in this shape, `goal_type`, `goal_value`
+and `view_through_conversion_type` on its ad groups, and `spend_cap` (Reddit's v3 spec, read
+2026-12-29, names the field: "Available for non-CBO campaigns and when `goal_type` is `DAILY_SPEND`
+for CBO campaigns"). The dispatcher keeps each behind its own flag,
 `REDDIT_ADGROUP_BUDGETS_ENABLED` and `REDDIT_SPEND_CAP_ENABLED`
 (`internal/dispatch/reddit_adgroup_budgets.go`).
 

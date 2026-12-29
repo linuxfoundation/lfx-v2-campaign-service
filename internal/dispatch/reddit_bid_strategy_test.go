@@ -46,6 +46,7 @@ func TestRedditBidStrategies_PreflightRules(t *testing.T) {
 		{"video objective", `,"objective":"video_views","videoGoal":"VIDEO_VIEW_6S","bidding":{"strategy":"targetCost","bidAmount":1}`, "offered only with objective awareness, traffic, conversions"},
 		{"case variant strategy", `,"bidding":{"strategy":"TargetCost","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
 		{"reddit enum spelling", `,"bidding":{"strategy":"TARGET_CPX","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
+		{"manual with the landing-page goal", `,"objective":"traffic","trafficGoal":"LANDING_PAGE_VISIT","bidding":{"strategy":"manual","bidAmount":0.75}`, "cannot be used with trafficGoal LANDING_PAGE_VISIT"},
 		{"manual stays traffic-only", `,"objective":"awareness","bidding":{"strategy":"manual","bidAmount":1}`, `needs objective "traffic"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

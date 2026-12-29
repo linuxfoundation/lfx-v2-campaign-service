@@ -33,7 +33,7 @@ func TestCreateCampaign_AdGroupBudgetsSplitPayload(t *testing.T) {
 	if campaign["is_campaign_budget_optimization"] != false {
 		t.Errorf("is_campaign_budget_optimization = %v, want false", campaign["is_campaign_budget_optimization"])
 	}
-	for _, k := range []string{"goal_type", "goal_value", "bid_strategy", "bid_type", "view_through_conversion_type", "spend_cap"} {
+	for _, k := range []string{"goal_type", "goal_value", "bid_strategy", "bid_type", "start_time", "end_time", "optimization_goal", "conversion_pixel_id", "view_through_conversion_type", "spend_cap"} {
 		if v, has := campaign[k]; has {
 			t.Errorf("campaign sent %s = %v; CBO off keeps it off the campaign", k, v)
 		}
@@ -42,6 +42,12 @@ func TestCreateCampaign_AdGroupBudgetsSplitPayload(t *testing.T) {
 		g := a.adGroups[i]
 		if g["goal_type"] != GoalTypeDailySpend || g["goal_value"] != want || g["bid_strategy"] != "BIDLESS" {
 			t.Errorf("ad group %d: goal_type=%v goal_value=%v bid_strategy=%v, want DAILY_SPEND %v BIDLESS", i+1, g["goal_type"], g["goal_value"], g["bid_strategy"], want)
+		}
+		// #1173: what the campaign no longer carries, each ad group does.
+		for _, k := range []string{"start_time", "end_time", "optimization_goal", "bid_type", "conversion_pixel_id"} {
+			if v, _ := g[k].(string); v == "" {
+				t.Errorf("ad group %d sent no %s", i+1, k)
+			}
 		}
 	}
 	if !strings.Contains(strings.Join(res.Steps, "\n"), "campaign budget optimization off: communities ad group $300, keywords ad group $200") {
@@ -65,6 +71,23 @@ func TestCreateCampaign_AdGroupBudgetsSingleWithManualBid(t *testing.T) {
 	if adGroup["goal_type"] != GoalTypeLifetimeSpend || adGroup["goal_value"] != float64(500_000_000) ||
 		adGroup["bid_strategy"] != BidStrategyManual || adGroup["bid_value"] != float64(750_000) {
 		t.Errorf("ad group = %v, want LIFETIME_SPEND 500000000, MANUAL_BIDDING 750000", adGroup)
+	}
+}
+
+// With CBO off the objective's attribution window goes on the ad group (#1173).
+func TestCreateCampaign_AdGroupBudgetsAttributionWindow(t *testing.T) {
+	s := &redditBiddingServer{}
+	in := redditBiddingInput("conversions", 0)
+	in.AdGroupBudgets = &AdGroupBudgets{AdGroup: 500}
+	if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	campaign, adGroup, _ := s.snapshot()
+	if v, has := campaign["view_through_conversion_type"]; has {
+		t.Errorf("campaign sent view_through_conversion_type = %v", v)
+	}
+	if adGroup["view_through_conversion_type"] != "SEVEN_DAY_CLICKS_ONE_DAY_VIEW" {
+		t.Errorf("ad group view_through_conversion_type = %v, want SEVEN_DAY_CLICKS_ONE_DAY_VIEW", adGroup["view_through_conversion_type"])
 	}
 }
 

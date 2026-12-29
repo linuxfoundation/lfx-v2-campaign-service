@@ -19,6 +19,7 @@ func TestCreateBidType(t *testing.T) {
 		want            string
 	}{
 		{"traffic", "CLICKS", true, BidTypeCPC},
+		{"traffic", "LANDING_PAGE_VISIT", false, BidTypeCPM}, // #1175
 		{"awareness", "IMPRESSIONS", true, BidTypeCPM},
 		{"conversions", "PURCHASE", true, BidTypeCPM},
 		{"video_views", "VIDEO_VIEW_6S", true, BidTypeCPM},
