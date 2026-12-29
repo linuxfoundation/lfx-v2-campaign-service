@@ -52,7 +52,7 @@ func metaLeadMethods() {
 			"Refused with 400 unless the deployment sets META_LEADS_ENABLED to exactly \"true\" (off by default: no lead has been read through this service). " +
 			"Upstream: GET /{campaign_id}/ads, archived ads included, each of which must be this campaign's in the connected ad account, then GET /{ad_id}/leads for each. " +
 			"The form's own list is not used, because one form can serve many campaigns. The leads of a deleted ad cannot be read this way, and test leads, which belong to no ad, are not returned. " +
-			"All or nothing: more than 2000 leads, or 200 ads, is 409, never a partial list. " +
+			"All or nothing: more than 2000 leads in the range is 409, as is a campaign with more than 200 ads or 20000 leads in all. Never a partial list. " +
 			"The campaign must record its ad account and that account must be the connection's (409). Any platform but Meta is 400. " +
 			"The Meta connection needs Meta's leads_retrieval permission; without it the read fails with 503. " +
 			"No Meta connection is 404, an unusable one is 409, and a problem with the LF system connection or this service is 500.")

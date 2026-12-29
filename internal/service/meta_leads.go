@@ -28,8 +28,9 @@ type MetaLeadReader interface {
 
 const (
 	opReadMetaLeads = "read_meta_leads"
-	// metaLeadsCallTimeout bounds the read: the ads, then up to 20 full pages of leads.
-	metaLeadsCallTimeout = 60 * time.Second
+	// metaLeadsCallTimeout bounds the read: up to two pages of ads, then at least one request for each ad,
+	// five at a time. It stays under the server's 120 s write timeout.
+	metaLeadsCallTimeout = 90 * time.Second
 	// metaLeadsCacheControl keeps personal data out of every cache.
 	metaLeadsCacheControl = "no-store"
 )
@@ -106,7 +107,8 @@ func (s *BriefService) ListMetaLeads(ctx context.Context, p *briefs.ListMetaLead
 	if err != nil {
 		return nil, s.classifyMetaLeadsError(ctx, p.ProjectID, p.BriefID, p.CampaignID, c.Platform, err)
 	}
-	slog.InfoContext(ctx, "read meta leads", "project_id", p.ProjectID, "campaign_id", p.CampaignID, "leads", len(leads))
+	slog.InfoContext(ctx, "read meta leads", "project_id", p.ProjectID, "campaign_id", p.CampaignID, "leads", len(leads),
+		"created_from", deref(p.CreatedFrom), "created_before", deref(p.CreatedBefore))
 	out := &briefs.MetaLeads{CampaignID: p.CampaignID, PlatformCampaignID: c.PlatformCampaignID, CacheControl: metaLeadsCacheControl,
 		ReadAt: time.Now().UTC().Format(time.RFC3339), Leads: make([]*briefs.MetaLead, 0, len(leads))}
 	for _, l := range leads {
@@ -132,8 +134,21 @@ func (s *BriefService) classifyMetaLeadsError(ctx context.Context, projectID, br
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned: it has no platform campaign id yet, so it has no leads"}
 	case errors.Is(err, meta.ErrTooManyLeads):
 		return &briefs.ConflictError{Code: "409", Message: fmt.Sprintf("more than %d leads match, the most one read returns; ask for a shorter range with created_from and created_before", meta.LeadsMax)}
-	case errors.Is(err, meta.ErrTooManyLeadAds):
-		return &briefs.ConflictError{Code: "409", Message: "the campaign has more ads than this read goes through; download its leads in Meta"}
+	case errors.Is(err, meta.ErrTooManyLeadAds), errors.Is(err, meta.ErrTooManyLeadRows):
+		return &briefs.ConflictError{Code: "409", Message: "the campaign has more ads or leads than this read goes through; download its leads in Meta"}
+	case errors.Is(err, domain.ErrCampaignUpstreamIdentityMismatch):
+		slog.WarnContext(ctx, "meta leads blocked: Meta reports an ad of the campaign under another ad account",
+			"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "error", safeErrSummary(err))
+		return &briefs.ConflictError{Code: "409", Message: "Meta reports an ad of this campaign under a different ad account than the one this service recorded, so its leads cannot be read safely"}
+	case errors.Is(err, domain.ErrCampaignProvenanceUnknown):
+		return &briefs.ConflictError{Code: "409", Message: "this campaign does not record which ad account it was created under, so its leads cannot be read safely; download them in Meta"}
+	case errors.Is(err, domain.ErrStoredPlatformIDInvalid):
+		return &briefs.ConflictError{Code: "409", Message: "the campaign's stored Meta id is not valid, so its leads cannot be read"}
+	case errors.Is(err, domain.ErrConnectionAbsent):
+		return &briefs.NotFoundError{Code: "404", Message: "this project has no connection for the campaign's ad platform; connect Meta before reading its leads"}
+	case errors.Is(err, context.DeadlineExceeded):
+		slog.WarnContext(ctx, "meta leads read ran out of time", "project_id", projectID, "brief_id", briefID, "campaign_id", campaignID)
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "Meta took too long to return the campaign's leads; try again, or download them in Meta"}
 	}
 	return s.classifyMetaAdSetError(ctx, "read_leads", projectID, briefID, campaignID, platform, err)
 }

@@ -1739,12 +1739,13 @@ type Service interface {
 	// then GET /{ad_id}/leads for each. The form's own list is not used, because
 	// one form can serve many campaigns. The leads of a deleted ad cannot be read
 	// this way, and test leads, which belong to no ad, are not returned. All or
-	// nothing: more than 2000 leads, or 200 ads, is 409, never a partial list. The
-	// campaign must record its ad account and that account must be the
-	// connection's (409). Any platform but Meta is 400. The Meta connection needs
-	// Meta's leads_retrieval permission; without it the read fails with 503. No
-	// Meta connection is 404, an unusable one is 409, and a problem with the LF
-	// system connection or this service is 500.
+	// nothing: more than 2000 leads in the range is 409, as is a campaign with
+	// more than 200 ads or 20000 leads in all. Never a partial list. The campaign
+	// must record its ad account and that account must be the connection's (409).
+	// Any platform but Meta is 400. The Meta connection needs Meta's
+	// leads_retrieval permission; without it the read fails with 503. No Meta
+	// connection is 404, an unusable one is 409, and a problem with the LF system
+	// connection or this service is 500.
 	ListMetaLeads(context.Context, *ListMetaLeadsPayload) (res *MetaLeads, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status

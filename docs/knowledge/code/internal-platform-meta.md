@@ -1909,7 +1909,8 @@ campaign edge, and a form can serve many campaigns, so it lists the campaign's a
   refuses a filter that names `DELETED`. A deleted ad's leads cannot be read this way.
 - The time range goes to Meta as `time_created` filters and is checked again on every row, because Meta's guide and
   its reference disagree on whether the edge takes a filter.
-- Bounds: 2000 leads (`LeadsMax`), 200 ads. Past either the read fails.
+- Bounds: 2000 leads in the range (`LeadsMax`), 200 ads, and 20000 rows whatever the range. Past any the read fails.
+  Five ads are read at once, because each costs a request.
 - `is_checked` is `"1"` or `""` in Meta's guide. Any value it does not show fails the read: a consent is not guessed.
 - No error holds a value from a lead. No lead has been read through this code.
 

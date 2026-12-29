@@ -73,7 +73,7 @@ func TestListCampaignLeads_ReadsEveryAdInTheRange(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("leads = %+v, %v\nwant %+v", got, err, want)
 	}
-	reqs := seen()
+	reqs := seen() // the ads first, then their leads, several ads at once
 	if q := reqs[0].URL.Query().Get("effective_status"); !strings.Contains(q, `"ARCHIVED"`) || strings.Contains(q, "DELETED") {
 		t.Errorf("the ads are asked for with %s", q)
 	}
@@ -93,6 +93,20 @@ func TestListCampaignLeads_NoRangeSendsNoFilter(t *testing.T) {
 	}
 }
 
+// If Meta ignores the time filter, leads outside the range do not count towards the most one read returns.
+func TestListCampaignLeads_OnlyLeadsInTheRangeCount(t *testing.T) {
+	rows := make([]string, LeadsMax+50)
+	for i := range rows {
+		rows[i] = leadJSON(fmt.Sprint(i+1), "901", "2026-01-01T00:00:00+0000")
+	}
+	rows[7] = leadJSON("8", "901", "2026-12-02T10:00:00+0000")
+	c, _ := leadServer(t, map[string]string{"/555/ads": `{"data":[` + leadAdJSON("901", "555", "777") + `]}`, "/901/leads": `{"data":[` + strings.Join(rows, ",") + `]}`})
+	got, err := c.ListCampaignLeads(context.Background(), "555", "act_777", LeadRange{From: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil || len(got) != 1 || got[0].ID != "8" {
+		t.Errorf("%d leads, %v", len(got), err)
+	}
+}
+
 // Every refusal is the whole read's, and none of them holds what a person typed.
 func TestListCampaignLeads_Refuses(t *testing.T) {
 	own := `{"data":[` + leadAdJSON("901", "555", "777") + `]}`
@@ -107,24 +121,29 @@ func TestListCampaignLeads_Refuses(t *testing.T) {
 		return map[string]string{"/555/ads": own, "/901/leads": `{"data":[{"id":"1","created_time":"2026-12-02T10:00:00+0000",` + set + `}]}`}
 	}
 	full := many(LeadsMax+1, func(i int) string { return leadJSON(fmt.Sprint(i), "901", "2026-12-02T10:00:00+0000") })
+	old := many(leadRowsMax+1, func(i int) string {
+		return `{"id":"` + fmt.Sprint(i) + `","created_time":"2026-01-01T00:00:00+0000","field_data":[]}`
+	})
 	ads := many(leadAdPageSize, func(i int) string { return leadAdJSON(fmt.Sprint(i), "555", "777") })
 	for name, tc := range map[string]struct {
 		answers map[string]string
 		want    error
+		r       LeadRange
 	}{
-		"another campaign's ad": {map[string]string{"/555/ads": `{"data":[` + leadAdJSON("901", "556", "777") + `]}`}, nil},
-		"another account's ad":  {map[string]string{"/555/ads": `{"data":[` + leadAdJSON("901", "555", "778") + `]}`}, ErrAdAccountMismatch},
-		"another ad's lead":     {map[string]string{"/555/ads": own, "/901/leads": `{"data":[` + leadJSON("1", "902", "2026-12-02T10:00:00+0000") + `]}`}, nil},
-		"no answers":            {lead(`"form_id":"66"`), nil},
-		"an unreadable answer":  {lead(`"field_data":[{"name":"email","values":"` + leadSecret + `"}]`), nil},
-		"an unclear consent":    {lead(`"field_data":[{"name":"email","values":["` + leadSecret + `"]}],"custom_disclaimer_responses":[{"checkbox_key":"a","is_checked":"maybe"}]`), nil},
-		"no time":               {map[string]string{"/555/ads": own, "/901/leads": `{"data":[` + leadJSON("1", "901", leadSecret) + `]}`}, nil},
-		"no data":               {map[string]string{"/555/ads": own, "/901/leads": `{}`}, nil},
-		"too many leads":        {map[string]string{"/555/ads": own, "/901/leads": fmt.Sprintf(full, "P2")}, ErrTooManyLeads},
-		"too many ads":          {map[string]string{"/555/ads": fmt.Sprintf(ads, "P2"), "/555/ads P2": fmt.Sprintf(ads, "P3")}, ErrTooManyLeadAds},
+		"another campaign's ad": {map[string]string{"/555/ads": `{"data":[` + leadAdJSON("901", "556", "777") + `]}`}, nil, LeadRange{}},
+		"another account's ad":  {map[string]string{"/555/ads": `{"data":[` + leadAdJSON("901", "555", "778") + `]}`}, ErrAdAccountMismatch, LeadRange{}},
+		"another ad's lead":     {map[string]string{"/555/ads": own, "/901/leads": `{"data":[` + leadJSON("1", "902", "2026-12-02T10:00:00+0000") + `]}`}, nil, LeadRange{}},
+		"no answers":            {lead(`"form_id":"66"`), nil, LeadRange{}},
+		"an unreadable answer":  {lead(`"field_data":[{"name":"email","values":"` + leadSecret + `"}]`), nil, LeadRange{}},
+		"an unclear consent":    {lead(`"field_data":[{"name":"email","values":["` + leadSecret + `"]}],"custom_disclaimer_responses":[{"checkbox_key":"a","is_checked":"maybe"}]`), nil, LeadRange{}},
+		"no time":               {map[string]string{"/555/ads": own, "/901/leads": `{"data":[` + leadJSON("1", "901", leadSecret) + `]}`}, nil, LeadRange{}},
+		"no data":               {map[string]string{"/555/ads": own, "/901/leads": `{}`}, nil, LeadRange{}},
+		"too many leads":        {map[string]string{"/555/ads": own, "/901/leads": fmt.Sprintf(full, "P2")}, ErrTooManyLeads, LeadRange{}},
+		"too many rows":         {map[string]string{"/555/ads": own, "/901/leads": fmt.Sprintf(old, "P2")}, ErrTooManyLeadRows, LeadRange{From: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}},
+		"too many ads":          {map[string]string{"/555/ads": fmt.Sprintf(ads, "P2"), "/555/ads P2": fmt.Sprintf(ads, "P3")}, ErrTooManyLeadAds, LeadRange{}},
 	} {
 		c, _ := leadServer(t, tc.answers)
-		got, err := c.ListCampaignLeads(context.Background(), "555", "act_777", LeadRange{})
+		got, err := c.ListCampaignLeads(context.Background(), "555", "act_777", tc.r)
 		if err == nil || got != nil || (tc.want != nil && !errors.Is(err, tc.want)) || strings.Contains(err.Error(), leadSecret) {
 			t.Errorf("%s: %d leads, %v, want %v", name, len(got), err, tc.want)
 		}

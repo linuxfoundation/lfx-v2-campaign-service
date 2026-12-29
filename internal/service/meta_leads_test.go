@@ -6,6 +6,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -98,12 +99,17 @@ func TestListMetaLeads_Errors(t *testing.T) {
 	}{
 		{meta.ErrTooManyLeads, 409, "shorter range"},
 		{meta.ErrTooManyLeadAds, 409, "more ads"},
+		{meta.ErrTooManyLeadRows, 409, "download its leads in Meta"},
+		{domain.ErrCampaignUpstreamIdentityMismatch, 409, "an ad of this campaign"},
+		{errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch), 409, "does not record"},
+		{domain.ErrStoredPlatformIDInvalid, 409, "stored Meta id"},
+		{fmt.Errorf("read: %w", context.DeadlineExceeded), 503, "too long"},
 		{domain.ErrCampaignAccountMismatch, 409, "different ad account"},
-		{domain.ErrConnectionAbsent, 404, "no connection"},
+		{domain.ErrConnectionAbsent, 404, "reading its leads"},
 		{errors.New("graph said person@example.com"), 503, "leads_retrieval"},
 	} {
 		_, err := leadService(&leadTestDispatcher{err: tc.err}, &fakeMarketingOps{allow: true}).ListMetaLeads(ctxWithActor(testActor), leadPayload("", ""))
-		if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) || strings.Contains(errMessage(err), "person@") {
+		if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) || strings.Contains(errMessage(err), "person@") || strings.Contains(errMessage(err), "ad set") {
 			t.Errorf("%v: %v (%s)", tc.err, err, errMessage(err))
 		}
 	}

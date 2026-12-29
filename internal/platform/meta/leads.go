@@ -11,7 +11,10 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 )
 
 // The leads people sent through a campaign's Instant Forms (#1210). READ-ONLY.
@@ -36,9 +39,12 @@ const (
 	leadAdPageSize = 100
 	leadAdMaxPages = 2
 	leadPageSize   = 100
-	leadMaxPages   = 100 // per ad; Meta may return short pages
+	// leadAdParallel is how many ads are read at once: every ad costs a request, with leads or without.
+	leadAdParallel = 5
+	// leadRowsMax bounds the rows Meta returns, in the range or not, in case it ignores the time filter.
+	leadRowsMax = 20000
 
-	// LeadsMax bounds one read. More is ErrTooManyLeads, never a partial list.
+	// LeadsMax bounds the leads in the range. More is ErrTooManyLeads, never a partial list.
 	LeadsMax = 2000
 
 	leadTimeLayout  = "2006-01-02T15:04:05-0700"
@@ -53,6 +59,9 @@ const leadAdStatuses = `["ACTIVE","PAUSED","PENDING_REVIEW","DISAPPROVED","PREAP
 var (
 	// ErrTooManyLeads reports a range with more leads than one read returns.
 	ErrTooManyLeads = errors.New("meta: more leads than one read returns")
+	// ErrTooManyLeadRows reports a campaign Meta returned more rows for than one read goes through, whatever
+	// the range: a shorter one does not help.
+	ErrTooManyLeadRows = errors.New("meta: the campaign has more leads than one read goes through")
 	// ErrTooManyLeadAds reports a campaign with more ads than one read goes through.
 	ErrTooManyLeadAds = errors.New("meta: the campaign has more ads than one lead read goes through")
 )
@@ -124,29 +133,44 @@ func (c *Client) ListCampaignLeads(ctx context.Context, campaignID, accountID st
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
-	out, read, seen := []Lead{}, 0, map[string]struct{}{}
-	for _, ad := range ads {
-		base := "/" + ad + "/leads?fields=id,created_time,ad_id,form_id,field_data,custom_disclaimer_responses&limit=" + strconv.Itoa(leadPageSize)
-		if f := r.filtering(); f != "" {
-			base += "&filtering=" + url.QueryEscape(f)
-		}
-		err := c.leadPages(ctx, base, leadMaxPages, ErrTooManyLeads, func(row json.RawMessage) error {
-			if read++; read > LeadsMax {
-				return ErrTooManyLeads
-			}
-			l, err := decodeLead(row, ad)
-			if err != nil {
-				return err
-			}
-			if _, dup := seen[l.ID]; !dup && r.holds(l.CreatedAt) {
+	filter := ""
+	if f := r.filtering(); f != "" {
+		filter = "&filtering=" + url.QueryEscape(f)
+	}
+	perAd := make([][]Lead, len(ads))
+	var rows, kept atomic.Int64
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(leadAdParallel)
+	for i, ad := range ads {
+		g.Go(func() error {
+			seen := map[string]struct{}{}
+			path := "/" + ad + "/leads?fields=id,created_time,ad_id,form_id,field_data,custom_disclaimer_responses&limit=" + strconv.Itoa(leadPageSize) + filter
+			return c.leadPages(gctx, path, leadRowsMax/leadPageSize, ErrTooManyLeadRows, func(row json.RawMessage) error {
+				if rows.Add(1) > leadRowsMax {
+					return ErrTooManyLeadRows
+				}
+				l, err := decodeLead(row, ad)
+				if err != nil {
+					return err
+				}
+				if _, dup := seen[l.ID]; dup || !r.holds(l.CreatedAt) {
+					return nil
+				}
+				if kept.Add(1) > LeadsMax {
+					return ErrTooManyLeads
+				}
 				seen[l.ID] = struct{}{}
-				out = append(out, l)
-			}
-			return nil
+				perAd[i] = append(perAd[i], l)
+				return nil
+			})
 		})
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", op, err)
-		}
+	}
+	if err := g.Wait(); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	out := []Lead{}
+	for _, leads := range perAd {
+		out = append(out, leads...)
 	}
 	return out, nil
 }
