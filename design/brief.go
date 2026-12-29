@@ -3629,17 +3629,20 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"created). A video variant or a carousel beside it (#1166) is a 400 while META_LEAD_FORM_MEDIA_ENABLED is " +
 			"not \"true\"; a carousel with it takes only image cards, without a linkUrl. " +
 			"So is a metaConfig.format boost (#1136: one ad promoting boostPost, an existing post of the connection's " +
-			"Page as <page id>_<post id>) without a valid boostPost, with variants, leadFormId, callToAction, " +
+			"Page as <page id>_<post id>) without a valid boostPost or boostInstagramMedia, with variants, leadFormId, callToAction, " +
 			"conversionEvent, customConversionId, pixelId, manual bidding or advantageCreative true, or on an objective other than " +
-			"awareness, engagement and traffic; a boostPost with another format; or either while " +
+			"awareness, engagement and traffic; either with another format; or a boostPost, or that format without a boostInstagramMedia, while " +
 			"META_BOOST_POST_ENABLED is not \"true\". The post is read before anything is created: one the connected " +
 			"Page did not publish, that is not public or not promotable, or that cannot be read fails the job with " +
-			"nothing created. " +
+			"nothing created. Instead of boostPost it takes boostInstagramMedia (#1202), the numeric id of an existing " +
+			"Instagram post, which needs global_marketing_ops (403 without it): a 400 beside boostPost, without instagramUserId (the account that published it), without a " +
+			"placement on Instagram, or while META_BOOST_INSTAGRAM_ENABLED, its own flag, is not \"true\". A post " +
+			"of another account, a story, or one Meta does not report as eligible to be boosted fails the job the same way. " +
 			"So is a metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the combination, in place of " +
 			"variants: images, 1 to 10 of {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024 " +
 			"characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255) that breaks those limits, has a " +
 			"blank or repeated value or a value of the wrong type, is sent with variants, a format other than single, " +
-			"boostPost, leadFormId, advantageCreative true or an optimizationGoal, on anything but conversions or leads " +
+			"boostPost, boostInstagramMedia, leadFormId, advantageCreative true or an optimizationGoal, on anything but conversions or leads " +
 			"with a conversionEvent or customConversionId, or while META_DYNAMIC_CREATIVE_ENABLED is not \"true\". " +
 			"So is a metaConfig.variants[].storyImageAssetId or storyImageUrl (#1167: a second image, shown in Stories; " +
 			"the variant's own is used in its other placements) sent together, malformed, the same as the variant's own " +

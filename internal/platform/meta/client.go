@@ -2960,13 +2960,18 @@ type CampaignInput struct {
 	CreativeEnrollment string
 	// Format is the creative format (metaConfig.format, #550 gap 10): "" or "single" keeps one ad
 	// per variant; "carousel" builds ONE ad whose cards are the variants (carousel.go,
-	// ValidateCarousel); "boost" builds ONE ad from BoostPost (boost.go). Refused before any request
+	// ValidateCarousel); "boost" builds ONE ad from BoostPost or BoostInstagramMedia (boost.go). Refused before any request
 	// when not one of the three.
 	Format string
 	// BoostPost is the existing Page post a "boost" promotes (metaConfig.boostPost, #1136), as
 	// <page id>_<post id>. Refused with any other format (CheckBoost), and read before the first write
 	// (checkBoostPost).
 	BoostPost string
+	// BoostInstagramMedia is the existing Instagram post a "boost" promotes instead
+	// (metaConfig.boostInstagramMedia, #1202), a numeric IG Media id published by InstagramUserID.
+	// Refused beside BoostPost or with any other format (CheckBoost), and read before the first write
+	// (checkBoostInstagramMedia).
+	BoostInstagramMedia string
 	// DynamicCreative makes ONE ad of several images and texts (metaConfig.dynamicCreative, #1154) in
 	// place of Variants, in an ad set marked is_dynamic_creative. Refused before any request by
 	// NormalizeDynamicCreative's rules; nil changes nothing.
@@ -3126,6 +3131,8 @@ type CampaignResult struct {
 	Format string `json:",omitempty"`
 	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
 	BoostedPostID string `json:",omitempty"`
+	// BoostedInstagramMediaID is the existing Instagram post it was made to promote instead (#1202).
+	BoostedInstagramMediaID string `json:",omitempty"`
 	// DynamicCreative reports that the ad set was made for a dynamic creative (#1154). Meta takes one ad
 	// in it, which cannot be deleted or archived by itself. Set on a partial result too.
 	DynamicCreative bool `json:",omitempty"`
@@ -3651,6 +3658,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// The post a boost promotes is read here too (#1136), before the first write.
 	if err := c.checkBoostPost(ctx, in.BoostPost); err != nil {
+		return nil, err
+	}
+	if err := c.checkBoostInstagramMedia(ctx, in.BoostInstagramMedia, in.InstagramUserID); err != nil {
 		return nil, err
 	}
 	// A create that targets no whole country names its campaign after the parent countries.
@@ -4198,7 +4208,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			adCount, ads = 1, append(ads, *ad)
 		}
 		r := partialResult()
-		r.BidApplied, r.BoostedPostID = adSetCreated, in.BoostPost
+		r.BidApplied, r.BoostedPostID, r.BoostedInstagramMediaID = adSetCreated, in.BoostPost, in.BoostInstagramMedia
 		return r, nil
 	}
 	// A dynamic creative (#1154) is ONE ad too.

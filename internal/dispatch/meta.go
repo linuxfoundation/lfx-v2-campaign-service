@@ -92,12 +92,16 @@ type metaConfig struct {
 	// Format is the creative format (#550 gap 10): "" or "single" keeps one ad per variant;
 	// "carousel" builds one ad whose 2-10 cards are the variants. Refused while
 	// META_CAROUSEL_ENABLED is not "true" (checkMetaFormat). "boost" (#1136) builds one ad from
-	// BoostPost.
+	// BoostPost or BoostInstagramMedia.
 	Format string `json:"format"`
 	// BoostPost is the existing post of the connection's Page a "boost" promotes (#1136), as
 	// <page id>_<post id>. Refused without that format, and while META_BOOST_POST_ENABLED is not
 	// "true" (checkMetaBoost).
 	BoostPost string `json:"boostPost,omitempty"`
+	// BoostInstagramMedia is the existing Instagram post a "boost" promotes instead (#1202), a numeric
+	// id published by InstagramUserID. Refused without that format or beside BoostPost, and while
+	// META_BOOST_INSTAGRAM_ENABLED is not "true" (checkMetaBoost).
+	BoostInstagramMedia string `json:"boostInstagramMedia,omitempty"`
 	// DynamicCreative makes one ad from several images and texts (#1154), in place of Variants;
 	// meta.NormalizeDynamicCreative's rules. Refused while META_DYNAMIC_CREATIVE_ENABLED is not "true"
 	// (checkMetaDynamicCreative). Null or absent changes nothing.
@@ -1471,7 +1475,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// The creative format as the caller sent it (#550 gap 10); gated above.
 		Format: cfg.Format,
 		// The existing post a boost promotes; the client checks and reads it (#1136). Gated above.
-		BoostPost: cfg.BoostPost,
+		BoostPost:           cfg.BoostPost,
+		BoostInstagramMedia: cfg.BoostInstagramMedia,
 		// The dynamic creative with its stored images resolved; the client checks it again (#1154). Gated above.
 		DynamicCreative: dynamicCreative,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
@@ -2012,7 +2017,7 @@ func metaRunStatus(status string) (string, error) {
 //
 // Kept verbatim: Objective (refused by the client unless it names a known objective),
 // CallToAction, ConversionEvent, OptimizationGoal and Format (#550: refused unless allow-listed, so
-// only their casing can differ from what was sent), BoostPost (#1136: refused unless a numeric post id),
+// only their casing can differ from what was sent), BoostPost and BoostInstagramMedia (#1136, #1202: refused unless a numeric post id),
 // InstagramUserID and CustomConversionID (refused unless numeric), Variants[].ImageAssetID,
 // StoryImageAssetID and VideoAssetID (stored asset keys; the snapshot guard reads them),
 // numbers, flags and dates. ImageBytes, StoryImageBytes, VideoBytes and their MIME types are json:"-" and
@@ -2579,7 +2584,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
 // and since #550 the call-to-action, conversion event, custom conversion (#1139), optimization goal, lead form and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "customConversionId", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost", "boostInstagramMedia"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an
