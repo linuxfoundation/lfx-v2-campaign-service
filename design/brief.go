@@ -1266,6 +1266,10 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Minimum(0)
 		Example(310)
 	})
+	Attribute("thruplays", Int64, "Meta Ads only (#1201, while META_EXTENDED_METRICS_ENABLED is \"true\"): ThruPlays over the window (Insights video_thruplay_watched_actions), plays of the video to its end or for at least 15 seconds. ABSENT when Meta lists none, which also happens when the ads have no video, when its list is not a single count, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(1200)
+	})
 	// Reddit (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. Meta also sets reach and
 	// frequency (#987, META_EXTENDED_METRICS_ENABLED). All OPTIONAL and omitted from
 	// the pinned EMAIL-shaped object example below, which no Reddit response resembles.

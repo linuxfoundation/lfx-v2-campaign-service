@@ -22098,6 +22098,7 @@ func unmarshalCampaignMetricsResponseBodyToLfxv2campaignservicebriefsCampaignMet
 		Leads:                  v.Leads,
 		LeadFormOpens:          v.LeadFormOpens,
 		LandingPageViews:       v.LandingPageViews,
+		Thruplays:              v.Thruplays,
 		Reach:                  v.Reach,
 		Frequency:              v.Frequency,
 		EngagedClicks:          v.EngagedClicks,

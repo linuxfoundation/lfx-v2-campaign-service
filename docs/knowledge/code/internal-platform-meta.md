@@ -1978,12 +1978,15 @@ into `no_conversions` as for every channel. Any other Meta campaign stays
 Not verified live: no Meta call was made, and the action-type mapping is from the reference.
 
 **Extended read (#987).** `ReadCampaignMetrics` takes `MetricsOptions`; with `Extended` the same one request also asks for
-`reach`, `frequency` and `actions`. `extendedMetrics` fills `Reach`, `Frequency` (Meta's estimates),
+`reach`, `frequency`, `actions` and `video_thruplay_watched_actions`. `extendedMetrics` fills `Reach`, `Frequency` (Meta's estimates),
 `LandingPageViews` (`landing_page_view`; nil when not listed, which also happens without a pixel) and
 `OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
-does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery (an empty list, or a row without impressions) all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
+does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery (an empty list, or a row without impressions) all of them are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
 `META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose
 create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set), so
 never for a website leads or custom conversion campaign. The editable config
 snapshot is not used, so a campaign created before #987 reports no `Leads`.
-ThruPlay is not read: Meta's reference does not document the shape of its field.
+The same request asks for `video_thruplay_watched_actions` (#1201) into `ThruPlays`. Meta's reference types it as
+`list<AdsActionStats>`, like `actions`, but names no `action_type` for it, so `soleActionValue` reports only a list of
+exactly one readable entry. It is nil otherwise, also when Meta lists none, which happens for ads without a video.
+`cost_per_result` is not read: the shape of its `AdsInsightsResult` entries is not documented.
