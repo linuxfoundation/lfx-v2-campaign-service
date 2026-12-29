@@ -37,6 +37,7 @@ type boostServer struct {
 	replies map[string]reply
 	reqs    []string
 	bodies  []string
+	fields  map[string]string // the fields each GET asked for, by key
 }
 
 // boostReplies are a successful create's answers, by "METHOD last-path-segment".
@@ -54,7 +55,7 @@ func boostReplies() map[string]reply {
 
 func startBoostServer(t *testing.T, replies map[string]reply) (*boostServer, *Client) {
 	t.Helper()
-	s := &boostServer{t: t, replies: replies}
+	s := &boostServer{t: t, replies: replies, fields: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(srv.Close)
 	return s, biddingClient(srv.URL, 100)
@@ -69,6 +70,9 @@ func (s *boostServer) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reqs = append(s.reqs, key)
+	if r.Method == http.MethodGet {
+		s.fields[key] = r.URL.Query().Get("fields")
+	}
 	if r.Method == http.MethodPost {
 		s.bodies = append(s.bodies, string(body))
 	}
@@ -103,6 +107,17 @@ func (s *boostServer) count(key string) int {
 		}
 	}
 	return n
+}
+
+// asked fails the test unless the GET key asked for exactly want. The stub answers whatever is asked, so
+// a field no longer requested would otherwise go unnoticed.
+func (s *boostServer) asked(t *testing.T, key, want string) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if got := s.fields[key]; got != want {
+		t.Errorf("%s asked for %q, want %q", key, got, want)
+	}
 }
 
 func (s *boostServer) posts() int {

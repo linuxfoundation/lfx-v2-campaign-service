@@ -391,7 +391,11 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // caller of this create may already publish ads of any copy as that Page. The client refuses, before
 // anything is created, a post that is not published there, so naming one reaches only what is public.
 //
-// leadFormId, customConversionId, and pixelId where it is gated, count when they hold any value but
+// boostInstagramMedia (#1202) is gated. The client checks the post against instagramUserId, which the same
+// request sends, so nothing ties the post to the caller's project, and on the shared connection it could be
+// another foundation's.
+//
+// leadFormId, customConversionId, boostInstagramMedia, and pixelId where it is gated, count when they hold any value but
 // null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.
 //
 // Any non-empty list counts, whatever its entries hold, exactly as GoogleAdsMarketingOpsInputs
@@ -414,6 +418,7 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		LeadFormID         json.RawMessage `json:"leadFormId"`
 		PixelID            json.RawMessage `json:"pixelId"`
 		CustomConversionID json.RawMessage `json:"customConversionId"`
+		BoostInstagram     json.RawMessage `json:"boostInstagramMedia"`
 		Targeting          *struct {
 			CustomAudiences         []string `json:"customAudiences"`
 			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
@@ -442,6 +447,7 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		LeadFormID         string `json:"leadFormId"`
 		PixelID            string `json:"pixelId"`
 		CustomConversionID string `json:"customConversionId"`
+		BoostInstagram     string `json:"boostInstagramMedia"`
 	}
 	_ = json.Unmarshal(raw, &asDispatched)
 	var set []string
@@ -455,6 +461,9 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 	}
 	if metaIDSet(cfg.CustomConversionID, asDispatched.CustomConversionID) {
 		set = append(set, "customConversionId")
+	}
+	if metaIDSet(cfg.BoostInstagram, asDispatched.BoostInstagram) {
+		set = append(set, "boostInstagramMedia")
 	}
 	if cfg.Targeting != nil {
 		if len(cfg.Targeting.CustomAudiences) > 0 {

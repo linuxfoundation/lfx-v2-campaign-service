@@ -1558,7 +1558,8 @@ and `AdResult.CardImageHashes` / `CardVideoIDs` record it. See [Meta Carousel Ad
 request, `checkBoostPost` reads the post before the first write, and `ensureBoostAd` replaces the variant
 loop: one creative by `object_story_id` with `url_tags`, read back by `checkBoostCreative`, and one ad.
 In an ad set reused by name `findBoostAd` returns the ad already promoting the post, so none is added.
-`CampaignResult.Format` and `BoostedPostID` record it. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+`CampaignResult.Format` and `BoostedPostID` record it. `BoostInstagramMedia` (#1202) promotes an Instagram post the
+same way, read by `checkBoostInstagramMedia` and recorded as `BoostedInstagramMediaID`. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
 ## Dynamic creative (`dynamic_creative.go`, #1154)
 

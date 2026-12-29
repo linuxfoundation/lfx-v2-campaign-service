@@ -262,6 +262,7 @@ func TestCreateCampaign_DynamicCreativeRefusalsWriteNothing(t *testing.T) {
 func TestNormalizeDynamicCreative_OwnRules(t *testing.T) {
 	for want, edit := range map[string]func(*CampaignInput){
 		"cannot be combined with boostPost":               func(in *CampaignInput) { in.BoostPost = "1_2" },
+		"cannot be combined with boostInstagramMedia":     func(in *CampaignInput) { in.BoostInstagramMedia = "1" },
 		"needs the OFFSITE_CONVERSIONS optimization goal": func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
 	} {
 		in := dynamicInput()

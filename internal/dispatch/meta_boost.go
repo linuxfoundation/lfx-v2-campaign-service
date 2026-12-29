@@ -12,16 +12,20 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
-// checkMetaBoost reports whether cfg promotes an existing Page post (#1136), and refuses format "boost"
-// or a boostPost while META_BOOST_POST_ENABLED is not exactly "true" (read per call), and otherwise
-// what meta.CheckBoost refuses. Which Page the post belongs to and whether it can be promoted is the
-// client's to check, in the job.
+// checkMetaBoost reports whether cfg promotes an existing post, and refuses a boostInstagramMedia (#1202)
+// while META_BOOST_INSTAGRAM_ENABLED is not exactly "true", a boostPost, or format "boost" without a
+// boostInstagramMedia (#1136), while META_BOOST_POST_ENABLED is not (both read per call), and otherwise
+// what meta.CheckBoost refuses. Which Page or Instagram account the post belongs to and whether it can
+// be promoted is the client's to check, in the job.
 func checkMetaBoost(cfg metaConfig) (bool, error) {
 	boost := meta.IsBoostFormat(cfg.Format)
-	if !boost && cfg.BoostPost == "" {
+	if !boost && cfg.BoostPost == "" && cfg.BoostInstagramMedia == "" {
 		return false, nil
 	}
-	if os.Getenv(constants.EnvMetaBoostPostEnabled) != "true" {
+	if cfg.BoostInstagramMedia != "" && os.Getenv(constants.EnvMetaBoostInstagramEnabled) != "true" {
+		return boost, metaCreativeOptionDisabled("boostInstagramMedia", constants.EnvMetaBoostInstagramEnabled)
+	}
+	if (cfg.BoostPost != "" || cfg.BoostInstagramMedia == "") && os.Getenv(constants.EnvMetaBoostPostEnabled) != "true" {
 		field := "boostPost"
 		if boost {
 			field = `format "boost"`
@@ -33,7 +37,8 @@ func checkMetaBoost(cfg metaConfig) (bool, error) {
 		return boost, err
 	}
 	in := meta.CampaignInput{
-		Format: cfg.Format, BoostPost: cfg.BoostPost, Variants: cfg.Variants, Objective: cfg.Objective,
+		Format: cfg.Format, BoostPost: cfg.BoostPost, BoostInstagramMedia: cfg.BoostInstagramMedia,
+		InstagramUserID: cfg.InstagramUserID, Placements: metaPlacements(cfg), Variants: cfg.Variants, Objective: cfg.Objective,
 		LeadFormID: cfg.LeadFormID, CallToAction: cfg.CallToAction, ConversionEvent: cfg.ConversionEvent,
 		CustomConversionID: cfg.CustomConversionID, PixelID: cfg.PixelID, BidCap: plan.amount,
 	}

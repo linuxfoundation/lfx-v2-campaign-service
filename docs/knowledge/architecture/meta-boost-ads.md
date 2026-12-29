@@ -1,7 +1,7 @@
 ---
 type: "Architecture"
 title: "Meta Boost Ads"
-description: "Meta ads from an existing Page post (#1136), behind META_BOOST_POST_ENABLED: metaConfig.format boost with boostPost makes one paused campaign, ad set and ad whose creative names the post (object_story_id) with the create's UTM parameters as url_tags, after one read proves the connected Page published it, it is public and Meta can promote it."
+description: "Meta ads from an existing Page post (#1136), behind META_BOOST_POST_ENABLED: metaConfig.format boost with boostPost makes one paused campaign, ad set and ad whose creative names the post (object_story_id) with the create's UTM parameters as url_tags, after one read proves the connected Page published it, it is public and Meta can promote it; boostInstagramMedia (#1202), behind META_BOOST_INSTAGRAM_ENABLED, does the same for an Instagram post."
 tags:
   - meta
   - creative
@@ -75,7 +75,37 @@ needs nor judges the format. The ad preview works by ad id.
 caller may already publish ads of any copy as that Page. LinkedIn's `boostPost` is not gated either. On the
 shared LF Page this lets a project promote another foundation's public post.
 
-## Not live-verified (blocker for the flag)
+`boostInstagramMedia` needs `global_marketing_ops` (`MetaMarketingOpsInputs`), because its check is weaker: the post's owner is compared with
+`instagramUserId`, which comes from the same request, not with anything the connection records. It proves that the two
+ids agree, not that the account is this project's, so on the shared connection it could reach any foundation's Instagram
+posts that the token can read and Meta accepts. The account picker `list-meta-instagram-accounts` needs the same role.
+
+## Instagram posts (#1202)
+
+`metaConfig.boostInstagramMedia` (a numeric IG Media id) replaces `boostPost`, behind
+`META_BOOST_INSTAGRAM_ENABLED`, which does not need `META_BOOST_POST_ENABLED`. It needs `instagramUserId` and a
+placement on Instagram, and is refused beside `boostPost` (`checkBoostInstagramInput`). The rest of the refusal table,
+the names, reuse and the read-back are shared; `boostRef` carries which creative field names the post.
+
+`checkBoostInstagramMedia` reads `id,owner,media_product_type,boost_eligibility_info` before the first write. The create
+stops unless `owner` is `instagramUserId`, the product type is `FEED` or `REELS`, and `eligible_to_boost` is true. Meta's
+page does not show the shape of `boost_eligibility_info`; its two fields are from Meta's Business SDK. The reason for an
+ineligible post is Meta's text and is not reported.
+
+```
+POST /act_X/adcreatives  {name, object_id: <page>, instagram_user_id, source_instagram_media_id, url_tags,
+                           degrees_of_freedom_spec?, contextual_multi_ads?}
+```
+
+Not live-verified, and a blocker for its flag:
+
+- Whether the connection's token can read the post (Meta lists `instagram_basic` and `pages_read_engagement`), and
+  whether `owner` is returned to it: Meta returns it only when the app user created the post.
+- Whether `url_tags` apply to an Instagram post, and whether the creative reads them back.
+- Whether Meta refuses an Instagram account that is not linked to the ad account.
+- Whether Facebook placements accept such a creative, and which of the three objectives do.
+
+## Not live-verified (blocker for META_BOOST_POST_ENABLED)
 
 - Whether the connection's token can read these post fields, and whether `is_published` and
   `is_inline_created` tell an ad-only post from a published one.
