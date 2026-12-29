@@ -94,6 +94,12 @@ func TestMeta_WriteBudget_OnCampaign(t *testing.T) {
 		}
 		return out
 	}
+	// The ad set with the highest bid is gone, so its bid no longer counts.
+	gone := func(status string) map[string]metaAddAnswer {
+		out := capped("COST_CAP", "9999")
+		out["bid 903"] = metaAddAnswer{body: strings.Replace(out["bid 903"].body, `{`, `{"status":"`+status+`",`, 1)}
+		return out
+	}
 	for name, tc := range map[string]struct {
 		answers map[string]metaAddAnswer
 		change  model.BudgetChange
@@ -105,6 +111,9 @@ func TestMeta_WriteBudget_OnCampaign(t *testing.T) {
 		"lifetime":                 {answers: campaign(`"lifetime_budget":"9000",` + auto), change: model.BudgetChange{Type: model.BudgetLifetime}, write: `/555 {"lifetime_budget":"2500"}`},
 		"above every cost cap":     {answers: capped("COST_CAP", "2499"), write: `/555 {"daily_budget":"2500"}`},
 		"at one ad set's cost cap": {answers: capped("COST_CAP", "2500"), is: domain.ErrBudgetAmountRejected, want: "cost cap of 25.00"},
+		"over a deleted one's":     {answers: gone("DELETED"), write: `/555 {"daily_budget":"2500"}`},
+		"over an archived one's":   {answers: gone("ARCHIVED"), write: `/555 {"daily_budget":"2500"}`},
+		"under a paused one's":     {answers: gone("PAUSED"), is: domain.ErrBudgetAmountRejected},
 		"five times the bid cap":   {answers: capped("LOWEST_COST_WITH_BID_CAP", "500"), write: `/555 {"daily_budget":"2500"}`},
 		"under five times it":      {answers: capped("LOWEST_COST_WITH_BID_CAP", "501"), is: domain.ErrBudgetAmountRejected, want: "at least 5 times"},
 		"an ad set is named":       {answers: daily, change: model.BudgetChange{AdSetID: "902"}, is: domain.ErrMetaBudgetOnCampaign},
@@ -135,6 +144,43 @@ func TestMeta_WriteBudget_OnCampaign(t *testing.T) {
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), tc.want) || (tc.is != nil && !errors.Is(err, tc.is)) || len(a.writes()) != 0 {
+				t.Errorf("err = %v, writes %v", err, a.writes())
+			}
+		})
+	}
+}
+
+// The strategy and the budget a bid is checked against are the campaign's; the bid stays on the ad set.
+func TestMeta_WriteBid_BudgetOnCampaign(t *testing.T) {
+	const bidCap, clicks = `"bid_strategy":"LOWEST_COST_WITH_BID_CAP"`, `{"id":"901","campaign_id":"555","billing_event":"LINK_CLICKS","optimization_goal":"LINK_CLICKS","bid_amount":100`
+	const write = `/901 {"bid_amount":235}`
+	for name, tc := range map[string]struct {
+		campaign, adSet string
+		write           string
+		is              error
+	}{
+		"five times the bid":      {campaign: `"account_id":"777","daily_budget":"1175",` + bidCap, write: write},
+		"under five times it":     {campaign: `"account_id":"777","daily_budget":"1174",` + bidCap, is: domain.ErrBidAmountRejected},
+		"lifetime":                {campaign: `"account_id":"777","lifetime_budget":"300",` + bidCap, write: write},
+		"automatic bidding":       {campaign: `"account_id":"777","daily_budget":"9000","bid_strategy":"LOWEST_COST_WITHOUT_CAP"`, is: domain.ErrBidUnwritable},
+		"no strategy":             {campaign: `"account_id":"777","daily_budget":"9000"`, adSet: `,` + bidCap, is: domain.ErrBidUnwritable},
+		"unreadable budget":       {campaign: `"account_id":"777","daily_budget":"10.5",` + bidCap, is: domain.ErrBidUnwritable},
+		"another account":         {campaign: `"account_id":"778","daily_budget":"9000",` + bidCap, is: domain.ErrCampaignAccountMismatch},
+		"moved to ad set budgets": {campaign: `"account_id":"777"`, adSet: `,` + bidCap, write: write},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAdSetEditAPI(t, map[string]metaAddAnswer{
+				"settings 555": {body: `{"id":"555",` + tc.campaign + `}`}, "bid 901": {body: clicks + tc.adSet + `}`},
+			})
+			row := &model.Campaign{PlatformCampaignID: "555", Result: []byte(`{"AccountID":"act_777","CampaignID":"555","CampaignBudget":true,"AdSetID":"901"}`)}
+			err := a.d.WriteBid(context.Background(), "proj", model.ProviderMetaAds, row, model.BidChange{Amount: 2.35, Type: model.BidTypeCPC})
+			if tc.write != "" {
+				if err != nil || !slices.Equal(a.writes(), []string{tc.write}) {
+					t.Errorf("err = %v, writes %v", err, a.writes())
+				}
+				return
+			}
+			if !errors.Is(err, tc.is) || len(a.writes()) != 0 {
 				t.Errorf("err = %v, writes %v", err, a.writes())
 			}
 		})

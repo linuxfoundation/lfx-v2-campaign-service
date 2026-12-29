@@ -88,6 +88,26 @@ func (d *MetaDispatcher) writeMetaCampaignHeldBudget(ctx context.Context, client
 	return nil
 }
 
+// readMetaHeldBid reads the budget and bid strategy for a bid change. It is nil when the campaign no longer
+// holds a budget: it was moved to ad set budgets in Ads Manager, so the ad set reports the strategy.
+func readMetaHeldBid(ctx context.Context, client *meta.Client, id, account string) (*meta.CampaignBudgetState, error) {
+	held, err := client.GetCampaignBudget(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("write meta campaign bid: read campaign budget: %w", err)
+	}
+	if held.AccountID != account {
+		return nil, fmt.Errorf("write meta campaign bid: campaign %s is reported under ad account %q, not the account %s it was created under: %w",
+			id, held.AccountID, account, domain.ErrCampaignAccountMismatch)
+	}
+	if held.DailyMinor == nil && held.LifetimeMinor == nil && !held.AmountUnparseable {
+		return nil, nil
+	}
+	if _, _, reason := metaHeldBudget(*held); reason != "" {
+		return nil, fmt.Errorf("write meta campaign bid: campaign %s %s: %w", id, reason, domain.ErrBidUnwritable)
+	}
+	return held, nil
+}
+
 // metaHeldBudget is the one budget a campaign holds, in minor units, or why there is not exactly one.
 func metaHeldBudget(b meta.CampaignBudgetState) (typ model.BudgetType, minor int64, reason string) {
 	switch {

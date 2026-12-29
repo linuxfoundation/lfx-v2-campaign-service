@@ -50,6 +50,10 @@ func checkMetaBudgetAgainstBid(ctx context.Context, client *meta.Client, adSetID
 		return fmt.Errorf("write meta campaign budget: %w", err)
 	}
 	if campaignStrategy != "" {
+		// A deleted ad set spends none of the campaign's budget. A named one is Meta's to refuse.
+		if metaGone(bid.Status) {
+			return nil
+		}
 		bid.BidStrategy = campaignStrategy
 	}
 	// A field Meta left out is not proof that no rule applies. The create always sends all three.

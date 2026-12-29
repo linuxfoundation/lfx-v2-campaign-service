@@ -492,7 +492,7 @@ this write accepts.
   `MaxExactMinorUnits` is refused "too large to represent exactly", so nothing near the int64
   range is ever converted; the bid encoded is the exact product, not a rounded float); refusals are `ErrBidAmountInvalid` with a sentence (`BidAmountReason`); an unknown
   currency wraps `ErrAccountCurrencyUnresolvable`.
-- `GetAdSetBid(ctx, adSetID)` — `GET /{id}?fields=id,campaign_id,bid_strategy,billing_event,optimization_goal,bid_amount`;
+- `GetAdSetBid(ctx, adSetID)` — `GET /{id}?fields=id,campaign_id,status,bid_strategy,billing_event,optimization_goal,bid_amount`;
   a pure read; an answer for another ad set is an error; a non-numeric id is `ErrInvalidAdSetID`
   before any request; a non-integer `bid_amount` sets `BidAmountUnparseable`.
 - `UpdateAdSetBid(ctx, adSetID, minor)` — `POST /{id}` with `{"bid_amount": minor}` ONLY (never
@@ -812,7 +812,7 @@ review): the monitor reads it as currency unknown — budgets unconverted, no ad
 published `currency` withheld by `monitorPublishableCurrency`, which compares the insights code
 against this same validated read — rather than converting a USD account's budgets at JPY's offset
 (100x off). The ad-set read (`ListCampaignAdSets`) fails on it, as it does on no currency.
-`CreateCampaign` puts the budget on the AD SET, so a campaign this service created reports no
+`CreateCampaign` puts the budget on the AD SET unless `CampaignBudget` is set (#1205), so a campaign with ad set budgets reports no
 campaign-level budget and used to be `PacingUnknown` forever. When any admitted, non-failed
 campaign has neither a positive `daily_budget` nor `lifetime_budget`, `fetchAccountAdSetBudgets`
 makes ONE account-level paged read, `GET /{act}/adsets?fields=id,campaign_id,daily_budget,lifetime_budget,effective_status,start_time,end_time,updated_time,created_time&limit=500`
@@ -1651,7 +1651,7 @@ refuses no positive budget, and `AdSchedule`, `FrequencyCap` and `SpendCap`, whi
 campaign budget. It also refuses `ReconcileByName`: a reused campaign keeps the budget it has.
 
 `CampaignResult.CampaignBudget` marks the campaign, on a partial result too. The dispatcher picks the level of the budget
-edit (`GetCampaignBudget`, `UpdateCampaignBudget`) and of the settings readback (`CampaignSettings.Budget`) by it.
+edit (`GetCampaignBudget`, `UpdateCampaignBudget`), of the checks before a bid edit, and of the settings readback (`CampaignSettings.Budget`) by it.
 From Meta's docs only, not verified live.
 
 ## Audience targeting (`targeting.go`, #550)

@@ -33,6 +33,9 @@ import (
 // COST_CAP (#1038) or LOWEST_COST_WITH_MIN_ROAS (#1187), so its campaign is refused here until an operator moves the ad set to a
 // link-click bid cap in Ads Manager.
 //
+// A campaign created with campaignBudget (#1205) keeps its strategy with its budget, on the campaign, so
+// both are read there, and the bid is also checked against that budget.
+//
 // NOTHING IS MUTATED UNTIL EVERY GUARD HAS PASSED.
 func (d *MetaDispatcher) WriteBid(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, bid model.BidChange) error {
 	// PROVENANCE, FAILED CLOSED, BEFORE ANYTHING ELSE — WriteBudget's guard, for its reason.
@@ -99,6 +102,16 @@ func (d *MetaDispatcher) WriteBid(ctx context.Context, projectID string, platfor
 		return fmt.Errorf("write meta campaign bid: ad set %s recorded for campaign %s belongs to %s upstream: %w",
 			adSetID, campaign.PlatformCampaignID, reported, domain.ErrBidUnwritable)
 	}
+	// A campaign created with its budget on the campaign (#1205) holds the strategy there too.
+	var held *meta.CampaignBudgetState
+	if metaBudgetOnCampaign(campaign) {
+		if held, err = readMetaHeldBid(ctx, client, campaign.PlatformCampaignID, created); err != nil {
+			return err
+		}
+		if held != nil {
+			current.BidStrategy = held.BidStrategy
+		}
+	}
 	// GUARD 2 — A LINK-CLICK BID CAP ONLY.
 	if current.BidStrategy != meta.BidStrategyBidCap {
 		reported := current.BidStrategy
@@ -132,6 +145,11 @@ func (d *MetaDispatcher) WriteBid(ctx context.Context, projectID string, platfor
 			return metaBidAmountRejected(err)
 		}
 		return fmt.Errorf("write meta campaign bid: %w", err)
+	}
+
+	if held != nil && held.DailyMinor != nil && minor > *held.DailyMinor/meta.BidCapDailyBudgetMultiple {
+		reason := fmt.Sprintf("a link-click bid cap needs a daily budget of at least %d times the bid (Meta's minimum); raise the campaign's budget first or lower the bid", meta.BidCapDailyBudgetMultiple)
+		return &rejectedBidAmountError{reason: reason, err: fmt.Errorf("write meta campaign bid: %s: %w", reason, domain.ErrBidAmountRejected)}
 	}
 
 	// Every guard has passed; the first and only mutating call, classified.

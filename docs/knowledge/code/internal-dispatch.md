@@ -1830,7 +1830,8 @@ would explain the wrong thing.
 The exception is a campaign created with `metaConfig.campaignBudget` (#1205, `meta_campaign_budget.go`), which its result
 marks. `writeMetaCampaignHeldBudget` applies the same guards to the campaign: reported under the creating account, one
 readable budget, paced as asked. It refuses an `ad_set_id` (`domain.ErrMetaBudgetOnCampaign`) and checks the amount
-against every recorded ad set's bid, reading the strategy from the campaign.
+against every recorded ad set's bid, reading the strategy from the campaign. An ad set Meta reports `DELETED` or
+`ARCHIVED` is skipped: it spends nothing, and its old bid would block the change.
 
 Amounts are handled throughout in the **account currency's minor units**, resolved by
 `resolveCurrencyOffset` — extracted from `CreateCampaign` with its rules and error texts intact,
@@ -2166,7 +2167,9 @@ classified. Nothing is written until every guard has passed.
   cap is per optimization event and, billed on impressions, per 1,000 impressions, so only that
   pairing is a max cost per click; `CLICKS` billing (any click) is refused too. **A Meta
   campaign created without manual bidding is `LOWEST_COST_WITHOUT_CAP`, `COST_CAP` or `LOWEST_COST_WITH_MIN_ROAS` billed on
-  `IMPRESSIONS`**, so this leg refuses it until an operator moves the ad set to a link-click bid cap. The amount is
+  `IMPRESSIONS`**, so this leg refuses it until an operator moves the ad set to a link-click bid cap. For a campaign
+  created with `campaignBudget` (#1205) `readMetaHeldBid` reads the strategy and budget from the campaign, and a bid above
+  a fifth of its daily budget is `ErrBidAmountRejected`; one moved to ad set budgets since is read as any other. The amount is
   encoded AFTER the read by `ResolveBidMinorUnits` against the account's own currency (an
   unknown currency → `ErrBidUnwritable`; under one minor unit or over 1,000,000 →
   `ErrBidAmountRejected`); a missing account selection is `ErrAccountNotSelected` before any

@@ -843,16 +843,18 @@ type Service interface {
 	// CPC; Meta's LOWEST_COST_WITH_BID_CAP with billing_event AND
 	// optimization_goal both LINK_CLICKS (a Meta bid cap is per optimization event
 	// and, billed on impressions, per 1,000 impressions — so only that pairing is
-	// a max cost per click); X's MAX with pay_by LINK_CLICK; LinkedIn's costType
-	// CPC with optimizationTargetType NONE or ENHANCED_CONVERSION (its two
-	// manual-bidding modes). Under an automated or target strategy (Google
-	// TARGET_CPA, TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS,
-	// MAXIMIZE_CONVERSIONS, MAXIMIZE_CONVERSION_VALUE, TARGET_IMPRESSION_SHARE,
-	// MANUAL_CPM, MANUAL_CPV, or any portfolio strategy — Google offers no
-	// portfolio MANUAL_CPC, so a campaign on one never reports MANUAL_CPC and is
-	// refused by the same check; Microsoft MaxClicks, MaxConversions, TargetCpa,
-	// TargetRoas, MaxConversionValue, TargetImpressionShare, a portfolio strategy
-	// the read cannot name; Reddit BIDLESS, MAXIMIZE_VOLUME, TARGET_CPX; Meta
+	// a max cost per click; a campaign made with metaConfig.campaignBudget holds
+	// the strategy itself, and its daily budget must be at least 5 times the bid,
+	// 400); X's MAX with pay_by LINK_CLICK; LinkedIn's costType CPC with
+	// optimizationTargetType NONE or ENHANCED_CONVERSION (its two manual-bidding
+	// modes). Under an automated or target strategy (Google TARGET_CPA,
+	// TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS, MAXIMIZE_CONVERSIONS,
+	// MAXIMIZE_CONVERSION_VALUE, TARGET_IMPRESSION_SHARE, MANUAL_CPM, MANUAL_CPV,
+	// or any portfolio strategy — Google offers no portfolio MANUAL_CPC, so a
+	// campaign on one never reports MANUAL_CPC and is refused by the same check;
+	// Microsoft MaxClicks, MaxConversions, TargetCpa, TargetRoas,
+	// MaxConversionValue, TargetImpressionShare, a portfolio strategy the read
+	// cannot name; Reddit BIDLESS, MAXIMIZE_VOLUME, TARGET_CPX; Meta
 	// LOWEST_COST_WITHOUT_CAP, COST_CAP, LOWEST_COST_WITH_MIN_ROAS; X AUTO,
 	// TARGET; LinkedIn MAX_*, TARGET_COST_PER_*, CAP_COST_AND_*, or any CPM/CPV
 	// campaign) the platform would ignore it or, worse, the write would be read as

@@ -141,14 +141,18 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 func metaOpenAdSets(targets []*metaAdSetTarget) []*metaAdSetTarget {
 	var open []*metaAdSetTarget
 	for _, t := range targets {
-		if s := t.settings.AdSet.Status; s != nil {
-			if v := strings.ToUpper(strings.TrimSpace(*s)); v == "DELETED" || v == "ARCHIVED" {
-				continue
-			}
+		if s := t.settings.AdSet.Status; s != nil && metaGone(*s) {
+			continue
 		}
 		open = append(open, t)
 	}
 	return open
+}
+
+// metaGone reports a status Meta gives an object that can no longer run.
+func metaGone(status string) bool {
+	status = strings.ToUpper(strings.TrimSpace(status))
+	return status == "DELETED" || status == "ARCHIVED"
 }
 
 // checkMetaAdSetEnd reports whether the ad set already has newEnd, and otherwise applies the guards.

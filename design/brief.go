@@ -4180,7 +4180,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"something under a bid strategy that reads it — Google's MANUAL_CPC; Microsoft's EnhancedCpc or ManualCpc; Reddit's " +
 			"MANUAL_BIDDING with bid_type CPC; Meta's LOWEST_COST_WITH_BID_CAP with billing_event AND " +
 			"optimization_goal both LINK_CLICKS (a Meta bid cap is per optimization event and, billed on " +
-			"impressions, per 1,000 impressions — so only that pairing is a max cost per click); X's MAX " +
+			"impressions, per 1,000 impressions — so only that pairing is a max cost per click; a campaign made with " +
+			"metaConfig.campaignBudget holds the strategy itself, and its daily budget must be at least 5 times the bid, 400); X's MAX " +
 			"with pay_by LINK_CLICK; LinkedIn's costType CPC with optimizationTargetType NONE or " +
 			"ENHANCED_CONVERSION (its two manual-bidding modes). Under an automated or target strategy (Google " +
 			"TARGET_CPA, TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS, MAXIMIZE_CONVERSIONS, " +
