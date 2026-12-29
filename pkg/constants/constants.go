@@ -1312,6 +1312,11 @@ const (
 	// targeted city (#1048). Same rules as EnvMetaRegionTargetingEnabled.
 	EnvMetaLocationOptionsEnabled = "META_LOCATION_OPTIONS_ENABLED"
 
+	// EnvMetaGeoMarketTargetingEnabled opts a deployment IN to metaConfig.targeting.geoMarkets (#1181),
+	// US metro areas (Comscore Markets) added to the targeting, confirmed with one delivery estimate
+	// before anything is created. Same rules as EnvMetaRegionTargetingEnabled.
+	EnvMetaGeoMarketTargetingEnabled = "META_GEO_MARKET_TARGETING_ENABLED"
+
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
 	// and hours, in the ad account's time zone, sent as the ad set's adset_schedule with pacing_type
 	// day_parting; lifetime budgets only. Only the exact value "true" enables it; anything else

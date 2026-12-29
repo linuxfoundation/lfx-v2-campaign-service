@@ -1514,6 +1514,16 @@ app:
     META_LOCATION_OPTIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.targeting.geoMarkets (#1181): US
+    # metro areas (Comscore Market keys) added to the targeting. The keys are
+    # confirmed with one read-only delivery estimate before anything is
+    # created. Refused beside the US as a country or a US region, city or
+    # postal code. Same rules as META_REGION_TARGETING_ENABLED. Off by default
+    # until the payload is verified against a live ad account. Any value other
+    # than "true" is treated as off.
+    META_GEO_MARKET_TARGETING_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting.behaviors and
     # metaConfig.targeting.workPositions (#550): detailed targeting ids sent in
     # the ad set's flexible_spec beside the interests, each validated with

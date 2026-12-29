@@ -319,6 +319,10 @@ rules as `META_LOCALE_TARGETING_ENABLED`.
 `excludedCities` (places left out of it), each looked up before anything is created, and `cityRadius`
 (#1048, the distance around every targeted city).
 
+`META_GEO_MARKET_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#1181), for
+`metaConfig.targeting.geoMarkets` (US metro areas added to the targeting, confirmed with one delivery
+estimate before anything is created).
+
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated
 with Meta's ad account targeting validation read before anything is created), with the same rules

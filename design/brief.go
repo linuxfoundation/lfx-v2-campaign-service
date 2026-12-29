@@ -3681,11 +3681,11 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +
 			"targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, " +
 			"targeting.workPositions, targeting.userOs, targeting.zips, targeting.excludedRegions, " +
-			"targeting.excludedCities, targeting.cityRadius or targeting.narrow needs META_LOCALE_TARGETING_ENABLED, " +
+			"targeting.excludedCities, targeting.cityRadius, targeting.narrow or targeting.geoMarkets needs META_LOCALE_TARGETING_ENABLED, " +
 			"META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, " +
 			"META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or META_LOCATION_OPTIONS_ENABLED (the last " +
 			"three lists, #1039, and cityRadius, #1048) or META_NARROW_TARGETING_ENABLED (narrow, #1052, beside the flags " +
-			"of the lists its groups name) instead, and any of those while " +
+			"of the lists its groups name) or META_GEO_MARKET_TARGETING_ENABLED (geoMarkets, #1181) instead, and any of those while " +
 			"its flag is not \"true\", or devicePlatforms [desktop] with the audienceNetwork placement or with only Instagram placements other than InstagramFeed, a userOs " +
 			"value outside Meta's documented user_os formats, a version of one OS family with the other family, " +
 			"userOs with devicePlatforms [desktop], or an OS version on the awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80 kilometers or " +
@@ -3694,7 +3694,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"Every targeting.regions, targeting.cities and targeting.zips key is looked up before anything is created; one whose " +
 			"country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA " +
 			"disclosures fails the job with nothing created, and so does an excludedRegions or excludedCities key " +
-			"outside every targeted place. " +
+			"outside every targeted place. targeting.geoMarkets (US metro areas, COMSCORE_MARKET keys) are confirmed with " +
+			"one delivery estimate before anything is created, and fail the job beside the US as a country or a US " +
+			"region, city or postal code. " +
 			"An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, " +
 			"with 400 \"invalid campaign config: <configKey>.bidding: ...\". " +
 			"Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks " +

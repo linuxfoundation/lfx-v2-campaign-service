@@ -90,8 +90,13 @@ func normalizeZips(zips []string) ([]string, error) {
 	return out, nil
 }
 
-// subCountryGeo reports whether t targets a region, a city or a postal code.
+// subCountryGeo reports whether t targets a region, a city, a postal code or a metro area.
 func (t *AudienceTargeting) subCountryGeo() bool {
+	return t.lookedUpGeo() || (t != nil && len(t.GeoMarkets) > 0)
+}
+
+// lookedUpGeo reports whether t targets a place the geo-location lookup answers for.
+func (t *AudienceTargeting) lookedUpGeo() bool {
 	return t != nil && (len(t.Regions) > 0 || len(t.Cities) > 0 || len(t.Zips) > 0)
 }
 
@@ -113,7 +118,21 @@ type geoLocationMeta struct {
 	CityID      graphID `json:"primary_city_id"`
 }
 
-// checkGeoLocations proves, before the first mutating call, that every region, city and postal code t targets is
+// checkGeoLocations proves every place t names smaller than a country: the ones Meta's lookup answers
+// for (lookUpGeoLocations), then the metro areas (checkGeoMarkets). It returns their parent countries
+// in first-seen order.
+func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, countries []string, dsaDisclosed bool) ([]string, error) {
+	parents, err := c.lookUpGeoLocations(ctx, t, countries, dsaDisclosed)
+	if err != nil || t == nil || len(t.GeoMarkets) == 0 {
+		return parents, err
+	}
+	if err := c.checkGeoMarkets(ctx, t, slices.Concat(countries, parents)); err != nil {
+		return nil, err
+	}
+	return append(parents, geoMarketCountry), nil
+}
+
+// lookUpGeoLocations proves, before the first mutating call, that every region, city and postal code t targets is
 // a location Meta knows, and that its parent country passes the same rules a country target does:
 // ISO, not sanctioned or otherwise ineligible (metaIneligibleCountries), not a regulated market
 // (regulatedCountries), not already targeted as a whole country (Meta refuses overlapping
@@ -124,8 +143,8 @@ type geoLocationMeta struct {
 // key left unanswered is an error; a location that breaks a rule is a refusal; either way nothing is
 // created. It returns the parent countries in first-seen order (the campaign name's region segment
 // uses them when no country is targeted).
-func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, countries []string, dsaDisclosed bool) ([]string, error) {
-	if !t.subCountryGeo() && !t.excludesGeo() {
+func (c *Client) lookUpGeoLocations(ctx context.Context, t *AudienceTargeting, countries []string, dsaDisclosed bool) ([]string, error) {
+	if !t.lookedUpGeo() && !t.excludesGeo() {
 		return nil, nil
 	}
 	q := "/search?type=adgeolocationmeta"
@@ -288,8 +307,8 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 }
 
 // adSetGeoLocations builds the ad set's `geo_locations`: the eligible countries (omitted when there
-// are none, which only a create that names smaller places reaches) plus t's regions, cities and
-// postal codes, each as a list of `{"key": …}`, a city with t's radius when it names one. t must be NormalizeAudienceTargeting's output.
+// are none, which only a create that names smaller places reaches) plus t's regions, cities, postal
+// codes and metro areas, each as a list of `{"key": …}`, a city with t's radius when it names one. t must be NormalizeAudienceTargeting's output.
 func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any {
 	geo := map[string]any{}
 	if len(countries) > 0 {
@@ -312,6 +331,9 @@ func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any 
 	}
 	if len(t.Zips) > 0 {
 		geo["zips"] = geoKeyRefs(t.Zips)
+	}
+	if len(t.GeoMarkets) > 0 {
+		geo["geo_markets"] = geoKeyRefs(t.GeoMarkets)
 	}
 	return geo
 }
@@ -355,6 +377,9 @@ func geoSummary(countries []string, t *AudienceTargeting) string {
 	}
 	if t != nil && len(t.Zips) > 0 {
 		parts = append(parts, fmt.Sprintf("%d postal code(s)", len(t.Zips)))
+	}
+	if t != nil && len(t.GeoMarkets) > 0 {
+		parts = append(parts, fmt.Sprintf("%d metro area(s)", len(t.GeoMarkets)))
 	}
 	if t.excludesGeo() {
 		parts = append(parts, fmt.Sprintf("except %d region(s) and %d city(ies)", len(t.ExcludedRegions), len(t.ExcludedCities)))

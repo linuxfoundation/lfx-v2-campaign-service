@@ -9213,9 +9213,9 @@ type MetaCustomAudienceResponseBody struct {
 // types.
 type MetaTargetingOptionResponseBody struct {
 	// The option id, exactly what metaConfig.targeting.interests, behaviors,
-	// workPositions, regions, cities or zips (per the type searched) takes; for
-	// locale, the key in decimal, which metaConfig.targeting.locales takes as an
-	// integer
+	// workPositions, regions, cities, zips or geoMarkets (per the type searched)
+	// takes; for locale, the key in decimal, which metaConfig.targeting.locales
+	// takes as an integer
 	ID string `form:"id" json:"id" xml:"id"`
 	// Meta's display name for the option. Not an identifier.
 	Name string `form:"name" json:"name" xml:"name"`
@@ -9237,8 +9237,8 @@ type MetaTargetingOptionResponseBody struct {
 	// Location answers only: region (metaConfig.targeting.regions) or city
 	// (metaConfig.targeting.cities)
 	LocationType *string `form:"location_type,omitempty" json:"location_type,omitempty" xml:"location_type,omitempty"`
-	// Location and postal_code answers only: the ISO country the place is in.
-	// Absent when Meta sent none.
+	// Location, postal_code and geo_market answers only: the ISO country the place
+	// is in. Absent when Meta sent none.
 	CountryCode *string `form:"country_code,omitempty" json:"country_code,omitempty" xml:"country_code,omitempty"`
 	// Location and postal_code answers only: the place's region name, for its
 	// label. Absent when Meta sent none.

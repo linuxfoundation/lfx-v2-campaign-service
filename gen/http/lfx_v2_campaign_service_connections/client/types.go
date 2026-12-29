@@ -9213,9 +9213,9 @@ type MetaCustomAudienceResponseBody struct {
 // types.
 type MetaTargetingOptionResponseBody struct {
 	// The option id, exactly what metaConfig.targeting.interests, behaviors,
-	// workPositions, regions, cities or zips (per the type searched) takes; for
-	// locale, the key in decimal, which metaConfig.targeting.locales takes as an
-	// integer
+	// workPositions, regions, cities, zips or geoMarkets (per the type searched)
+	// takes; for locale, the key in decimal, which metaConfig.targeting.locales
+	// takes as an integer
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Meta's display name for the option. Not an identifier.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
@@ -9237,8 +9237,8 @@ type MetaTargetingOptionResponseBody struct {
 	// Location answers only: region (metaConfig.targeting.regions) or city
 	// (metaConfig.targeting.cities)
 	LocationType *string `form:"location_type,omitempty" json:"location_type,omitempty" xml:"location_type,omitempty"`
-	// Location and postal_code answers only: the ISO country the place is in.
-	// Absent when Meta sent none.
+	// Location, postal_code and geo_market answers only: the ISO country the place
+	// is in. Absent when Meta sent none.
 	CountryCode *string `form:"country_code,omitempty" json:"country_code,omitempty" xml:"country_code,omitempty"`
 	// Location and postal_code answers only: the place's region name, for its
 	// label. Absent when Meta sent none.
@@ -22400,8 +22400,8 @@ func ValidateSearchMetaTargetingOptionsResponseBody(body *SearchMetaTargetingOpt
 		err = goa.MergeErrors(err, goa.MissingFieldError("option_count", "body"))
 	}
 	if body.Type != nil {
-		if !(*body.Type == "interest" || *body.Type == "behavior" || *body.Type == "work_position" || *body.Type == "locale" || *body.Type == "location" || *body.Type == "postal_code") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"interest", "behavior", "work_position", "locale", "location", "postal_code"}))
+		if !(*body.Type == "interest" || *body.Type == "behavior" || *body.Type == "work_position" || *body.Type == "locale" || *body.Type == "location" || *body.Type == "postal_code" || *body.Type == "geo_market") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"interest", "behavior", "work_position", "locale", "location", "postal_code", "geo_market"}))
 		}
 	}
 	for _, e := range body.Options {
