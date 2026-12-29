@@ -8,6 +8,13 @@
 -- A row is written BEFORE the platform is called, so an action never happens unrecorded; its
 -- outcome is filled in afterwards. A row left at 'started' means the outcome was not recorded, not
 -- that nothing happened.
+--
+-- LIFECYCLE. A row names a person. It is kept because the ad accounts are shared and the actions spend
+-- money or concern people's data, so who acted must be answerable. It is deleted 365 days after the
+-- action (domain.PlatformActionRetention, an hourly sweep). Before that, a request from the person is
+-- answered with a SELECT by actor_username, and an erasure sets actor_username to '[erased]' and keeps
+-- the action. Both statements are in
+-- docs/knowledge/code/internal-infrastructure-postgres.md.
 CREATE TABLE IF NOT EXISTS platform_action_log (
     id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     -- TEXT, matching campaign_briefs.project_id: slugs as often as UUIDs.
@@ -29,5 +36,5 @@ CREATE TABLE IF NOT EXISTS platform_action_log (
     finished_at    TIMESTAMPTZ
 );
 
--- No further index: rows are written by id and read by an operator, and there is one per action a
--- person takes.
+-- For the retention sweep. No other index: there is one row per action a person takes, and an operator reads them.
+CREATE INDEX IF NOT EXISTS idx_platform_action_log_created_at ON platform_action_log (created_at);

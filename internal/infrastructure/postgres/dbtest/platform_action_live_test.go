@@ -6,6 +6,7 @@ package dbtest_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -64,5 +65,64 @@ func TestLivePlatformActionLog(t *testing.T) {
 	action.ActorUsername = ""
 	if _, err := repo.Begin(ctx, action); err == nil {
 		t.Error("a row with no username was stored")
+	}
+}
+
+// Only rows past the window are deleted, oldest first and at most limit of them; and the documented erasure statement
+// removes the person and keeps the action.
+func TestLivePlatformActionLog_RetentionAndErasure(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	repo := postgres.NewPlatformActionRepo(&postgres.Pool{Pool: pool})
+	user := dbtest.UniqueID(t, "u")
+	ids := map[string]string{}
+	// Older than any other row a shared test database may hold, so the limit reaches these first.
+	for name, days := range map[string]int{"oldest": 9002, "old": 9001, "kept": 364} {
+		id, err := repo.Begin(ctx, model.PlatformAction{ProjectID: "p", Platform: model.ProviderMetaAds, Action: name, ActorUsername: user})
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE platform_action_log SET created_at = now() - make_interval(days => $2) WHERE id = $1`, id, days); err != nil {
+			t.Fatalf("backdate: %v", err)
+		}
+		ids[name] = id
+	}
+	left := func() (out []string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, `SELECT action FROM platform_action_log WHERE actor_username = $1 ORDER BY created_at`, user)
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var a string
+			if err := rows.Scan(&a); err != nil {
+				t.Fatalf("scan: %v", err)
+			}
+			out = append(out, a)
+		}
+		return out
+	}
+	if n, err := repo.PrunePlatformActions(ctx, domain.PlatformActionRetention, 1); err != nil || n != 1 || !slices.Equal(left(), []string{"old", "kept"}) {
+		t.Fatalf("first pass deleted %d, %v; left %v", n, err, left())
+	}
+	if _, err := repo.PrunePlatformActions(ctx, domain.PlatformActionRetention, 1000); err != nil || !slices.Equal(left(), []string{"kept"}) {
+		t.Fatalf("second pass: %v; left %v", err, left())
+	}
+	for _, bad := range []struct {
+		window time.Duration
+		limit  int
+	}{{0, 1}, {time.Hour, 0}} {
+		if _, err := repo.PrunePlatformActions(ctx, bad.window, bad.limit); err == nil || len(left()) != 1 {
+			t.Errorf("%+v: %v; left %v", bad, err, left())
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE platform_action_log SET actor_username = '[erased]' WHERE actor_username = $1`, user); err != nil {
+		t.Fatalf("erase: %v", err)
+	}
+	var actor string
+	if err := pool.QueryRow(ctx, `SELECT actor_username FROM platform_action_log WHERE id = $1`, ids["kept"]).Scan(&actor); err != nil || actor != "[erased]" || len(left()) != 0 {
+		t.Errorf("after erasure: %q, %v; left %v", actor, err, left())
 	}
 }

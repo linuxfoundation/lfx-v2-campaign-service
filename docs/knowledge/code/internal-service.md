@@ -301,6 +301,9 @@ into the drain budget. Both run on every replica with no leader election.
   costs disk, never correctness — and the goroutine keeps running rather than exiting
   on the first transient error. See the postgres concept for why only terminal
   statuses are eligible and why they are an allow-list.
+- `StartPlatformActionRetentionSweeper` (hourly, #1209) deletes `platform_action_log` rows
+  older than `domain.PlatformActionRetention` (365 days, a constant), at most 1,000 a pass, on both
+  wiring paths. A failed pass is logged and tried again on the next tick.
 - `StartArchivedAssetRetentionSweeper` (hourly, #171) deletes the creative assets of
   briefs archived more than `domain.ArchivedBriefAssetRetention` (90 days, a constant)
   ago, through `domain.ArchivedCreativeAssetPruner`, which the container binds to

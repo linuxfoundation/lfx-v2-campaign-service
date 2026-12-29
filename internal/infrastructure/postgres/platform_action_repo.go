@@ -6,6 +6,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -19,7 +20,10 @@ type PlatformActionRepo struct {
 // NewPlatformActionRepo returns a PlatformActionRepo backed by pool.
 func NewPlatformActionRepo(pool *Pool) *PlatformActionRepo { return &PlatformActionRepo{db: pool} }
 
-var _ domain.PlatformActionRepository = (*PlatformActionRepo)(nil)
+var (
+	_ domain.PlatformActionRepository = (*PlatformActionRepo)(nil)
+	_ domain.PlatformActionPruner     = (*PlatformActionRepo)(nil)
+)
 
 // Begin implements domain.PlatformActionRepository.
 func (r *PlatformActionRepo) Begin(ctx context.Context, a model.PlatformAction) (string, error) {
@@ -47,4 +51,18 @@ func (r *PlatformActionRepo) Finish(ctx context.Context, id string, outcome mode
 		return fmt.Errorf("record platform action outcome: %w", domain.ErrNotFound)
 	}
 	return nil
+}
+
+// PrunePlatformActions implements domain.PlatformActionPruner. A row's age is its created_at, so one that never got an
+// outcome goes too.
+func (r *PlatformActionRepo) PrunePlatformActions(ctx context.Context, olderThan time.Duration, limit int) (int64, error) {
+	if olderThan <= 0 || limit <= 0 {
+		return 0, fmt.Errorf("prune platform actions: window %s and limit %d must be positive", olderThan, limit)
+	}
+	tag, err := r.db.Exec(ctx, `DELETE FROM platform_action_log WHERE id IN (
+		SELECT id FROM platform_action_log WHERE created_at < now() - $1::interval ORDER BY created_at LIMIT $2)`, olderThan, limit)
+	if err != nil {
+		return 0, fmt.Errorf("prune platform actions: %w", err)
+	}
+	return tag.RowsAffected(), nil
 }

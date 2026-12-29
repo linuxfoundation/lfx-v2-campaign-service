@@ -3024,3 +3024,12 @@ called, as `started`; `Finish` sets `done`, `failed` or `unconfirmed` once, and 
 `started` means the outcome was not recorded, not that nothing happened. Only the LFID username is stored, and a CHECK
 refuses an empty one. There is no foreign key, so a row outlives its campaign, and no route reads the table. Live test:
 `dbtest/platform_action_live_test.go`.
+
+**Retention and requests from a person.** The rows are kept because the ad accounts are shared and the actions spend
+money or concern people's data, so who acted must be answerable. `PrunePlatformActions` deletes a row 365 days after the
+action (`domain.PlatformActionRetention`), whatever its outcome, from the orchestrator's hourly
+`StartPlatformActionRetentionSweeper`. Before that, an operator answers a request with one of these:
+
+- access or export: `SELECT * FROM platform_action_log WHERE actor_username = '<lfid>' ORDER BY created_at`
+- erasure: `UPDATE platform_action_log SET actor_username = '[erased]' WHERE actor_username = '<lfid>'`, which keeps
+  the action and removes the person.

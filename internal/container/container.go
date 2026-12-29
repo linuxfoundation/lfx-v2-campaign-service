@@ -1060,6 +1060,11 @@ func startArchivedAssetRetention(orch *service.Orchestrator, pool *postgres.Pool
 	orch.StartArchivedAssetRetentionSweeper()
 }
 
+// startPlatformActionRetention starts the sweeper that deletes old platform_action_log rows (#1209), for both live paths.
+func startPlatformActionRetention(orch *service.Orchestrator, pool *postgres.Pool) {
+	orch.StartPlatformActionRetentionSweeper(postgres.NewPlatformActionRepo(pool))
+}
+
 // logMissingDispatchers warns about providers that have no adapter yet — those channels
 // record jobs that finish "failed" with "no dispatcher registered".
 //
@@ -1208,6 +1213,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// creative_assets is never pruned by any request: delete the assets of briefs archived
 	// longer than domain.ArchivedBriefAssetRetention (#171), on the same sweeper lifetime.
 	startArchivedAssetRetention(orch, pool)
+	startPlatformActionRetention(orch, pool)
 
 	// Drain the index outbox: rows co-committed with their resource whose publish never
 	// landed. Without this a dropped message is lost, and a terminal write (archiving a
@@ -1303,6 +1309,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			orch.SetJobRetention(cfg.CampaignJobRetention)
 			orch.StartJobRetentionSweeper()
 			startArchivedAssetRetention(orch, pool)
+			startPlatformActionRetention(orch, pool)
 
 			// Same relay as the fast path (see wireLiveBackends). Written under c.mu: this runs
 			// on the init goroutine while Close may be reading the field concurrently.
