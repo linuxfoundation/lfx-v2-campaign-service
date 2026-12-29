@@ -95,6 +95,7 @@ type Endpoints struct {
 	ForecastLinkedinAdsAudience             goa.Endpoint
 	EstimateMetaAdsAudience                 goa.Endpoint
 	CreateMetaAdsLeadForm                   goa.Endpoint
+	CreateMetaAdsCustomAudience             goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
 	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
@@ -210,6 +211,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
 		EstimateMetaAdsAudience:                 NewEstimateMetaAdsAudienceEndpoint(s, a.JWTAuth),
 		CreateMetaAdsLeadForm:                   NewCreateMetaAdsLeadFormEndpoint(s, a.JWTAuth),
+		CreateMetaAdsCustomAudience:             NewCreateMetaAdsCustomAudienceEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
@@ -323,6 +325,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
 	e.EstimateMetaAdsAudience = m(e.EstimateMetaAdsAudience)
 	e.CreateMetaAdsLeadForm = m(e.CreateMetaAdsLeadForm)
+	e.CreateMetaAdsCustomAudience = m(e.CreateMetaAdsCustomAudience)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
 	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
@@ -2216,6 +2219,30 @@ func NewCreateMetaAdsLeadFormEndpoint(s Service, authJWTFn security.AuthJWTFunc)
 			return nil, err
 		}
 		return s.CreateMetaAdsLeadForm(ctx, p)
+	}
+}
+
+// NewCreateMetaAdsCustomAudienceEndpoint returns an endpoint function that
+// calls the method "create-meta-ads-custom-audience" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateMetaAdsCustomAudienceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateMetaAdsCustomAudiencePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateMetaAdsCustomAudience(ctx, p)
 	}
 }
 

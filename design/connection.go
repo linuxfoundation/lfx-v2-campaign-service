@@ -2068,6 +2068,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	metaAdsAudienceEstimateMethod()
 	// The Meta Instant Form create (#1149) is declared in design/meta_lead_form_create.go.
 	metaAdsLeadFormCreateMethod()
+	// The Meta custom audience create (#1207) is declared in design/meta_custom_audience_create.go.
+	metaAdsCustomAudienceCreateMethod()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 

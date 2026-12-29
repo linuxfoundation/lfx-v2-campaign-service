@@ -1859,6 +1859,26 @@ be archived but never edited or deleted, so everything is checked first and the 
   80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
   2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
 
+## Custom audience create (`custom_audience_create.go`, #1207)
+
+`CreateCustomAudience(ctx, accountID, spec)` makes one audience with `POST /act_<id>/customaudiences`. From Meta's
+audience guides, never run live. No personal data is sent.
+
+- `NormalizeCustomAudienceSpec` is the pure rule set the service, dispatcher and client all run. `Kind` decides which
+  fields apply, and another kind's field is refused. `audienceSources` holds each rule-based kind's Meta source type,
+  longest retention (website 180 days, Page and Instagram 730, lead form 90) and events. Meta's guides also name 365
+  days for a website rule; 180 is what they give for the audience's retention and prefill. `page_liked` is left out: it
+  takes a retention of 0 and no other event.
+- `rule` and `lookalike_spec` are sent as JSON text, as Meta types them. A website filter is an `or` of `url`
+  `i_contains`; Meta documents no rule for every visitor, so the caller gives the site's domain. `prefill` is sent as
+  true, its default. `subtype` is sent for a lookalike only. The countries go in `location_spec`, which Graph v26.0 and
+  earlier need and v27.0 drops, so raising the client's version (v25.0) changes this call.
+- `checkAudienceSource` first reads a lookalike's origin (a custom audience of the account) or a lead form (on the
+  connection's Page, active or not). Something else's is a `PreflightRefusal`; a failed read is a
+  `CustomAudienceNotCreatedError`, which never unwraps, so it is not taken for an audience that may exist.
+- The POST is sent once and classified as the Instant Form create's is, with Meta's custom audience rate limit (80003)
+  read as unconfirmed. Meta's text is withheld from the errors.
+
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 
 `SearchTargeting(ctx, kind, query)` runs one Targeting Search for the metaConfig.targeting pickers:

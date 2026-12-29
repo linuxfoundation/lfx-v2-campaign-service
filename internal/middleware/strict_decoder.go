@@ -43,6 +43,9 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	// "requird" must not publish one without its consent text. A null anywhere is refused too: it
 	// would read as omitted, and a consent's "required": null as not required.
 	{suffix: "/meta-ads/lead-form-creations", noNulls: true},
+	// An audience (#1207): a misspelled or null field would read as omitted and be refused for the wrong
+	// reason, or make an audience other than the one asked for.
+	{suffix: "/meta-ads/custom-audience-creations", noNulls: true},
 }
 
 type strictBodyRoute struct {

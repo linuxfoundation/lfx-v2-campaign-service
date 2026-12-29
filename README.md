@@ -1190,6 +1190,17 @@ openssl rand -base64 32
   gateway (`marketing-ops-write-api`) and in the service. Only the exact value
   `true` enables it; anything else answers 400 before the body is read. Built
   from Meta's docs and never run live. The chart sets it to `"false"`.
+- `META_AUDIENCE_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta custom audience create
+  `POST /projects/{project_id}/meta-ads/custom-audience-creations` (#1207; Meta
+  `POST /act_{id}/customaudiences`): website visitors, people who engaged with
+  the connection's Page, an Instagram business account or an Instant Form, and
+  lookalikes, whose id then goes into `metaConfig.targeting.customAudiences`.
+  No personal data is sent. The create is never retried. Gated on
+  `global_marketing_ops` at the gateway (`marketing-ops-write-api`) and in the
+  service. Only the exact value `true` enables it; anything else answers 400
+  before the body is read. Built from Meta's docs and never run live. The chart
+  sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait

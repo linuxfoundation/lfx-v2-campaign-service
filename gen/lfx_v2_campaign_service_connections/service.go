@@ -801,6 +801,29 @@ type Service interface {
 	// codes. Built from Meta's documentation and never run live. Nothing is
 	// persisted in this service.
 	CreateMetaAdsLeadForm(context.Context, *CreateMetaAdsLeadFormPayload) (res *MetaAdsLeadFormCreated, err error)
+	// Make a Meta custom audience in the ad account a Meta create for this project
+	// uses (#1207), with Meta POST /act_{id}/customaudiences, so its id can go
+	// into metaConfig.targeting.customAudiences without opening Meta. `kind`
+	// decides the other fields, and one that does not apply is a 400. website:
+	// `pixel_id`, `url_contains` and `retention_days` (1-180). page: `event`
+	// (page_*) and `retention_days` (1-730), for the connection's Facebook Page.
+	// instagram: `instagram_user_id`, `event` (ig_*) and `retention_days` (1-730).
+	// lead_form: `lead_form_id` of a form on the connection's Page, active or not,
+	// `event` (lead_generation_*) and `retention_days` (1-90). lookalike:
+	// `origin_audience_id` of an audience in the same ad account, `countries` and
+	// `ratio_percent`, with an optional `starting_ratio_percent`. People who
+	// already matched are included. Meta fills the audience after the create, a
+	// lookalike within hours, and needs at least 100 people in a lookalike's
+	// origin. No personal data is sent. global_marketing_ops only: the shared LF
+	// ad account holds every foundation's pixels and audiences. Behind
+	// META_AUDIENCE_CREATE_ENABLED, a 400 unless exactly "true". Not idempotent
+	// and never retried: an unclear result is a 503 saying the audience may have
+	// been created; check list-meta-custom-audiences before trying again. A
+	// definite refusal by Meta is a 400 naming only Meta's status and codes; one
+	// cause is an ad account that has not accepted Meta's Custom Audience terms.
+	// Built from Meta's documentation and never run live. Nothing is persisted in
+	// this service.
+	CreateMetaAdsCustomAudience(context.Context, *CreateMetaAdsCustomAudiencePayload) (res *MetaAdsCustomAudienceCreated, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
 	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
@@ -1413,7 +1436,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [107]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [108]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-meta-ads-custom-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1918,6 +1941,50 @@ type CreateLinkedinAdsPayload struct {
 	ProjectID   string
 	Config      *LinkedinAdsConnectionConfig
 	Credentials *LinkedinAdsCredentials
+}
+
+// CreateMetaAdsCustomAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-custom-audience
+// method.
+type CreateMetaAdsCustomAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The audience's name in Meta: 1-200 characters after trimming (this service's
+	// cap)
+	Name string
+	// A note shown in Meta: up to 500 characters (this service's cap)
+	Description *string
+	// Who the audience holds
+	Kind string
+	// How many days someone stays in the audience after they last matched.
+	// Required for every kind but lookalike.
+	RetentionDays *int
+	// website: the Meta pixel on the site (see list-meta-pixels)
+	PixelID *string
+	// website: people who opened a page whose address contains any of these texts,
+	// ignoring case. 1-10 texts of 1-500 characters (this service's caps). For the
+	// whole site, give its domain.
+	URLContains []string
+	// page, instagram and lead_form: what the person did, as Meta names it.
+	// page_engaged and ig_business_profile_all are any interaction;
+	// lead_generation_dropoff opened the form without submitting it.
+	Event *string
+	// instagram: the Instagram business account (see list-meta-instagram-accounts)
+	InstagramUserID *string
+	// lead_form: the Instant Form (see list-meta-lead-forms)
+	LeadFormID *string
+	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
+	OriginAudienceID *string
+	// lookalike: 1-25 two-letter country codes to find people in (the number is
+	// this service's cap)
+	Countries []string
+	// lookalike: how much of those countries' population to take, closest first
+	RatioPercent *int
+	// lookalike: leave out the closest part up to this percentage, which must be
+	// below ratio_percent. Omit to start from the closest.
+	StartingRatioPercent *int
 }
 
 // CreateMetaAdsLeadFormPayload is the payload type of the
@@ -4100,6 +4167,20 @@ type MetaAdsCredentials struct {
 	AccessToken string
 	// Meta app secret
 	AppSecret string
+}
+
+// MetaAdsCustomAudienceCreated is the result type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-custom-audience
+// method.
+type MetaAdsCustomAudienceCreated struct {
+	// The Meta ad account the audience is in: the account a Meta create for this
+	// project uses
+	AccountID string
+	// The new audience's id, exactly what metaConfig.targeting.customAudiences and
+	// excludedCustomAudiences take
+	ID string
+	// The audience's name as sent, trimmed
+	Name string
 }
 
 type MetaAdsLeadFormConsent struct {

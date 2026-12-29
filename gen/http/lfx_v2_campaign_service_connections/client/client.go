@@ -334,6 +334,10 @@ type Client struct {
 	// create-meta-ads-lead-form endpoint.
 	CreateMetaAdsLeadFormDoer goahttp.Doer
 
+	// CreateMetaAdsCustomAudience Doer is the HTTP client used to make requests to
+	// the create-meta-ads-custom-audience endpoint.
+	CreateMetaAdsCustomAudienceDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -546,6 +550,7 @@ func NewClient(
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		EstimateMetaAdsAudienceDoer:                 doer,
 		CreateMetaAdsLeadFormDoer:                   doer,
+		CreateMetaAdsCustomAudienceDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2501,6 +2506,31 @@ func (c *Client) CreateMetaAdsLeadForm() goa.Endpoint {
 		resp, err := c.CreateMetaAdsLeadFormDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateMetaAdsCustomAudience returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-meta-ads-custom-audience server.
+func (c *Client) CreateMetaAdsCustomAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateMetaAdsCustomAudienceRequest(c.encoder)
+		decodeResponse = DecodeCreateMetaAdsCustomAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateMetaAdsCustomAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateMetaAdsCustomAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-custom-audience", err)
 		}
 		return decodeResponse(resp)
 	}
