@@ -102,6 +102,8 @@ type Server struct {
 	CreateMetaAdsCustomAudience             http.Handler
 	SendMetaAdsConversionEvents             http.Handler
 	SendRedditAdsConversionEvents           http.Handler
+	CreateRedditAdsCustomerList             http.Handler
+	ChangeRedditAdsCustomerList             http.Handler
 	CreateLinkedinAdsLeadForm               http.Handler
 	CreateLinkedinAdsConversionRule         http.Handler
 	GetMicrosoftAdsKeywords                 http.Handler
@@ -242,6 +244,8 @@ func New(
 			{"CreateMetaAdsCustomAudience", "POST", "/projects/{project_id}/meta-ads/custom-audience-creations"},
 			{"SendMetaAdsConversionEvents", "POST", "/projects/{project_id}/meta-ads/conversion-events"},
 			{"SendRedditAdsConversionEvents", "POST", "/projects/{project_id}/reddit-ads/conversion-events"},
+			{"CreateRedditAdsCustomerList", "POST", "/projects/{project_id}/reddit-ads/customer-lists"},
+			{"ChangeRedditAdsCustomerList", "POST", "/projects/{project_id}/reddit-ads/customer-list-changes"},
 			{"CreateLinkedinAdsLeadForm", "POST", "/projects/{project_id}/linkedin-ads/lead-form-drafts"},
 			{"CreateLinkedinAdsConversionRule", "POST", "/projects/{project_id}/linkedin-ads/conversion-rules"},
 			{"GetMicrosoftAdsKeywords", "GET", "/projects/{project_id}/microsoft-ads/keywords"},
@@ -353,6 +357,8 @@ func New(
 		CreateMetaAdsCustomAudience:             NewCreateMetaAdsCustomAudienceHandler(e.CreateMetaAdsCustomAudience, mux, decoder, encoder, errhandler, formatter),
 		SendMetaAdsConversionEvents:             NewSendMetaAdsConversionEventsHandler(e.SendMetaAdsConversionEvents, mux, decoder, encoder, errhandler, formatter),
 		SendRedditAdsConversionEvents:           NewSendRedditAdsConversionEventsHandler(e.SendRedditAdsConversionEvents, mux, decoder, encoder, errhandler, formatter),
+		CreateRedditAdsCustomerList:             NewCreateRedditAdsCustomerListHandler(e.CreateRedditAdsCustomerList, mux, decoder, encoder, errhandler, formatter),
+		ChangeRedditAdsCustomerList:             NewChangeRedditAdsCustomerListHandler(e.ChangeRedditAdsCustomerList, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormHandler(e.CreateLinkedinAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleHandler(e.CreateLinkedinAdsConversionRule, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsHandler(e.GetMicrosoftAdsKeywords, mux, decoder, encoder, errhandler, formatter),
@@ -471,6 +477,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.CreateMetaAdsCustomAudience = m(s.CreateMetaAdsCustomAudience)
 	s.SendMetaAdsConversionEvents = m(s.SendMetaAdsConversionEvents)
 	s.SendRedditAdsConversionEvents = m(s.SendRedditAdsConversionEvents)
+	s.CreateRedditAdsCustomerList = m(s.CreateRedditAdsCustomerList)
+	s.ChangeRedditAdsCustomerList = m(s.ChangeRedditAdsCustomerList)
 	s.CreateLinkedinAdsLeadForm = m(s.CreateLinkedinAdsLeadForm)
 	s.CreateLinkedinAdsConversionRule = m(s.CreateLinkedinAdsConversionRule)
 	s.GetMicrosoftAdsKeywords = m(s.GetMicrosoftAdsKeywords)
@@ -589,6 +597,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountCreateMetaAdsCustomAudienceHandler(mux, h.CreateMetaAdsCustomAudience)
 	MountSendMetaAdsConversionEventsHandler(mux, h.SendMetaAdsConversionEvents)
 	MountSendRedditAdsConversionEventsHandler(mux, h.SendRedditAdsConversionEvents)
+	MountCreateRedditAdsCustomerListHandler(mux, h.CreateRedditAdsCustomerList)
+	MountChangeRedditAdsCustomerListHandler(mux, h.ChangeRedditAdsCustomerList)
 	MountCreateLinkedinAdsLeadFormHandler(mux, h.CreateLinkedinAdsLeadForm)
 	MountCreateLinkedinAdsConversionRuleHandler(mux, h.CreateLinkedinAdsConversionRule)
 	MountGetMicrosoftAdsKeywordsHandler(mux, h.GetMicrosoftAdsKeywords)
@@ -5079,6 +5089,116 @@ func NewSendRedditAdsConversionEventsHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "send-reddit-ads-conversion-events")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCreateRedditAdsCustomerListHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint.
+func MountCreateRedditAdsCustomerListHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/reddit-ads/customer-lists", f)
+}
+
+// NewCreateRedditAdsCustomerListHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint.
+func NewCreateRedditAdsCustomerListHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCreateRedditAdsCustomerListRequest(mux, decoder)
+		encodeResponse = EncodeCreateRedditAdsCustomerListResponse(encoder)
+		encodeError    = EncodeCreateRedditAdsCustomerListError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "create-reddit-ads-customer-list")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountChangeRedditAdsCustomerListHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint.
+func MountChangeRedditAdsCustomerListHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/reddit-ads/customer-list-changes", f)
+}
+
+// NewChangeRedditAdsCustomerListHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint.
+func NewChangeRedditAdsCustomerListHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeChangeRedditAdsCustomerListRequest(mux, decoder)
+		encodeResponse = EncodeChangeRedditAdsCustomerListResponse(encoder)
+		encodeError    = EncodeChangeRedditAdsCustomerListError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "change-reddit-ads-customer-list")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

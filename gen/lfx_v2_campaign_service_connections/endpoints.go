@@ -98,6 +98,8 @@ type Endpoints struct {
 	CreateMetaAdsCustomAudience             goa.Endpoint
 	SendMetaAdsConversionEvents             goa.Endpoint
 	SendRedditAdsConversionEvents           goa.Endpoint
+	CreateRedditAdsCustomerList             goa.Endpoint
+	ChangeRedditAdsCustomerList             goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
 	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
@@ -216,6 +218,8 @@ func NewEndpoints(s Service) *Endpoints {
 		CreateMetaAdsCustomAudience:             NewCreateMetaAdsCustomAudienceEndpoint(s, a.JWTAuth),
 		SendMetaAdsConversionEvents:             NewSendMetaAdsConversionEventsEndpoint(s, a.JWTAuth),
 		SendRedditAdsConversionEvents:           NewSendRedditAdsConversionEventsEndpoint(s, a.JWTAuth),
+		CreateRedditAdsCustomerList:             NewCreateRedditAdsCustomerListEndpoint(s, a.JWTAuth),
+		ChangeRedditAdsCustomerList:             NewChangeRedditAdsCustomerListEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
@@ -332,6 +336,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.CreateMetaAdsCustomAudience = m(e.CreateMetaAdsCustomAudience)
 	e.SendMetaAdsConversionEvents = m(e.SendMetaAdsConversionEvents)
 	e.SendRedditAdsConversionEvents = m(e.SendRedditAdsConversionEvents)
+	e.CreateRedditAdsCustomerList = m(e.CreateRedditAdsCustomerList)
+	e.ChangeRedditAdsCustomerList = m(e.ChangeRedditAdsCustomerList)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
 	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
@@ -2297,6 +2303,54 @@ func NewSendRedditAdsConversionEventsEndpoint(s Service, authJWTFn security.Auth
 			return nil, err
 		}
 		return s.SendRedditAdsConversionEvents(ctx, p)
+	}
+}
+
+// NewCreateRedditAdsCustomerListEndpoint returns an endpoint function that
+// calls the method "create-reddit-ads-customer-list" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateRedditAdsCustomerListEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateRedditAdsCustomerListPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateRedditAdsCustomerList(ctx, p)
+	}
+}
+
+// NewChangeRedditAdsCustomerListEndpoint returns an endpoint function that
+// calls the method "change-reddit-ads-customer-list" of service
+// "lfx-v2-campaign-service-connections".
+func NewChangeRedditAdsCustomerListEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ChangeRedditAdsCustomerListPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ChangeRedditAdsCustomerList(ctx, p)
 	}
 }
 

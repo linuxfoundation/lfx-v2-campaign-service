@@ -519,6 +519,17 @@ func (d upstreamCapableDispatcher) SendRedditConversionEvents(context.Context, s
 	return &model.RedditConversionEventsSent{Sent: 1}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateRedditCustomerList(context.Context, string, model.Provider, string) (*model.RedditRetargetingAudience, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditRetargetingAudience{ID: "1"}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ChangeRedditCustomerList(context.Context, string, model.Provider, reddit.CustomerListChange) (string, bool, error) {
+	return "t2_a", true, d.err
+}
+
 func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1419,6 +1430,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opSendRedditConversionEvents,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.SendRedditConversionEvents(ctx, "p1", platform, reddit.ConversionEventsSpec{})
+				return err
+			},
+		},
+		{
+			name: "create reddit customer list",
+			op:   opCreateRedditCustomerList,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateRedditCustomerList(ctx, "p1", platform, "KubeCon")
+				return err
+			},
+		},
+		{
+			name: "change reddit customer list",
+			op:   opChangeRedditCustomerList,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeRedditCustomerList(ctx, "p1", platform, reddit.CustomerListChange{})
 				return err
 			},
 		},

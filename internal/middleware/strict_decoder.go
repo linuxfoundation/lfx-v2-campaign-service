@@ -48,15 +48,22 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	{suffix: "/meta-ads/custom-audience-creations", noNulls: true},
 	// Conversion events (#1211): a plain "email" must be refused, not dropped, so the caller learns that this
 	// route takes hashes only; a null limited_data_use must not read as not asked for.
-	{suffix: "/meta-ads/conversion-events", noNulls: true},
+	{suffix: "/meta-ads/conversion-events", noNulls: true, maxItems: 200 * (1 + 3*5)}, // 200 events, each with 3 lists of up to 5 hashes
 	// Reddit conversion events (#1213), for the same reasons.
-	{suffix: "/reddit-ads/conversion-events", noNulls: true},
+	{suffix: "/reddit-ads/conversion-events", noNulls: true, maxItems: 200},
+	// Reddit customer lists (#1214), so a plain email under another name is refused, not dropped.
+	{suffix: "/reddit-ads/customer-lists", noNulls: true},
+	{suffix: "/reddit-ads/customer-list-changes", noNulls: true, maxItems: 2500},
 }
 
 type strictBodyRoute struct {
 	suffix      string
 	nonNullKeys []string
 	noNulls     bool // refuse an explicit null anywhere in the body
+	// maxItems, when set, refuses a body whose lists hold more items in total than the design's limits allow, before Goa's
+	// validation. Goa validates every item of a list it already found too long and copies all earlier errors for each
+	// bad one, so a few MiB of bad items would hold a CPU for hours, before the caller is authenticated.
+	maxItems int
 }
 
 // ConnectionRequestDecoder is goahttp.RequestDecoder, except for the strictBodyRouteSuffixes
@@ -68,7 +75,7 @@ func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
 	if r.Method == http.MethodPost {
 		for _, route := range strictBodyRouteSuffixes {
 			if strings.HasSuffix(r.URL.Path, route.suffix) {
-				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys, noNulls: route.noNulls}
+				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys, noNulls: route.noNulls, maxItems: route.maxItems}
 			}
 		}
 	}
@@ -81,10 +88,14 @@ type strictJSONDecoder struct {
 	body        io.Reader
 	nonNullKeys []string
 	noNulls     bool
+	maxItems    int
 }
 
 // errBodyShape answers any body that is not one JSON object of the documented keys and types.
 var errBodyShape = errors.New("request body must be one JSON object with only the documented keys, each once and of its documented type")
+
+// errTooManyItems answers lists over the route's maxItems.
+var errTooManyItems = errors.New("the lists in the request body hold more items than this route takes")
 
 func (d strictJSONDecoder) Decode(v any) error {
 	if d.body == nil {
@@ -103,6 +114,9 @@ func (d strictJSONDecoder) Decode(v any) error {
 	// {"location_facet":"profileLocations","location_facet":null} would hide which one counts.
 	if identityjson.Check(raw) != nil || hasNullKey(raw, d.nonNullKeys) || d.noNulls && hasNull(raw) {
 		return errBodyShape
+	}
+	if d.maxItems > 0 && hasMoreItems(raw, d.maxItems) {
+		return errTooManyItems
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -127,6 +141,33 @@ func hasNull(raw []byte) bool {
 		}
 		if tok == nil {
 			return true
+		}
+	}
+}
+
+// hasMoreItems reports whether the lists in raw hold more than limit items in total, at any depth. A malformed body is
+// left to the decode.
+func hasMoreItems(raw []byte, limit int) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var inList []bool // per open container
+	items := 0
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		delim, isDelim := tok.(json.Delim)
+		if isDelim && (delim == ']' || delim == '}') {
+			inList = inList[:len(inList)-1]
+			continue
+		}
+		if n := len(inList); n > 0 && inList[n-1] {
+			if items++; items > limit {
+				return true
+			}
+		}
+		if isDelim {
+			inList = append(inList, delim == '[')
 		}
 	}
 }

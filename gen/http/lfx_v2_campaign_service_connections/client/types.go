@@ -328,6 +328,33 @@ type SendRedditAdsConversionEventsRequestBody struct {
 	Events []*RedditAdsConversionEventRequestBody `form:"events" json:"events" xml:"events"`
 }
 
+// CreateRedditAdsCustomerListRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP request body.
+type CreateRedditAdsCustomerListRequestBody struct {
+	// The list's name, 3-100 characters after trimming (Reddit's minimum, this
+	// service's maximum). No control characters, and no @: a name must not hold an
+	// email address.
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// ChangeRedditAdsCustomerListRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP request body.
+type ChangeRedditAdsCustomerListRequestBody struct {
+	// The customer list to change (see list-reddit-ads-custom-audiences, type
+	// CUSTOMER_LIST)
+	AudienceID string `form:"audience_id" json:"audience_id" xml:"audience_id"`
+	// ADD puts the people on the list, REMOVE takes them off
+	Action string `form:"action" json:"action" xml:"action"`
+	// Must be true for ADD: every person agreed to their data being sent to Reddit
+	// for advertising, or the law does not require it. Not needed for REMOVE.
+	ConsentConfirmed *bool `form:"consent_confirmed,omitempty" json:"consent_confirmed,omitempty" xml:"consent_confirmed,omitempty"`
+	// 1-2,500 different SHA-256 hashes (Reddit's limit), each 64 lower-case hex
+	// characters. Before hashing: trim and lower-case the email.
+	HashedEmails []string `form:"hashed_emails" json:"hashed_emails" xml:"hashed_emails"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1685,6 +1712,38 @@ type SendRedditAdsConversionEventsResponseBody struct {
 	// service can read. Fewer than events_sent means Reddit left some out; it does
 	// not say which here.
 	EventsProcessed *int `form:"events_processed,omitempty" json:"events_processed,omitempty" xml:"events_processed,omitempty"`
+}
+
+// CreateRedditAdsCustomerListResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body.
+type CreateRedditAdsCustomerListResponseBody struct {
+	// The Reddit ad account the list was created on: the account a Reddit create
+	// for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The new list's id, in the form audience_id, redditConfig.customAudienceIds
+	// and excludedCustomAudienceIds accept. Send it as-is.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The list's name as Reddit reported it, or as sent when Reddit echoed none
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Reddit's processing status, verbatim; absent when Reddit sent none. A list
+	// needs about 1,000 matched people before Reddit can use it.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body.
+type ChangeRedditAdsCustomerListResponseBody struct {
+	// The Reddit ad account the list is on
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The list that was changed
+	AudienceID *string `form:"audience_id,omitempty" json:"audience_id,omitempty" xml:"audience_id,omitempty"`
+	// What was done
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// How many hashes were sent. Reddit does not say how many it matched to a
+	// person; the size range in list-reddit-ads-custom-audiences shows that later.
+	HashesSent *int `form:"hashes_sent,omitempty" json:"hashes_sent,omitempty" xml:"hashes_sent,omitempty"`
 }
 
 // CreateLinkedinAdsLeadFormResponseBody is the type of the
@@ -7444,6 +7503,160 @@ type SendRedditAdsConversionEventsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// CreateRedditAdsCustomerListBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateRedditAdsCustomerListBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateRedditAdsCustomerListServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "Forbidden" error.
+type CreateRedditAdsCustomerListForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateRedditAdsCustomerListInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateRedditAdsCustomerListNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateRedditAdsCustomerListPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsCustomerListUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateRedditAdsCustomerListUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "BadRequest" error.
+type ChangeRedditAdsCustomerListBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ChangeRedditAdsCustomerListServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "Forbidden" error.
+type ChangeRedditAdsCustomerListForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ChangeRedditAdsCustomerListInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "NotFound" error.
+type ChangeRedditAdsCustomerListNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ChangeRedditAdsCustomerListPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ChangeRedditAdsCustomerListUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ChangeRedditAdsCustomerListUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -11980,6 +12193,36 @@ func NewSendRedditAdsConversionEventsRequestBody(p *lfxv2campaignserviceconnecti
 		}
 	} else {
 		body.Events = []*RedditAdsConversionEventRequestBody{}
+	}
+	return body
+}
+
+// NewCreateRedditAdsCustomerListRequestBody builds the HTTP request body from
+// the payload of the "create-reddit-ads-customer-list" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateRedditAdsCustomerListRequestBody(p *lfxv2campaignserviceconnections.CreateRedditAdsCustomerListPayload) *CreateRedditAdsCustomerListRequestBody {
+	body := &CreateRedditAdsCustomerListRequestBody{
+		Name: p.Name,
+	}
+	return body
+}
+
+// NewChangeRedditAdsCustomerListRequestBody builds the HTTP request body from
+// the payload of the "change-reddit-ads-customer-list" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewChangeRedditAdsCustomerListRequestBody(p *lfxv2campaignserviceconnections.ChangeRedditAdsCustomerListPayload) *ChangeRedditAdsCustomerListRequestBody {
+	body := &ChangeRedditAdsCustomerListRequestBody{
+		AudienceID:       p.AudienceID,
+		Action:           p.Action,
+		ConsentConfirmed: p.ConsentConfirmed,
+	}
+	if p.HashedEmails != nil {
+		body.HashedEmails = make([]string, len(p.HashedEmails))
+		for i, val := range p.HashedEmails {
+			body.HashedEmails[i] = val
+		}
+	} else {
+		body.HashedEmails = []string{}
 	}
 	return body
 }
@@ -19539,6 +19782,205 @@ func NewSendRedditAdsConversionEventsUnauthorized(body *SendRedditAdsConversionE
 	return v
 }
 
+// NewCreateRedditAdsCustomerListRedditAdsCustomerListCreated builds a
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-customer-list" endpoint result from a HTTP "Created"
+// response.
+func NewCreateRedditAdsCustomerListRedditAdsCustomerListCreated(body *CreateRedditAdsCustomerListResponseBody) *lfxv2campaignserviceconnections.RedditAdsCustomerList {
+	v := &lfxv2campaignserviceconnections.RedditAdsCustomerList{
+		AccountID: *body.AccountID,
+		ID:        *body.ID,
+		Name:      *body.Name,
+		Status:    body.Status,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListBadRequest builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint BadRequest error.
+func NewCreateRedditAdsCustomerListBadRequest(body *CreateRedditAdsCustomerListBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint ServiceUnavailable error.
+func NewCreateRedditAdsCustomerListServiceUnavailable(body *CreateRedditAdsCustomerListServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListForbidden builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint Forbidden error.
+func NewCreateRedditAdsCustomerListForbidden(body *CreateRedditAdsCustomerListForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListInternalServerError builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint InternalServerError error.
+func NewCreateRedditAdsCustomerListInternalServerError(body *CreateRedditAdsCustomerListInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListNotFound builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint NotFound error.
+func NewCreateRedditAdsCustomerListNotFound(body *CreateRedditAdsCustomerListNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint PayloadTooLarge error.
+func NewCreateRedditAdsCustomerListPayloadTooLarge(body *CreateRedditAdsCustomerListPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsCustomerListUnauthorized builds a
+// lfx-v2-campaign-service-connections service create-reddit-ads-customer-list
+// endpoint Unauthorized error.
+func NewCreateRedditAdsCustomerListUnauthorized(body *CreateRedditAdsCustomerListUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListRedditAdsCustomerListChangedOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "change-reddit-ads-customer-list" endpoint result from a HTTP "OK" response.
+func NewChangeRedditAdsCustomerListRedditAdsCustomerListChangedOK(body *ChangeRedditAdsCustomerListResponseBody) *lfxv2campaignserviceconnections.RedditAdsCustomerListChanged {
+	v := &lfxv2campaignserviceconnections.RedditAdsCustomerListChanged{
+		AccountID:  *body.AccountID,
+		AudienceID: *body.AudienceID,
+		Action:     *body.Action,
+		HashesSent: *body.HashesSent,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListBadRequest builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint BadRequest error.
+func NewChangeRedditAdsCustomerListBadRequest(body *ChangeRedditAdsCustomerListBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint ServiceUnavailable error.
+func NewChangeRedditAdsCustomerListServiceUnavailable(body *ChangeRedditAdsCustomerListServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListForbidden builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint Forbidden error.
+func NewChangeRedditAdsCustomerListForbidden(body *ChangeRedditAdsCustomerListForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListInternalServerError builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint InternalServerError error.
+func NewChangeRedditAdsCustomerListInternalServerError(body *ChangeRedditAdsCustomerListInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListNotFound builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint NotFound error.
+func NewChangeRedditAdsCustomerListNotFound(body *ChangeRedditAdsCustomerListNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint PayloadTooLarge error.
+func NewChangeRedditAdsCustomerListPayloadTooLarge(body *ChangeRedditAdsCustomerListPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewChangeRedditAdsCustomerListUnauthorized builds a
+// lfx-v2-campaign-service-connections service change-reddit-ads-customer-list
+// endpoint Unauthorized error.
+func NewChangeRedditAdsCustomerListUnauthorized(body *ChangeRedditAdsCustomerListUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormLinkedinAdsLeadFormCreatedCreated builds a
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint result from a HTTP "Created"
@@ -23960,6 +24402,50 @@ func ValidateSendRedditAdsConversionEventsResponseBody(body *SendRedditAdsConver
 	}
 	if body.EventsSent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("events_sent", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListResponseBody runs the validations defined
+// on CreateRedditAdsCustomerListResponseBody
+func ValidateCreateRedditAdsCustomerListResponseBody(body *CreateRedditAdsCustomerListResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(*body.ID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *body.ID, utf8.RuneCountInString(*body.ID), 64, false))
+		}
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListResponseBody runs the validations defined
+// on ChangeRedditAdsCustomerListResponseBody
+func ValidateChangeRedditAdsCustomerListResponseBody(body *ChangeRedditAdsCustomerListResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.AudienceID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("audience_id", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.HashesSent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("hashes_sent", "body"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "ADD" || *body.Action == "REMOVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"ADD", "REMOVE"}))
+		}
 	}
 	return
 }
@@ -31126,6 +31612,178 @@ func ValidateSendRedditAdsConversionEventsPayloadTooLargeResponseBody(body *Send
 // ValidateSendRedditAdsConversionEventsUnauthorizedResponseBody runs the
 // validations defined on SendRedditAdsConversionEventsUnauthorizedResponseBody
 func ValidateSendRedditAdsConversionEventsUnauthorizedResponseBody(body *SendRedditAdsConversionEventsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListBadRequestResponseBody runs the
+// validations defined on CreateRedditAdsCustomerListBadRequestResponseBody
+func ValidateCreateRedditAdsCustomerListBadRequestResponseBody(body *CreateRedditAdsCustomerListBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListServiceUnavailableResponseBody runs the
+// validations defined on
+// CreateRedditAdsCustomerListServiceUnavailableResponseBody
+func ValidateCreateRedditAdsCustomerListServiceUnavailableResponseBody(body *CreateRedditAdsCustomerListServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListForbiddenResponseBody runs the
+// validations defined on CreateRedditAdsCustomerListForbiddenResponseBody
+func ValidateCreateRedditAdsCustomerListForbiddenResponseBody(body *CreateRedditAdsCustomerListForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListInternalServerErrorResponseBody runs the
+// validations defined on
+// CreateRedditAdsCustomerListInternalServerErrorResponseBody
+func ValidateCreateRedditAdsCustomerListInternalServerErrorResponseBody(body *CreateRedditAdsCustomerListInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListNotFoundResponseBody runs the validations
+// defined on CreateRedditAdsCustomerListNotFoundResponseBody
+func ValidateCreateRedditAdsCustomerListNotFoundResponseBody(body *CreateRedditAdsCustomerListNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListPayloadTooLargeResponseBody runs the
+// validations defined on CreateRedditAdsCustomerListPayloadTooLargeResponseBody
+func ValidateCreateRedditAdsCustomerListPayloadTooLargeResponseBody(body *CreateRedditAdsCustomerListPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsCustomerListUnauthorizedResponseBody runs the
+// validations defined on CreateRedditAdsCustomerListUnauthorizedResponseBody
+func ValidateCreateRedditAdsCustomerListUnauthorizedResponseBody(body *CreateRedditAdsCustomerListUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListBadRequestResponseBody runs the
+// validations defined on ChangeRedditAdsCustomerListBadRequestResponseBody
+func ValidateChangeRedditAdsCustomerListBadRequestResponseBody(body *ChangeRedditAdsCustomerListBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListServiceUnavailableResponseBody runs the
+// validations defined on
+// ChangeRedditAdsCustomerListServiceUnavailableResponseBody
+func ValidateChangeRedditAdsCustomerListServiceUnavailableResponseBody(body *ChangeRedditAdsCustomerListServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListForbiddenResponseBody runs the
+// validations defined on ChangeRedditAdsCustomerListForbiddenResponseBody
+func ValidateChangeRedditAdsCustomerListForbiddenResponseBody(body *ChangeRedditAdsCustomerListForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListInternalServerErrorResponseBody runs the
+// validations defined on
+// ChangeRedditAdsCustomerListInternalServerErrorResponseBody
+func ValidateChangeRedditAdsCustomerListInternalServerErrorResponseBody(body *ChangeRedditAdsCustomerListInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListNotFoundResponseBody runs the validations
+// defined on ChangeRedditAdsCustomerListNotFoundResponseBody
+func ValidateChangeRedditAdsCustomerListNotFoundResponseBody(body *ChangeRedditAdsCustomerListNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListPayloadTooLargeResponseBody runs the
+// validations defined on ChangeRedditAdsCustomerListPayloadTooLargeResponseBody
+func ValidateChangeRedditAdsCustomerListPayloadTooLargeResponseBody(body *ChangeRedditAdsCustomerListPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeRedditAdsCustomerListUnauthorizedResponseBody runs the
+// validations defined on ChangeRedditAdsCustomerListUnauthorizedResponseBody
+func ValidateChangeRedditAdsCustomerListUnauthorizedResponseBody(body *ChangeRedditAdsCustomerListUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

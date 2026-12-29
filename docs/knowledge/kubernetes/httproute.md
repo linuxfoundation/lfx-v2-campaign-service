@@ -134,8 +134,8 @@ routed project-nested family except `google-ads/conversion-actions`,
 `google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
 `linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `linkedin-ads/campaign-groups`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/custom-conversions`, `meta-ads/pages`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, which its
-`marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, `linkedin-ads/lead-form-drafts`, `linkedin-ads/conversion-rules`, `meta-ads/lead-form-creations`, `meta-ads/custom-audience-creations`, `meta-ads/conversion-events` and `reddit-ads/conversion-events`, which its
-`marketing-ops-write-api` rule covers (#947, #1067, #1073, #1149, #1207, #1211, #1213) (`linkedin-ads/targeting-entities`, #585, and
+`marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, `linkedin-ads/lead-form-drafts`, `linkedin-ads/conversion-rules`, `meta-ads/lead-form-creations`, `meta-ads/custom-audience-creations`, `meta-ads/conversion-events`, `reddit-ads/conversion-events`, `reddit-ads/customer-lists` and `reddit-ads/customer-list-changes`, which its
+`marketing-ops-write-api` rule covers (#947, #1067, #1073, #1149, #1207, #1211, #1213, #1214) (`linkedin-ads/targeting-entities`, #585, and
 `linkedin-ads/audience-forecast`, #985, share the
 `linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|adoptable-campaigns|create-account|targeting-entities|audience-forecast)` branch
 of the regex but are `project-api` paths); its

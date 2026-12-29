@@ -211,6 +211,11 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	// Sending Reddit conversion events (#1213) the same way.
 	connServer.SendRedditAdsConversionEvents = gateCreateRoute(service.RedditConversionEventsEnabled, service.RedditConversionEventsDisabledError,
 		connsvcsvr.EncodeSendRedditAdsConversionEventsError(nonEchoingResponseEncoder, nil), connServer.SendRedditAdsConversionEvents)
+	// Making and changing Reddit customer lists (#1214) the same way, behind one flag.
+	connServer.CreateRedditAdsCustomerList = gateCreateRoute(service.RedditCustomerListsEnabled, service.RedditCustomerListsDisabledError,
+		connsvcsvr.EncodeCreateRedditAdsCustomerListError(nonEchoingResponseEncoder, nil), connServer.CreateRedditAdsCustomerList)
+	connServer.ChangeRedditAdsCustomerList = gateCreateRoute(service.RedditCustomerListsEnabled, service.RedditCustomerListsDisabledError,
+		connsvcsvr.EncodeChangeRedditAdsCustomerListError(nonEchoingResponseEncoder, nil), connServer.ChangeRedditAdsCustomerList)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

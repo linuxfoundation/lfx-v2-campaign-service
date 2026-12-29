@@ -144,10 +144,11 @@ func (s *ConnectionService) SendRedditAdsConversionEvents(ctx context.Context, p
 // Reddit is unconfirmed, because some entries may have been taken, unless it refused the credential.
 func redditPartialWriteOutcome(err error) model.PlatformActionOutcome {
 	var notSent *reddit.ConversionEventsNotSentError
+	var notChanged *reddit.CustomerListNotChangedError
 	switch {
 	case err == nil:
 		return model.PlatformActionDone
-	case errors.As(err, &notSent):
+	case errors.As(err, &notSent), errors.As(err, &notChanged):
 		return model.PlatformActionFailed
 	case reddit.IsOutcomeUnconfirmed(err):
 		return model.PlatformActionUnconfirmed

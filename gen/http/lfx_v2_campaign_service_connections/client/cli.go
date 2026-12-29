@@ -3475,6 +3475,119 @@ func BuildSendRedditAdsConversionEventsPayload(lfxV2CampaignServiceConnectionsSe
 	return v, nil
 }
 
+// BuildCreateRedditAdsCustomerListPayload builds the payload for the
+// lfx-v2-campaign-service-connections create-reddit-ads-customer-list endpoint
+// from CLI flags.
+func BuildCreateRedditAdsCustomerListPayload(lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody *string, lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID *string, lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken *string) (*lfxv2campaignserviceconnections.CreateRedditAdsCustomerListPayload, error) {
+	var err error
+	var body CreateRedditAdsCustomerListRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"name\": \"KubeCon NA registrants\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.name", body.Name, "^[^@]*$"))
+		if utf8.RuneCountInString(body.Name) < 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 3, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateRedditAdsCustomerListBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateRedditAdsCustomerListPayload{
+		Name: body.Name,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildChangeRedditAdsCustomerListPayload builds the payload for the
+// lfx-v2-campaign-service-connections change-reddit-ads-customer-list endpoint
+// from CLI flags.
+func BuildChangeRedditAdsCustomerListPayload(lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody *string, lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID *string, lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken *string) (*lfxv2campaignserviceconnections.ChangeRedditAdsCustomerListPayload, error) {
+	var err error
+	var body ChangeRedditAdsCustomerListRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"action\": \"ADD\",\n      \"audience_id\": \"ca.129482487242828\",\n      \"consent_confirmed\": true,\n      \"hashed_emails\": [\n         \"f1904cf1a9d73a55fa5de0ac823c4403ded71afd4c3248d00bdcd0866552bb79\"\n      ],\n      \"project_id\": \"cncf\"\n   }'")
+		}
+		if body.HashedEmails == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("hashed_emails", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.audience_id", body.AudienceID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(body.AudienceID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.audience_id", body.AudienceID, utf8.RuneCountInString(body.AudienceID), 64, false))
+		}
+		if !(body.Action == "ADD" || body.Action == "REMOVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", body.Action, []any{"ADD", "REMOVE"}))
+		}
+		if len(body.HashedEmails) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_emails", body.HashedEmails, len(body.HashedEmails), 1, true))
+		}
+		if len(body.HashedEmails) > 2500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hashed_emails", body.HashedEmails, len(body.HashedEmails), 2500, false))
+		}
+		for _, e := range body.HashedEmails {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.hashed_emails[*]", e, "^[0-9a-f]{64}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsChangeRedditAdsCustomerListBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ChangeRedditAdsCustomerListPayload{
+		AudienceID:       body.AudienceID,
+		Action:           body.Action,
+		ConsentConfirmed: body.ConsentConfirmed,
+	}
+	if body.HashedEmails != nil {
+		v.HashedEmails = make([]string, len(body.HashedEmails))
+		for i, val := range body.HashedEmails {
+			v.HashedEmails[i] = val
+		}
+	} else {
+		v.HashedEmails = []string{}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

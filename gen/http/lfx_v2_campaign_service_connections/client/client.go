@@ -346,6 +346,14 @@ type Client struct {
 	// to the send-reddit-ads-conversion-events endpoint.
 	SendRedditAdsConversionEventsDoer goahttp.Doer
 
+	// CreateRedditAdsCustomerList Doer is the HTTP client used to make requests to
+	// the create-reddit-ads-customer-list endpoint.
+	CreateRedditAdsCustomerListDoer goahttp.Doer
+
+	// ChangeRedditAdsCustomerList Doer is the HTTP client used to make requests to
+	// the change-reddit-ads-customer-list endpoint.
+	ChangeRedditAdsCustomerListDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -561,6 +569,8 @@ func NewClient(
 		CreateMetaAdsCustomAudienceDoer:             doer,
 		SendMetaAdsConversionEventsDoer:             doer,
 		SendRedditAdsConversionEventsDoer:           doer,
+		CreateRedditAdsCustomerListDoer:             doer,
+		ChangeRedditAdsCustomerListDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2591,6 +2601,56 @@ func (c *Client) SendRedditAdsConversionEvents() goa.Endpoint {
 		resp, err := c.SendRedditAdsConversionEventsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-reddit-ads-conversion-events", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateRedditAdsCustomerList returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-reddit-ads-customer-list server.
+func (c *Client) CreateRedditAdsCustomerList() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateRedditAdsCustomerListRequest(c.encoder)
+		decodeResponse = DecodeCreateRedditAdsCustomerListResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateRedditAdsCustomerListRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateRedditAdsCustomerListDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-reddit-ads-customer-list", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeRedditAdsCustomerList returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// change-reddit-ads-customer-list server.
+func (c *Client) ChangeRedditAdsCustomerList() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeRedditAdsCustomerListRequest(c.encoder)
+		decodeResponse = DecodeChangeRedditAdsCustomerListResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeRedditAdsCustomerListRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeRedditAdsCustomerListDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "change-reddit-ads-customer-list", err)
 		}
 		return decodeResponse(resp)
 	}

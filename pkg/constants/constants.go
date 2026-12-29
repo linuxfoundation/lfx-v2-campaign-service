@@ -1361,6 +1361,14 @@ const (
 	// live. Needs a privacy review, and a Reddit connection with the adsconversions scope, before it is turned on.
 	EnvRedditConversionEventsEnabled = "REDDIT_CONVERSION_EVENTS_ENABLED"
 
+	// EnvRedditCustomerListsEnabled opts a deployment IN to Reddit customer list audiences (#1214): creating an empty
+	// one, POST /projects/{project_id}/reddit-ads/customer-lists, and adding or removing people, POST
+	// /projects/{project_id}/reddit-ads/customer-list-changes. A change sends the SHA-256 hashes of people's emails to
+	// Reddit. Only the exact value "true" enables both; unset or any other value answers 400 before the body is read,
+	// without contacting Reddit. Both routes are global_marketing_ops only, at the gateway and in the service. Built
+	// from Reddit's API description and never run live. Needs a privacy review before it is turned on.
+	EnvRedditCustomerListsEnabled = "REDDIT_CUSTOMER_LISTS_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is
