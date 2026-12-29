@@ -286,6 +286,7 @@ func (c *Client) createCarouselAd(ctx context.Context, in CampaignInput, adSetID
 	// The Advantage+ creative features and multi-advertiser ads (#831), for the media the cards carry.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, hasImage, hasVideo)
 	c.optOutCatalogProducts(creativeBody)
+	applyPartner(creativeBody, in)
 	var creativeResp createResponse
 	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {
 		return ad, err

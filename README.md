@@ -1312,6 +1312,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else fails closed, and a
   create carrying it is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_PARTNERSHIP_ADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.partnerPageId` and `partnerInstagramUserId` (#1224): every
+  creative of a Meta create names a partner beside the connection's Page. The
+  caller also needs `global_marketing_ops`, because Meta may ask the partner
+  for permission. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying either is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_STORY_IMAGE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.variants[].storyImageAssetId` and `storyImageUrl` (#1167): a
   second image of a single-image Meta variant, shown in Stories. It cannot be

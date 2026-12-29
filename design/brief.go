@@ -283,6 +283,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"(null counts as absent) are refused here with a 400, before any job exists. "+
 		"An absent instagramUserId is not refused, but Meta will not publish an Instagram placement without "+
 		"it. "+
+		"META PARTNER (#1224): metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an "+
+		"Instagram account id), either or both, name a partner on every ad beside the connection's Page. Both "+
+		"need global_marketing_ops on the project (403 without it; 503 when the role cannot be checked). Without "+
+		"the partner's permission Meta holds the ads pending and asks it. Refused with a 400 before any job exists: "+
+		"a value that is not a string of at most 20 digits, a partnerInstagramUserId equal to instagramUserId, either "+
+		"with format boost, or while META_PARTNERSHIP_ADS_ENABLED is not \"true\". The connection's own Page as "+
+		"partnerPageId fails the job with nothing created. "+
 		"LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each linkedInConfig.variants "+
 		"entry takes optional strings `name`, `callToAction` and `description`. `name` names the variant's "+
 		"creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted or "+

@@ -1545,6 +1545,17 @@ app:
     META_BOOST_INSTAGRAM_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.partnerPageId and
+    # partnerInstagramUserId (#1224): every creative of a Meta create names a
+    # partner beside the connection's Page. The create also needs
+    # global_marketing_ops. Off by default until the creative is verified
+    # against a live ad account: without the partner's permission Meta holds the
+    # ad pending and asks them. Set exactly "true" in lfx-v2-argocd. While off, a
+    # create carrying either is refused with a 400 before any job exists. Any
+    # value other than "true" is off.
+    META_PARTNERSHIP_ADS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.dynamicCreative (#1154): ONE Meta ad
     # carrying up to 10 images and 5 of each text, from which Meta picks the
     # combination, instead of metaConfig.variants. Off by default until the ad

@@ -395,7 +395,10 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // request sends, so nothing ties the post to the caller's project, and on the shared connection it could be
 // another foundation's.
 //
-// leadFormId, customConversionId, boostInstagramMedia, and pixelId where it is gated, count when they hold any value but
+// partnerPageId and partnerInstagramUserId (#1224) are gated: they put another organization's name on the ad,
+// and Meta may ask it for permission, in the name of the shared Page.
+//
+// leadFormId, customConversionId, boostInstagramMedia, the partner ids, and pixelId where it is gated, count when they hold any value but
 // null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.
 //
 // Any non-empty list counts, whatever its entries hold, exactly as GoogleAdsMarketingOpsInputs
@@ -419,6 +422,8 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		PixelID            json.RawMessage `json:"pixelId"`
 		CustomConversionID json.RawMessage `json:"customConversionId"`
 		BoostInstagram     json.RawMessage `json:"boostInstagramMedia"`
+		PartnerPage        json.RawMessage `json:"partnerPageId"`
+		PartnerInstagram   json.RawMessage `json:"partnerInstagramUserId"`
 		Targeting          *struct {
 			CustomAudiences         []string `json:"customAudiences"`
 			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
@@ -448,6 +453,8 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		PixelID            string `json:"pixelId"`
 		CustomConversionID string `json:"customConversionId"`
 		BoostInstagram     string `json:"boostInstagramMedia"`
+		PartnerPage        string `json:"partnerPageId"`
+		PartnerInstagram   string `json:"partnerInstagramUserId"`
 	}
 	_ = json.Unmarshal(raw, &asDispatched)
 	var set []string
@@ -464,6 +471,12 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 	}
 	if metaIDSet(cfg.BoostInstagram, asDispatched.BoostInstagram) {
 		set = append(set, "boostInstagramMedia")
+	}
+	if metaIDSet(cfg.PartnerPage, asDispatched.PartnerPage) {
+		set = append(set, "partnerPageId")
+	}
+	if metaIDSet(cfg.PartnerInstagram, asDispatched.PartnerInstagram) {
+		set = append(set, "partnerInstagramUserId")
 	}
 	if cfg.Targeting != nil {
 		if len(cfg.Targeting.CustomAudiences) > 0 {
@@ -500,7 +513,7 @@ func metaIDSet(raw json.RawMessage, dispatched string) bool {
 // metaMarketingOpsForbiddenMessage is the 403 sentence for the gated metaConfig fields, worded as
 // marketingOpsForbiddenMessage is for Google. Service-authored: it names service-derived inputs only.
 func metaMarketingOpsForbiddenMessage(fields []string) string {
-	return "metaConfig inputs that name a resource on the shared Meta ad account require " +
+	return "metaConfig inputs that name a resource on the shared Meta ad account, or a partner, require " +
 		"the global_marketing_ops role on this project: " + strings.Join(fields, ", ")
 }
 

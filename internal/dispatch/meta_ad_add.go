@@ -98,13 +98,17 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 		return nil, metaAdAddInvalid(domain.PreflightRefusalf("the brief's event name or registration URL cannot be read"))
 	}
 	settings, err := meta.NormalizeAdAddCampaign(meta.CampaignInput{
-		EventName:          bf.EventName,
-		EventSlug:          brief.EventSlug,
-		RegistrationURL:    bf.RegistrationURL,
-		HSToken:            bf.HSToken,
-		Objective:          snap.Objective,
-		Placements:         metaPlacements(snap),
-		InstagramUserID:    snap.InstagramUserID,
+		EventName:       bf.EventName,
+		EventSlug:       brief.EventSlug,
+		RegistrationURL: bf.RegistrationURL,
+		HSToken:         bf.HSToken,
+		Objective:       snap.Objective,
+		Placements:      metaPlacements(snap),
+		InstagramUserID: snap.InstagramUserID,
+
+		PartnerPageID:          snap.PartnerPageID,
+		PartnerInstagramUserID: snap.PartnerInstagramUserID,
+
 		LeadFormID:         snap.LeadFormID,
 		CallToAction:       snap.CallToAction,
 		CreativeEnrollment: metaCreativeEnrollment(snap),
@@ -260,7 +264,7 @@ func checkMetaAdAddGoal(campaign *model.Campaign, adSetID string, variant meta.A
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
 // a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a custom
-// conversion or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
+// conversion, a partner or a website leads setup other than the one the create's result records, or a creative setting whose deployment flag is
 // off now.
 //
 // update-campaign can replace the snapshot, so what the row's result also records (the format, the
@@ -295,6 +299,10 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	if strings.TrimSpace(result.CustomConversionID) != strings.TrimSpace(snap.CustomConversionID) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same custom conversion; add the ad in Meta Ads Manager", nil)
 	}
+	// The create checks global_marketing_ops for a partner; replacing the snapshot does not (#1224).
+	if strings.TrimSpace(snap.PartnerPageID) != result.PartnerPageID || strings.TrimSpace(snap.PartnerInstagramUserID) != result.PartnerInstagramUserID {
+		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result do not name the same partner; add the ad in Meta Ads Manager", nil)
+	}
 	// Meta reports OUTCOME_LEADS for a website leads campaign and for a lead form one, so the event or
 	// custom conversion the create recorded tells them apart (#1134, #1139).
 	website, form := meta.IsWebsiteLeads(snap.Objective, snap.ConversionEvent, snap.CustomConversionID), strings.TrimSpace(snap.LeadFormID) != ""
@@ -309,6 +317,7 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 		{strings.TrimSpace(snap.CallToAction) != "", "a chosen button", constants.EnvMetaCallToActionEnabled},
 		{strings.TrimSpace(snap.LeadFormID) != "", "a lead form", constants.EnvMetaLeadFormsEnabled},
 		{snap.AdvantageCreative, "Advantage+ creative", constants.EnvMetaAdvantageCreativeEnabled},
+		{strings.TrimSpace(snap.PartnerPageID+snap.PartnerInstagramUserID) != "", "a partner", constants.EnvMetaPartnershipAdsEnabled},
 	} {
 		if g.used && os.Getenv(g.env) != "true" {
 			return snap, metaAdAddUnfit(fmt.Sprintf("this campaign's ads use %s, which needs %s, and that is off on this deployment; add the ad in Meta Ads Manager, or ask an operator to enable it", g.what, g.env), nil)

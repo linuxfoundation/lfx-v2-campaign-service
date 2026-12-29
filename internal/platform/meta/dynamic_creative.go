@@ -255,6 +255,7 @@ func dynamicCreativeBody(in CampaignInput, pageID string, hashes []string) map[s
 		"asset_feed_spec":   feed,
 	}
 	applyCreativeEnrollment(body, in.CreativeEnrollment, true, false)
+	applyPartner(body, in)
 	return body
 }
 

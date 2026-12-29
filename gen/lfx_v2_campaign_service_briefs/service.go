@@ -3707,20 +3707,30 @@ type CampaignCreateInput struct {
 	// non-numeric instagramUserId, and any of the three with a non-string JSON
 	// type (null counts as absent) are refused here with a 400, before any job
 	// exists. An absent instagramUserId is not refused, but Meta will not publish
-	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
-	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
-	// strings `name`, `callToAction` and `description`. `name` names the variant's
-	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
-	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
-	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
-	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
-	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
-	// registration URL; omitted sends none. `description` is the article
-	// description, normalized like introText and cut to 300 characters; omitted
-	// sends an empty one. Refused with a 400 before any job exists: a value that
-	// is not a JSON string (null included), an unknown callToAction, two variants
-	// whose names match once normalized, and any callToAction while the deployment
-	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// an Instagram placement without it. META PARTNER (#1224):
+	// metaConfig.partnerPageId (a Facebook Page id) and partnerInstagramUserId (an
+	// Instagram account id), either or both, name a partner on every ad beside the
+	// connection's Page. Both need global_marketing_ops on the project (403
+	// without it; 503 when the role cannot be checked). Without the partner's
+	// permission Meta holds the ads pending and asks it. Refused with a 400 before
+	// any job exists: a value that is not a string of at most 20 digits, a
+	// partnerInstagramUserId equal to instagramUserId, either with format boost,
+	// or while META_PARTNERSHIP_ADS_ENABLED is not "true". The connection's own
+	// Page as partnerPageId fails the job with nothing created. LINKEDIN VARIANT
+	// NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
+	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed

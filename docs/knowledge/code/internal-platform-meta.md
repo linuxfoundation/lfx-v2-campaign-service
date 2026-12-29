@@ -1561,6 +1561,23 @@ In an ad set reused by name `findBoostAd` returns the ad already promoting the p
 `CampaignResult.Format` and `BoostedPostID` record it. `BoostInstagramMedia` (#1202) promotes an Instagram post the
 same way, read by `checkBoostInstagramMedia` and recorded as `BoostedInstagramMediaID`. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
+## Partnership ads (`partnership.go`, #1224)
+
+`CampaignInput.PartnerPageID` and `PartnerInstagramUserID` name a partner beside the connection's Page.
+`NormalizePartner` holds the rules (numeric, not the connection's own Page or the create's own Instagram account, not
+on a boost) and `applyPartner` puts `facebook_branded_content.sponsor_page_id` and
+`instagram_branded_content.sponsor_id` on variant, carousel and dynamic creatives. `CampaignResult` records both, and
+`partnerStep` says the ads may be held pending. `AddAd` sends the campaign's own partner: the dispatcher refuses a
+config snapshot whose partner is not the result's, because replacing a snapshot does not check the role.
+
+The fields need `global_marketing_ops` (`MetaMarketingOpsInputs`): they put another organization's name on the ad, and Meta
+may ask it for permission in the name of the shared Page.
+
+From Meta's partnership ads guides, read 2026-12-30, never run live. Open: whether our token holds
+`instagram_branded_content_ads_brand` and the other permissions the guide lists, and whether the creative is accepted
+without `standard_enhancements`, which the guide's example calls required and Meta withdrew in v22.0. The partner being
+the primary name, ad codes and boosting a partner's post are not built. The draft preview does not show the partner.
+
 ## Dynamic creative (`dynamic_creative.go`, #1154)
 
 `CampaignInput.DynamicCreative` (`metaConfig.dynamicCreative`) replaces the variants: one ad whose creative

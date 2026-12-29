@@ -324,6 +324,10 @@ before any job exists. See
 `META_BOOST_INSTAGRAM_ENABLED` is the same kind of gate, defaulting to `"false"` (#1202): it opts a cluster in to
 `boostInstagramMedia` with that format, an existing Instagram post, and does not need the flag above. The field also needs `global_marketing_ops`.
 
+`META_PARTNERSHIP_ADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1224): it opts a cluster in to
+`metaConfig.partnerPageId` and `partnerInstagramUserId`, a partner named on every creative. Both also need
+`global_marketing_ops`.
+
 `META_STORY_IMAGE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1167): it opts a cluster in to
 `metaConfig.variants[].storyImageAssetId` and `storyImageUrl`, a second image shown in Stories. Off, a create
 carrying either is refused with a 400 before any job exists. See
