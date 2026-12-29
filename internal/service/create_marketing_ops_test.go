@@ -288,6 +288,7 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		{"marketing ops may send a conversions pixel", []string{"meta-ads"}, metaConversionsPixel, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
 		{"a failed check on a conversions pixel is unavailable", []string{"meta-ads"}, metaConversionsPixel,
 			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
+		{"a boosted Instagram post is checked", []string{"meta-ads"}, map[string]any{"metaConfig": map[string]any{"format": "boost", "boostInstagramMedia": "17900"}}, &fakeMarketingOps{}, testActor, "403", 1, "boostInstagramMedia"},
 		{"a meta custom conversion is checked", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{}, testActor, "403", 1, "customConversionId"},
 		{"marketing ops may send a meta custom conversion", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
 		{"a failed check on a meta custom conversion is unavailable", []string{"meta-ads"}, metaCustomConversion,
@@ -538,6 +539,12 @@ func TestMetaMarketingOpsInputs_PublisherBlockLists(t *testing.T) {
 func TestMetaMarketingOpsInputs_BoostPostIsNotGated(t *testing.T) {
 	for cfg, want := range map[string]string{
 		`{"metaConfig":{"format":"boost","boostPost":"1_2"}}`:                                       "",
+		`{"metaConfig":{"format":"boost","boostInstagramMedia":"17900"}}`:                           "boostInstagramMedia",
+		`{"metaConfig":{"boostInstagramMedia":17900}}`:                                              "boostInstagramMedia",
+		`{"metaConfig":{"boostInstagramMedia":" "}}`:                                                "boostInstagramMedia",
+		`{"metaConfig":{"BoostInstagramMedia":"17900","boostInstagramMedia":null}}`:                 "boostInstagramMedia",
+		`{"metaConfig":{"boostInstagramMedia":null,"instagramUserId":"178"}}`:                       "",
+		`{"metaConfig":{"boostInstagramMedia":""}}`:                                                 "",
 		`{"metaConfig":{"format":"boost","boostPost":"1_2","targeting":{"customAudiences":["1"]}}}`: "targeting.customAudiences",
 	} {
 		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {

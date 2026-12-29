@@ -3626,7 +3626,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_BOOST_POST_ENABLED is not \"true\". The post is read before anything is created: one the connected " +
 			"Page did not publish, that is not public or not promotable, or that cannot be read fails the job with " +
 			"nothing created. Instead of boostPost it takes boostInstagramMedia (#1202), the numeric id of an existing " +
-			"Instagram post: a 400 beside boostPost, without instagramUserId (the account that published it), without a " +
+			"Instagram post, which needs global_marketing_ops (403 without it): a 400 beside boostPost, without instagramUserId (the account that published it), without a " +
 			"placement on Instagram, or while META_BOOST_INSTAGRAM_ENABLED, its own flag, is not \"true\". A post " +
 			"of another account, a story, or one Meta does not report as eligible to be boosted fails the job the same way. " +
 			"So is a metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the combination, in place of " +

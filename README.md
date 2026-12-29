@@ -1233,6 +1233,7 @@ openssl rand -base64 32
   IN to `metaConfig.boostInstagramMedia` with `format: "boost"` (#1202): one
   Meta ad that promotes an existing Instagram post of the account in
   `metaConfig.instagramUserId`. It does not need `META_BOOST_POST_ENABLED`.
+  The caller also needs `global_marketing_ops`.
   Only the exact value `true` enables it; anything else fails closed, and a
   create carrying it is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
