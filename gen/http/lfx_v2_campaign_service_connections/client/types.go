@@ -282,11 +282,7 @@ type CreateMetaAdsCustomAudienceRequestBody struct {
 	LeadFormID *string `form:"lead_form_id,omitempty" json:"lead_form_id,omitempty" xml:"lead_form_id,omitempty"`
 	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
 	OriginAudienceID *string `form:"origin_audience_id,omitempty" json:"origin_audience_id,omitempty" xml:"origin_audience_id,omitempty"`
-	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
-	// number is this service's cap). GB, not UK; a country this service never
-	// targets with Meta ads, such as CU or RU, is a 400.
-	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
-	// lookalike: how much of those countries' population to take, closest first
+	// lookalike: how much of a country's population to take, closest first
 	RatioPercent *int `form:"ratio_percent,omitempty" json:"ratio_percent,omitempty" xml:"ratio_percent,omitempty"`
 	// lookalike: leave out the closest part up to this percentage, which must be
 	// below ratio_percent. Omit to start from the closest.
@@ -12138,12 +12134,6 @@ func NewCreateMetaAdsCustomAudienceRequestBody(p *lfxv2campaignserviceconnection
 		body.URLContains = make([]string, len(p.URLContains))
 		for i, val := range p.URLContains {
 			body.URLContains[i] = val
-		}
-	}
-	if p.Countries != nil {
-		body.Countries = make([]string, len(p.Countries))
-		for i, val := range p.Countries {
-			body.Countries[i] = val
 		}
 	}
 	return body

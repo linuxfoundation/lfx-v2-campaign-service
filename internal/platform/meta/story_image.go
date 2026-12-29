@@ -44,7 +44,7 @@ const (
 // different ones, so a rule could miss one.
 var storyRulePositions = map[string][]string{
 	platformFacebook:  {"feed", positionRightColumn, "marketplace", "video_feeds", "search", positionStory, "notification"},
-	platformInstagram: {"stream", positionStory, "explore", "explore_home", "profile_feed", "ig_search"},
+	platformInstagram: {"stream", positionStory, "explore_home", "profile_feed", "ig_search"},
 }
 
 // storyImageObjectives are the objectives whose campaigns match one Meta lists for these rules by its

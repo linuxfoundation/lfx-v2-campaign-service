@@ -1859,6 +1859,22 @@ be archived but never edited or deleted, so everything is checked first and the 
   80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
   2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
 
+## Graph API version (`WithGraphV27`, #1223)
+
+The client calls v25.0 (`DefaultBaseURL`). Meta's Marketing API version history, read 2026-12-30, ends v25.0 on
+23 February 2027. `WithGraphV27`, set by the container and `verify-metrics` where `META_GRAPH_V27_ENABLED` is `"true"`,
+moves every call to v27.0. The reads compared on 2026-12-30 against the LF account (GET only) answered with the same
+fields on both versions. No write has been tried on v27.0. What the v26.0 and v27.0 changelogs change here:
+
+- **Instagram Explore feed.** From v26.0 a request naming the `explore` position is an error. `CheckPlacements` refuses
+  `InstagramExplore: true` on either version. Ad sets made before still report it (55 of 200 read), and a targeting
+  update sends the whole object back, so on v27.0 `CheckPlannedTargeting` takes it out (`dropExplore`). An ad set with
+  no other Instagram position is refused, since Meta reads an absent list as every position.
+- **Operating systems.** From v27.0, and later on every version, a Sales ad set naming `user_os` also reaches other
+  mobile devices unless `targeting_automation.individual_setting.device` is 0. `holdsUserOS` sends the 0 on either
+  version, except in a special ad category, where Meta does not offer the setting. An existing ad set keeps its own.
+- **Lookalikes** name no country, on either version (below).
+
 ## Custom audience create (`custom_audience_create.go`, #1207)
 
 `CreateCustomAudience(ctx, accountID, spec)` makes one audience with `POST /act_<id>/customaudiences`. From Meta's
@@ -1871,9 +1887,9 @@ audience guides, never run live. No personal data is sent.
   takes a retention of 0 and no other event.
 - `rule` and `lookalike_spec` are sent as JSON text, as Meta types them. A website filter is an `or` of `url`
   `i_contains`; Meta documents no rule for every visitor, so the caller gives the site's domain. `prefill` is sent as
-  true, its default. `subtype` is sent for a lookalike only. A lookalike country outside `iso3166Alpha2`, or in
-  `metaIneligibleCountries`, is refused rather than dropped. The countries go in `location_spec`, which Graph v26.0 and
-  earlier need and v27.0 drops, so raising the client's version (v25.0) changes this call.
+  true, its default. `subtype` is sent for a lookalike only. A lookalike
+  names no country: Meta has ignored `location_spec` since 1 September 2026 and v27.0 refuses it, so the ad set's own
+  locations decide (#1223).
 - `checkAudienceSource` first reads a lookalike's origin (a custom audience of the account) or a lead form (on the
   connection's Page, active or not). Something else's is a `PreflightRefusal`; a failed read is a
   `CustomAudienceNotCreatedError`, which never unwraps, so it is not taken for an audience that may exist.

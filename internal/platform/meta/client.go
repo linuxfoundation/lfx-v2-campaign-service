@@ -44,7 +44,10 @@ import (
 
 const (
 	// DefaultBaseURL is the Meta Graph API base URL (mirrors META_BASE_URL).
+	// Meta ends Marketing API v25.0 on 23 February 2027 (#1223); WithGraphV27 moves a client off it.
 	DefaultBaseURL = "https://graph.facebook.com/v25.0"
+	// graphV27BaseURL is the version WithGraphV27 calls.
+	graphV27BaseURL = "https://graph.facebook.com/v27.0"
 	// DefaultAdsManagerURL is the Meta Ads Manager base URL (mirrors META_ADS_MANAGER_URL).
 	DefaultAdsManagerURL = "https://adsmanager.facebook.com"
 	// DefaultRequestTimeout mirrors META_REQUEST_TIMEOUT_MS (30s).
@@ -304,6 +307,8 @@ type Client struct {
 	httpClient    *http.Client
 	baseURL       string
 	adsManagerURL string
+	// graphV27 is set by WithGraphV27: rules Meta applies from a later version than v25.0 follow it.
+	graphV27 bool
 	// timeNow is this client's clock: 429 backoff timing and, since the account-monitor
 	// endpoints landed, the production time_range window fetchAccountCampaignInsights
 	// builds for every insights query. Defaults to time.Now; tests override it to control
@@ -366,6 +371,11 @@ func WithHTTPClient(h *http.Client) Option {
 // WithBaseURL overrides the Graph API base URL (useful for tests).
 func WithBaseURL(u string) Option {
 	return func(c *Client) { c.baseURL = strings.TrimRight(u, "/") }
+}
+
+// WithGraphV27 makes every call on Graph API v27.0 (#1223).
+func WithGraphV27() Option {
+	return func(c *Client) { c.baseURL, c.graphV27 = graphV27BaseURL, true }
 }
 
 // WithAdsManagerURL overrides the Ads Manager base URL.
@@ -4000,7 +4010,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"billing_event":     "IMPRESSIONS",
 		"optimization_goal": optimizationGoal,
 		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
-		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety),
+		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety, holdsUserOS(in.Objective, adCategories)),
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
 		"end_time":          in.EndDate + adSetEndSuffix,
 	}

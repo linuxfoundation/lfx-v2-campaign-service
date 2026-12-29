@@ -2023,3 +2023,13 @@ func TestRegisterDispatchers_AcceptsNAT64Prefixes(t *testing.T) {
 		t.Fatal("no HubSpot dispatcher was registered without prefixes")
 	}
 }
+
+// Only the exact "true" moves Meta to Graph v27.0 (#1223).
+func TestMetaOptions_GraphV27(t *testing.T) {
+	for v, want := range map[string]int{"": 0, "TRUE": 0, "false": 0, "true": 1} {
+		t.Setenv(constants.EnvMetaGraphV27Enabled, v)
+		if got := len(metaOptions()); got != want {
+			t.Errorf("%q: %d options, want %d", v, got, want)
+		}
+	}
+}

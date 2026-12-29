@@ -1408,6 +1408,11 @@ const (
 	// it. It names no account resource.
 	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
 
+	// EnvMetaGraphV27Enabled moves every Meta call from Graph API v25.0 to v27.0 (#1223). Meta ends
+	// Marketing API v25.0 on 23 February 2027, so this must be on everywhere, or v27.0 the default, before
+	// then. Only the exact value "true" enables it. Read once at startup. It names no account resource.
+	EnvMetaGraphV27Enabled = "META_GRAPH_V27_ENABLED"
+
 	// EnvMetaMorePlacementsEnabled opts a deployment IN to the remaining manual placements of
 	// metaConfig.placements (#1145, meta.MorePlacements). Off, naming one, true or false, is refused
 	// with a 400 before any job exists. Only the exact value "true" enables it. It names no account

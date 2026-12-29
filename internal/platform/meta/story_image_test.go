@@ -179,7 +179,7 @@ func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 	var p Placement
 	p.Stories = boolp(true)
 	toggles := []**bool{&p.FacebookFeed, &p.InstagramFeed, &p.FacebookRightColumn, &p.FacebookMarketplace, &p.FacebookVideoFeeds,
-		&p.FacebookSearch, &p.FacebookNotification, &p.InstagramExplore, &p.InstagramExploreHome, &p.InstagramProfileFeed, &p.InstagramSearch}
+		&p.FacebookSearch, &p.FacebookNotification, &p.InstagramExploreHome, &p.InstagramProfileFeed, &p.InstagramSearch}
 	positions := func(spec map[string]any) []string {
 		var out []string
 		for _, platform := range spec["publisher_platforms"].([]string) {
@@ -235,7 +235,7 @@ func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 			}
 		}
 	}
-	if accepted < 1000 {
+	if accepted < 500 {
 		t.Errorf("only %d combinations were checked", accepted)
 	}
 }
@@ -257,7 +257,8 @@ func TestCheckStoryImages_EveryPlacement(t *testing.T) {
 	var fields []string
 	for _, typ := range []reflect.Type{reflect.TypeFor[Placement](), reflect.TypeFor[MorePlacements]()} {
 		for i := range typ.NumField() {
-			if typ.Field(i).Type == reflect.TypeFor[*bool]() {
+			// InstagramExplore is refused on its own (CheckPlacements).
+			if typ.Field(i).Type == reflect.TypeFor[*bool]() && typ.Field(i).Name != "InstagramExplore" {
 				fields = append(fields, typ.Field(i).Name)
 			}
 		}

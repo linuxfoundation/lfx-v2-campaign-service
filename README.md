@@ -1176,10 +1176,16 @@ openssl rand -base64 32
   Off, `advantagePlacements: true` is refused with a 400. Only the exact
   value `true` enables it. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_GRAPH_V27_ENABLED` (default unset, i.e. OFF) — moves every Meta call
+  from Graph API v25.0 to v27.0 (#1223). Meta ends Marketing API v25.0 on
+  23 February 2027, so it must be on in every environment, or v27.0 the
+  default, before then. Only the exact value `true` enables it, read once at
+  startup. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_MORE_PLACEMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the remaining manual placements of
   `metaConfig.placements` (#1145), such as `FacebookMarketplace`,
-  `InstagramExplore` and `ThreadsFeed`. Off, naming one, `true` or `false`,
+  `InstagramExploreHome` and `ThreadsFeed`. Off, naming one, `true` or `false`,
   is refused with a 400. Only the exact value `true` enables it. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment

@@ -811,12 +811,13 @@ type Service interface {
 	// instagram: `instagram_user_id`, `event` (ig_*) and `retention_days` (1-730).
 	// lead_form: `lead_form_id` of a form on the connection's Page, active or not,
 	// `event` (lead_generation_*) and `retention_days` (1-90). lookalike:
-	// `origin_audience_id` of an audience in the same ad account, `countries` and
-	// `ratio_percent`, with an optional `starting_ratio_percent`. People who
-	// already matched are included. Meta fills the audience after the create, a
-	// lookalike within hours, and needs at least 100 people in a lookalike's
-	// origin. No personal data is sent. global_marketing_ops only: the shared LF
-	// ad account holds every foundation's pixels and audiences. Behind
+	// `origin_audience_id` of an audience in the same ad account and
+	// `ratio_percent`, with an optional `starting_ratio_percent`; it names no
+	// country, as Meta finds the people in the locations of the ad set that uses
+	// it. People who already matched are included. Meta fills the audience after
+	// the create, a lookalike within hours, and needs at least 100 people in a
+	// lookalike's origin. No personal data is sent. global_marketing_ops only: the
+	// shared LF ad account holds every foundation's pixels and audiences. Behind
 	// META_AUDIENCE_CREATE_ENABLED, a 400 unless exactly "true". Not idempotent
 	// and never retried: an unclear result is a 503 saying the audience may have
 	// been created; check list-meta-custom-audiences before trying again. A
@@ -2069,11 +2070,7 @@ type CreateMetaAdsCustomAudiencePayload struct {
 	LeadFormID *string
 	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
 	OriginAudienceID *string
-	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
-	// number is this service's cap). GB, not UK; a country this service never
-	// targets with Meta ads, such as CU or RU, is a 400.
-	Countries []string
-	// lookalike: how much of those countries' population to take, closest first
+	// lookalike: how much of a country's population to take, closest first
 	RatioPercent *int
 	// lookalike: leave out the closest part up to this percentage, which must be
 	// below ratio_percent. Omit to start from the closest.

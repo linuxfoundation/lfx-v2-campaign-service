@@ -3633,7 +3633,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"placement on. Its FacebookRightColumn, FacebookMarketplace, FacebookVideoFeeds, FacebookSearch, " +
 			"FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed, FacebookNotification, InstagramExplore, " +
 			"InstagramExploreHome, InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed (#1145) " +
-			"are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not \"true\"; so is one true without the feed " +
+			"are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not \"true\"; so are InstagramExplore true, which Meta removed (#1223), and one true without the feed " +
 			"Meta needs beside it (ThreadsFeed needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and " +
 			"Notification need FacebookFeed; both feeds are on by default), FacebookRightColumn on awareness, " +
 			"engagement or a lead form, or as the only placement of a video ad, and FacebookInstreamVideo on conversions. " +

@@ -40,8 +40,8 @@ func metaAdsCustomAudienceCreateMethod() {
 			"page: `event` (page_*) and `retention_days` (1-730), for the connection's Facebook Page. " +
 			"instagram: `instagram_user_id`, `event` (ig_*) and `retention_days` (1-730). " +
 			"lead_form: `lead_form_id` of a form on the connection's Page, active or not, `event` (lead_generation_*) and `retention_days` (1-90). " +
-			"lookalike: `origin_audience_id` of an audience in the same ad account, `countries` and `ratio_percent`, with an optional " +
-			"`starting_ratio_percent`. People who already matched are included. Meta fills the audience after the create, a " +
+			"lookalike: `origin_audience_id` of an audience in the same ad account and `ratio_percent`, with an optional " +
+			"`starting_ratio_percent`; it names no country, as Meta finds the people in the locations of the ad set that uses it. People who already matched are included. Meta fills the audience after the create, a " +
 			"lookalike within hours, and needs at least 100 people in a lookalike's origin. No personal data is sent. " +
 			"global_marketing_ops only: the shared LF ad account holds every foundation's pixels and audiences. Behind " +
 			"META_AUDIENCE_CREATE_ENABLED, a 400 unless exactly \"true\". Not idempotent and never retried: an unclear result is a " +
@@ -78,11 +78,7 @@ func metaAdsCustomAudienceCreateMethod() {
 			Attribute("instagram_user_id", String, "instagram: the Instagram business account (see list-meta-instagram-accounts)", func() { Example("17841400000000000") })
 			Attribute("lead_form_id", String, "lead_form: the Instant Form (see list-meta-lead-forms)", func() { Example("1234567890123456") })
 			Attribute("origin_audience_id", String, "lookalike: the custom audience to resemble (see list-meta-custom-audiences)", func() { Example("23851234567890123") })
-			Attribute("countries", ArrayOf(String), "lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the number is this service's cap). GB, not UK; a country this service never targets with Meta ads, such as CU or RU, is a 400.", func() {
-				MaxLength(25)
-				Example([]string{"US", "CA"})
-			})
-			Attribute("ratio_percent", Int, "lookalike: how much of those countries' population to take, closest first", func() {
+			Attribute("ratio_percent", Int, "lookalike: how much of a country's population to take, closest first", func() {
 				Minimum(1)
 				Maximum(20)
 				Example(1)

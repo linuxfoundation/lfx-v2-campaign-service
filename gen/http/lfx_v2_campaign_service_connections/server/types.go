@@ -282,11 +282,7 @@ type CreateMetaAdsCustomAudienceRequestBody struct {
 	LeadFormID *string `form:"lead_form_id,omitempty" json:"lead_form_id,omitempty" xml:"lead_form_id,omitempty"`
 	// lookalike: the custom audience to resemble (see list-meta-custom-audiences)
 	OriginAudienceID *string `form:"origin_audience_id,omitempty" json:"origin_audience_id,omitempty" xml:"origin_audience_id,omitempty"`
-	// lookalike: 1-25 ISO 3166-1 alpha-2 country codes to find people in (the
-	// number is this service's cap). GB, not UK; a country this service never
-	// targets with Meta ads, such as CU or RU, is a 400.
-	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
-	// lookalike: how much of those countries' population to take, closest first
+	// lookalike: how much of a country's population to take, closest first
 	RatioPercent *int `form:"ratio_percent,omitempty" json:"ratio_percent,omitempty" xml:"ratio_percent,omitempty"`
 	// lookalike: leave out the closest part up to this percentage, which must be
 	// below ratio_percent. Omit to start from the closest.
@@ -22682,12 +22678,6 @@ func NewCreateMetaAdsCustomAudiencePayload(body *CreateMetaAdsCustomAudienceRequ
 			v.URLContains[i] = val
 		}
 	}
-	if body.Countries != nil {
-		v.Countries = make([]string, len(body.Countries))
-		for i, val := range body.Countries {
-			v.Countries[i] = val
-		}
-	}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 
@@ -23712,9 +23702,6 @@ func ValidateCreateMetaAdsCustomAudienceRequestBody(body *CreateMetaAdsCustomAud
 		if !(*body.Event == "page_engaged" || *body.Event == "page_visited" || *body.Event == "page_post_interaction" || *body.Event == "page_cta_clicked" || *body.Event == "page_messaged" || *body.Event == "page_or_post_save" || *body.Event == "ig_business_profile_all" || *body.Event == "ig_business_profile_visit" || *body.Event == "ig_business_profile_engaged" || *body.Event == "ig_user_messaged_business" || *body.Event == "ig_business_profile_ad_saved" || *body.Event == "lead_generation_opened" || *body.Event == "lead_generation_dropoff" || *body.Event == "lead_generation_submitted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.event", *body.Event, []any{"page_engaged", "page_visited", "page_post_interaction", "page_cta_clicked", "page_messaged", "page_or_post_save", "ig_business_profile_all", "ig_business_profile_visit", "ig_business_profile_engaged", "ig_user_messaged_business", "ig_business_profile_ad_saved", "lead_generation_opened", "lead_generation_dropoff", "lead_generation_submitted"}))
 		}
-	}
-	if len(body.Countries) > 25 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 25, false))
 	}
 	if body.RatioPercent != nil {
 		if *body.RatioPercent < 1 {

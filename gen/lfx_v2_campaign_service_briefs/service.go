@@ -336,43 +336,44 @@ type Service interface {
 	// FacebookNotification, InstagramExplore, InstagramExploreHome,
 	// InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed
 	// (#1145) are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not
-	// "true"; so is one true without the feed Meta needs beside it (ThreadsFeed
-	// needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and
-	// Notification need FacebookFeed; both feeds are on by default),
-	// FacebookRightColumn on awareness, engagement or a lead form, or as the only
-	// placement of a video ad, and FacebookInstreamVideo on conversions. So is a
-	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
-	// than leads, that is not a numeric id, with manual bidding, with a
-	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
-	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
-	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). A video variant or a carousel beside it (#1166) is a
-	// 400 while META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it
-	// takes only image cards, without a linkUrl. So is a metaConfig.format boost
-	// (#1136: one ad promoting boostPost, an existing post of the connection's
-	// Page as <page id>_<post id>) without a valid boostPost or
-	// boostInstagramMedia, with variants, leadFormId, callToAction,
-	// conversionEvent, customConversionId, pixelId, manual bidding or
-	// advantageCreative true, or on an objective other than awareness, engagement
-	// and traffic; either with another format; or a boostPost, or that format
-	// without a boostInstagramMedia, while META_BOOST_POST_ENABLED is not "true".
-	// The post is read before anything is created: one the connected Page did not
-	// publish, that is not public or not promotable, or that cannot be read fails
-	// the job with nothing created. Instead of boostPost it takes
-	// boostInstagramMedia (#1202), the numeric id of an existing Instagram post,
-	// which needs global_marketing_ops (403 without it): a 400 beside boostPost,
-	// without instagramUserId (the account that published it), without a placement
-	// on Instagram, or while META_BOOST_INSTAGRAM_ENABLED, its own flag, is not
-	// "true". A post of another account, a story, or one Meta does not report as
-	// eligible to be boosted fails the job the same way. So is a
-	// metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the
-	// combination, in place of variants: images, 1 to 10 of {imageAssetId} or
-	// {imageUrl}; primaryTexts, 1 to 5 of at most 1024 characters; headlines, 1 to
-	// 5, and descriptions, up to 5, of at most 255) that breaks those limits, has
-	// a blank or repeated value or a value of the wrong type, is sent with
-	// variants, a format other than single, boostPost, boostInstagramMedia,
-	// leadFormId, advantageCreative true or an optimizationGoal, on anything but
-	// conversions or leads with a conversionEvent or customConversionId, or while
+	// "true"; so are InstagramExplore true, which Meta removed (#1223), and one
+	// true without the feed Meta needs beside it (ThreadsFeed needs InstagramFeed;
+	// Marketplace, Search, InstreamVideo, ProfileFeed and Notification need
+	// FacebookFeed; both feeds are on by default), FacebookRightColumn on
+	// awareness, engagement or a lead form, or as the only placement of a video
+	// ad, and FacebookInstreamVideo on conversions. So is a metaConfig.leadFormId
+	// (an existing Instant Form, #550) on an objective other than leads, that is
+	// not a numeric id, with manual bidding, with a callToAction a form cannot
+	// carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes
+	// an OUTCOME_LEADS lead ad, and the form is read before anything is created
+	// (another Page's or an inactive form fails the job with nothing created). A
+	// video variant or a carousel beside it (#1166) is a 400 while
+	// META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it takes only
+	// image cards, without a linkUrl. So is a metaConfig.format boost (#1136: one
+	// ad promoting boostPost, an existing post of the connection's Page as <page
+	// id>_<post id>) without a valid boostPost or boostInstagramMedia, with
+	// variants, leadFormId, callToAction, conversionEvent, customConversionId,
+	// pixelId, manual bidding or advantageCreative true, or on an objective other
+	// than awareness, engagement and traffic; either with another format; or a
+	// boostPost, or that format without a boostInstagramMedia, while
+	// META_BOOST_POST_ENABLED is not "true". The post is read before anything is
+	// created: one the connected Page did not publish, that is not public or not
+	// promotable, or that cannot be read fails the job with nothing created.
+	// Instead of boostPost it takes boostInstagramMedia (#1202), the numeric id of
+	// an existing Instagram post, which needs global_marketing_ops (403 without
+	// it): a 400 beside boostPost, without instagramUserId (the account that
+	// published it), without a placement on Instagram, or while
+	// META_BOOST_INSTAGRAM_ENABLED, its own flag, is not "true". A post of another
+	// account, a story, or one Meta does not report as eligible to be boosted
+	// fails the job the same way. So is a metaConfig.dynamicCreative (#1154: ONE
+	// ad from which Meta picks the combination, in place of variants: images, 1 to
+	// 10 of {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024
+	// characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255)
+	// that breaks those limits, has a blank or repeated value or a value of the
+	// wrong type, is sent with variants, a format other than single, boostPost,
+	// boostInstagramMedia, leadFormId, advantageCreative true or an
+	// optimizationGoal, on anything but conversions or leads with a
+	// conversionEvent or customConversionId, or while
 	// META_DYNAMIC_CREATIVE_ENABLED is not "true". So is a
 	// metaConfig.variants[].storyImageAssetId or storyImageUrl (#1167: a second
 	// image, shown in Stories; the variant's own is used in its other placements)

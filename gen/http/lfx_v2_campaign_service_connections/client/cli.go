@@ -3248,9 +3248,6 @@ func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCrea
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.event", *body.Event, []any{"page_engaged", "page_visited", "page_post_interaction", "page_cta_clicked", "page_messaged", "page_or_post_save", "ig_business_profile_all", "ig_business_profile_visit", "ig_business_profile_engaged", "ig_user_messaged_business", "ig_business_profile_ad_saved", "lead_generation_opened", "lead_generation_dropoff", "lead_generation_submitted"}))
 			}
 		}
-		if len(body.Countries) > 25 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 25, false))
-		}
 		if body.RatioPercent != nil {
 			if *body.RatioPercent < 1 {
 				err = goa.MergeErrors(err, goa.InvalidRangeError("body.ratio_percent", *body.RatioPercent, 1, true))
@@ -3301,12 +3298,6 @@ func BuildCreateMetaAdsCustomAudiencePayload(lfxV2CampaignServiceConnectionsCrea
 		v.URLContains = make([]string, len(body.URLContains))
 		for i, val := range body.URLContains {
 			v.URLContains[i] = val
-		}
-	}
-	if body.Countries != nil {
-		v.Countries = make([]string, len(body.Countries))
-		for i, val := range body.Countries {
-			v.Countries[i] = val
 		}
 	}
 	v.ProjectID = projectID

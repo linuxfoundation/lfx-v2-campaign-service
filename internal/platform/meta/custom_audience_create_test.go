@@ -19,7 +19,7 @@ func websiteAudience() CustomAudienceSpec {
 }
 
 func lookalikeAudience() CustomAudienceSpec {
-	return CustomAudienceSpec{Name: "Like them", Kind: AudienceKindLookalike, OriginAudienceID: "66", Countries: []string{"US"}, RatioPercent: 7}
+	return CustomAudienceSpec{Name: "Like them", Kind: AudienceKindLookalike, OriginAudienceID: "66", RatioPercent: 7}
 }
 
 func TestNormalizeCustomAudienceSpec(t *testing.T) {
@@ -48,8 +48,6 @@ func TestNormalizeCustomAudienceSpec(t *testing.T) {
 		"eleven texts":             {with(website(), func(s *CustomAudienceSpec) { s.URLContains = strings.Split("abcdefghijk", "") }), "url_contains must hold 1 to 10"},
 		"a blank text":             {with(website(), func(s *CustomAudienceSpec) { s.URLContains = []string{"a", " "} }), "url_contains[1] must be 1 to 500"},
 		"website with an event":    {with(website(), func(s *CustomAudienceSpec) { s.Event = "page_engaged" }), "event does not apply to a website audience"},
-		"website with countries":   {with(website(), func(s *CustomAudienceSpec) { s.Countries = []string{"US"} }), "countries does not apply"},
-		"website, empty countries": {with(website(), func(s *CustomAudienceSpec) { s.Countries = []string{} }), "countries does not apply"},
 		"website, empty texts":     {with(website(), func(s *CustomAudienceSpec) { s.URLContains = []string{} }), "url_contains must hold 1 to 10"},
 		"no name":                  {with(website(), func(s *CustomAudienceSpec) { s.Name = " " }), "name must be 1 to 200"},
 		"long name":                {with(website(), func(s *CustomAudienceSpec) { s.Name = strings.Repeat("é", 201) }), "name must be 1 to 200"},
@@ -72,11 +70,6 @@ func TestNormalizeCustomAudienceSpec(t *testing.T) {
 		"start at the ratio":       {with(look(), func(s *CustomAudienceSpec) { s.StartingRatioPercent = 7 }), "below ratio_percent"},
 		"negative start":           {with(look(), func(s *CustomAudienceSpec) { s.StartingRatioPercent = -1 }), "starting_ratio_percent must be"},
 		"no origin":                {with(look(), func(s *CustomAudienceSpec) { s.OriginAudienceID = "" }), "origin_audience_id must be"},
-		"no countries":             {with(look(), func(s *CustomAudienceSpec) { s.Countries = nil }), "countries must hold 1 to 25"},
-		"a country name":           {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"USA"} }), "countries[0] must be an ISO 3166-1"},
-		"UK":                       {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"US", "UK"} }), "countries[1] must be an ISO 3166-1"},
-		"an excluded country":      {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"cu"} }), "countries[0] is a country Meta ads cannot target"},
-		"a country twice":          {with(look(), func(s *CustomAudienceSpec) { s.Countries = []string{"us", "US"} }), "countries[1] is listed twice"},
 		"lookalike with days":      {with(look(), func(s *CustomAudienceSpec) { s.RetentionDays = 30 }), "retention_days does not apply"},
 	} {
 		_, err := NormalizeCustomAudienceSpec(tc.in)
@@ -94,7 +87,7 @@ func TestCreateCustomAudience_Requests(t *testing.T) {
 	two := websiteAudience()
 	two.Name, two.Description, two.URLContains = " Visitors ", "note", []string{"a.org", " b.org "}
 	band := lookalikeAudience()
-	band.Countries, band.StartingRatioPercent = []string{"us", "CA"}, 3
+	band.StartingRatioPercent = 3
 	for name, tc := range map[string]struct {
 		in   CustomAudienceSpec
 		read string // the answer to the read, "" when there is none
@@ -112,7 +105,7 @@ func TestCreateCustomAudience_Requests(t *testing.T) {
 			want: map[string]any{"name": "L", "prefill": true, "rule": event("lead", "88", "lead_generation_opened", "7776000")}},
 		"lookalike": {in: band, read: `{"id":"66","account_id":"1","subtype":"WEBSITE"}`, get: "GET /66?fields=id,account_id,subtype",
 			want: map[string]any{"name": "Like them", "subtype": "LOOKALIKE", "origin_audience_id": "66",
-				"lookalike_spec": `{"location_spec":{"geo_locations":{"countries":["US","CA"]}},"ratio":0.07,"starting_ratio":0.03}`}},
+				"lookalike_spec": `{"ratio":0.07,"starting_ratio":0.03}`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newLeadFormCreateServer(t, tc.read, leadFormReply(200, `{"id":"23851"}`))

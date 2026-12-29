@@ -241,6 +241,9 @@ multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative
 `META_ADVANTAGE_PLACEMENTS_ENABLED` defaults to `"false"` (#1037). On, `metaConfig.advantagePlacements:
 true` sends the ad set without placement fields, so Meta chooses; off, it is a 400.
 
+`META_GRAPH_V27_ENABLED` defaults to `"false"` (#1223). On, every Meta call uses Graph API v27.0 instead of v25.0,
+which Meta ends for the Marketing API on 23 February 2027. It must be on everywhere, or v27.0 the default, before then.
+
 `META_MORE_PLACEMENTS_ENABLED` defaults to `"false"` (#1145). On, `metaConfig.placements` also takes the
 remaining Facebook and Instagram placements and Threads; off, naming one, `true` or `false`, is a 400.
 
