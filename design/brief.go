@@ -5241,6 +5241,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	})
 
 	metaRuleMethods()
+	metaLeadMethods()
 
 	Method("list-reddit-campaign-entities", func() {
 		Description("List the ad groups and ads this service RECORDED for a Reddit campaign when it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status and toggle-reddit-ad-status accept — each with its live configured_status and whether the campaign row holds a deliberate pause of it. STRICTLY READ-ONLY: Reddit is only read and nothing is written. " +

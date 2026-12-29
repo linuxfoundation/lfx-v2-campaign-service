@@ -8465,6 +8465,197 @@ func EncodeDeleteMetaRuleError(encoder func(context.Context, http.ResponseWriter
 	}
 }
 
+// EncodeListMetaLeadsResponse returns an encoder for responses returned by the
+// lfx-v2-campaign-service-briefs list-meta-leads endpoint.
+func EncodeListMetaLeadsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.MetaLeads)
+		enc := encoder(ctx, w)
+		body := NewListMetaLeadsResponseBody(res)
+		w.Header().Set("Cache-Control", res.CacheControl)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListMetaLeadsRequest returns a decoder for requests sent to the
+// lfx-v2-campaign-service-briefs list-meta-leads endpoint.
+func DecodeListMetaLeadsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.ListMetaLeadsPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.ListMetaLeadsPayload, error) {
+		var payload *lfxv2campaignservicebriefs.ListMetaLeadsPayload
+		var (
+			projectID     string
+			briefID       string
+			campaignID    string
+			createdFrom   *string
+			createdBefore *string
+			bearerToken   *string
+			err           error
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		qp := r.URL.Query()
+		createdFromRaw := qp.Get("created_from")
+		if createdFromRaw != "" {
+			createdFrom = &createdFromRaw
+		}
+		if createdFrom != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_from", *createdFrom, goa.FormatDateTime))
+		}
+		createdBeforeRaw := qp.Get("created_before")
+		if createdBeforeRaw != "" {
+			createdBefore = &createdBeforeRaw
+		}
+		if createdBefore != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_before", *createdBefore, goa.FormatDateTime))
+		}
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListMetaLeadsPayload(projectID, briefID, campaignID, createdFrom, createdBefore, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeListMetaLeadsError returns an encoder for errors returned by the
+// list-meta-leads lfx-v2-campaign-service-briefs endpoint.
+func EncodeListMetaLeadsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "Forbidden":
+			var res *lfxv2campaignservicebriefs.ForbiddenError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListMetaLeadsUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListRedditCampaignEntitiesResponse returns an encoder for responses
 // returned by the lfx-v2-campaign-service-briefs list-reddit-campaign-entities
 // endpoint.
@@ -18969,6 +19160,75 @@ func unmarshalMetaRuleConditionInputRequestBodyToLfxv2campaignservicebriefsMetaR
 		Metric:   *v.Metric,
 		Operator: *v.Operator,
 		Value:    *v.Value,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaLeadToMetaLeadResponseBody builds a
+// value of type *MetaLeadResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaLead.
+func marshalLfxv2campaignservicebriefsMetaLeadToMetaLeadResponseBody(v *lfxv2campaignservicebriefs.MetaLead) *MetaLeadResponseBody {
+	res := &MetaLeadResponseBody{
+		ID:        v.ID,
+		CreatedAt: v.CreatedAt,
+		AdID:      v.AdID,
+		FormID:    v.FormID,
+	}
+	if v.Answers != nil {
+		res.Answers = make([]*MetaLeadAnswerResponseBody, len(v.Answers))
+		for i, val := range v.Answers {
+			if val == nil {
+				res.Answers[i] = nil
+				continue
+			}
+			res.Answers[i] = marshalLfxv2campaignservicebriefsMetaLeadAnswerToMetaLeadAnswerResponseBody(val)
+		}
+	} else {
+		res.Answers = []*MetaLeadAnswerResponseBody{}
+	}
+	if v.Consents != nil {
+		res.Consents = make([]*MetaLeadConsentResponseBody, len(v.Consents))
+		for i, val := range v.Consents {
+			if val == nil {
+				res.Consents[i] = nil
+				continue
+			}
+			res.Consents[i] = marshalLfxv2campaignservicebriefsMetaLeadConsentToMetaLeadConsentResponseBody(val)
+		}
+	} else {
+		res.Consents = []*MetaLeadConsentResponseBody{}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaLeadAnswerToMetaLeadAnswerResponseBody
+// builds a value of type *MetaLeadAnswerResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaLeadAnswer.
+func marshalLfxv2campaignservicebriefsMetaLeadAnswerToMetaLeadAnswerResponseBody(v *lfxv2campaignservicebriefs.MetaLeadAnswer) *MetaLeadAnswerResponseBody {
+	res := &MetaLeadAnswerResponseBody{
+		Name: v.Name,
+	}
+	if v.Values != nil {
+		res.Values = make([]string, len(v.Values))
+		for i, val := range v.Values {
+			res.Values[i] = val
+		}
+	} else {
+		res.Values = []string{}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaLeadConsentToMetaLeadConsentResponseBody
+// builds a value of type *MetaLeadConsentResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaLeadConsent.
+func marshalLfxv2campaignservicebriefsMetaLeadConsentToMetaLeadConsentResponseBody(v *lfxv2campaignservicebriefs.MetaLeadConsent) *MetaLeadConsentResponseBody {
+	res := &MetaLeadConsentResponseBody{
+		Key:     v.Key,
+		Checked: v.Checked,
 	}
 
 	return res

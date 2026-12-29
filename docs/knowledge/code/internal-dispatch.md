@@ -2894,6 +2894,12 @@ currency when a condition is an amount, and lists the campaign's rules before th
 (`ErrMetaRuleNameTaken`) and an eleventh rule (`ErrMetaRuleLimit`) are 409, so repeating a create whose outcome was
 unclear adds no second rule. Only a `PAUSE` rule can be turned on (`ErrMetaRuleNotPausing`).
 
+## Meta leads (`meta_leads.go`, #1210)
+
+`MetaDispatcher.ReadMetaLeads` implements `service.MetaLeadReader`: the ad set levers' ownership rules
+(`metaAdSetScope`) after checking the stored campaign id, then `meta.Client.ListCampaignLeads`. An ad Meta reports
+under another ad account is `ErrCampaignUpstreamIdentityMismatch` (409).
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `MetaDispatcher` implements `service.MetaAdReader` (`ReadMetaAds`), read-only. Window, `ad_set_id`

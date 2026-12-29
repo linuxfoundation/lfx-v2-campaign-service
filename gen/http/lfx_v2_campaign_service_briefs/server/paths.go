@@ -229,6 +229,11 @@ func DeleteMetaRuleLfxV2CampaignServiceBriefsPath(projectID string, briefID stri
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-rules/%v", projectID, briefID, campaignID, ruleID)
 }
 
+// ListMetaLeadsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-meta-leads HTTP endpoint.
+func ListMetaLeadsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-leads", projectID, briefID, campaignID)
+}
+
 // ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-reddit-campaign-entities HTTP endpoint.
 func ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-entities", projectID, briefID, campaignID)

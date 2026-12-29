@@ -60,6 +60,7 @@ type Endpoints struct {
 	CreateMetaRule                   goa.Endpoint
 	SetMetaRuleStatus                goa.Endpoint
 	DeleteMetaRule                   goa.Endpoint
+	ListMetaLeads                    goa.Endpoint
 	ListRedditCampaignEntities       goa.Endpoint
 	ToggleRedditAdGroupStatus        goa.Endpoint
 	ToggleRedditAdStatus             goa.Endpoint
@@ -164,6 +165,7 @@ func NewEndpoints(s Service) *Endpoints {
 		CreateMetaRule:                   NewCreateMetaRuleEndpoint(s, a.JWTAuth),
 		SetMetaRuleStatus:                NewSetMetaRuleStatusEndpoint(s, a.JWTAuth),
 		DeleteMetaRule:                   NewDeleteMetaRuleEndpoint(s, a.JWTAuth),
+		ListMetaLeads:                    NewListMetaLeadsEndpoint(s, a.JWTAuth),
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesEndpoint(s, a.JWTAuth),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
@@ -266,6 +268,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.CreateMetaRule = m(e.CreateMetaRule)
 	e.SetMetaRuleStatus = m(e.SetMetaRuleStatus)
 	e.DeleteMetaRule = m(e.DeleteMetaRule)
+	e.ListMetaLeads = m(e.ListMetaLeads)
 	e.ListRedditCampaignEntities = m(e.ListRedditCampaignEntities)
 	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
 	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
@@ -1334,6 +1337,29 @@ func NewDeleteMetaRuleEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.En
 			return nil, err
 		}
 		return s.DeleteMetaRule(ctx, p)
+	}
+}
+
+// NewListMetaLeadsEndpoint returns an endpoint function that calls the method
+// "list-meta-leads" of service "lfx-v2-campaign-service-briefs".
+func NewListMetaLeadsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaLeadsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaLeads(ctx, p)
 	}
 }
 

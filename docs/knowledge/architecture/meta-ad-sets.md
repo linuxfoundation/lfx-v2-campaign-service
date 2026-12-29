@@ -370,6 +370,12 @@ or its ads when every condition holds. The writes are behind `META_AD_RULES_ENAB
 
 No rule has been written against a live ad account.
 
+## Leads (#1210)
+
+`GET …/campaigns/{id}/meta-leads` returns what people sent through the Instant Forms of the campaign's own ads, with
+each consent box. It is behind `META_LEADS_ENABLED`, default off, and needs `global_marketing_ops`, because the answers
+are personal data. LFX keeps no copy and sends the leads nowhere else.
+
 ## Verified from Meta's docs only (not against a live account)
 
 The `/adsets` edge's default population (whether DELETED/ARCHIVED ad sets are omitted — the

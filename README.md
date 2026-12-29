@@ -1133,6 +1133,13 @@ openssl rand -base64 32
   them; off, they answer 400. `list-meta-rules` is not gated. No rule has been
   written against a live ad account. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_LEADS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `list-meta-leads` (#1210, `.../campaigns/{id}/meta-leads`): the leads people sent
+  through the Instant Forms of one Meta campaign's ads. They are personal data, so
+  the service requires `global_marketing_ops`, stores no lead, logs only a count,
+  records who asked before it reads (`platform_action_log`), and answers with `Cache-Control: no-store`. Only the exact value `true` enables it.
+  No lead has been read through this service. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
 - `META_AD_DRAFT_PREVIEW_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `preview-meta-ad-draft` (#1185, `POST .../briefs/{id}/meta-ad-draft-preview`):
   Meta's preview of an ad before it is created. It creates no ad, but uploads a

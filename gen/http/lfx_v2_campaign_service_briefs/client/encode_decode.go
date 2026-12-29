@@ -10653,6 +10653,257 @@ func DecodeDeleteMetaRuleResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildListMetaLeadsRequest instantiates a HTTP request object with method and
+// path set to call the "lfx-v2-campaign-service-briefs" service
+// "list-meta-leads" endpoint
+func (c *Client) BuildListMetaLeadsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ListMetaLeadsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "list-meta-leads", "*lfxv2campaignservicebriefs.ListMetaLeadsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaLeadsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "list-meta-leads", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaLeadsRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs list-meta-leads server.
+func EncodeListMetaLeadsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ListMetaLeadsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "list-meta-leads", "*lfxv2campaignservicebriefs.ListMetaLeadsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.CreatedFrom != nil {
+			values.Add("created_from", *p.CreatedFrom)
+		}
+		if p.CreatedBefore != nil {
+			values.Add("created_before", *p.CreatedBefore)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListMetaLeadsResponse returns a decoder for responses returned by the
+// lfx-v2-campaign-service-briefs list-meta-leads endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListMetaLeadsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaLeadsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaLeadsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			var (
+				cacheControl string
+			)
+			cacheControlRaw := resp.Header.Get("Cache-Control")
+			if cacheControlRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("cache_control", "header"))
+			}
+			cacheControl = cacheControlRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			res := NewListMetaLeadsMetaLeadsOK(&body, cacheControl)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaLeadsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ListMetaLeadsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaLeadsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ListMetaLeadsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaLeadsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaLeadsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaLeadsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaLeadsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			err = ValidateListMetaLeadsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, NewListMetaLeadsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "list-meta-leads", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRedditCampaignEntitiesRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "list-reddit-campaign-entities" endpoint
@@ -23857,6 +24108,63 @@ func marshalMetaRuleConditionInputRequestBodyToLfxv2campaignservicebriefsMetaRul
 		Metric:   v.Metric,
 		Operator: v.Operator,
 		Value:    v.Value,
+	}
+
+	return res
+}
+
+// unmarshalMetaLeadResponseBodyToLfxv2campaignservicebriefsMetaLead builds a
+// value of type *lfxv2campaignservicebriefs.MetaLead from a value of type
+// *MetaLeadResponseBody.
+func unmarshalMetaLeadResponseBodyToLfxv2campaignservicebriefsMetaLead(v *MetaLeadResponseBody) *lfxv2campaignservicebriefs.MetaLead {
+	res := &lfxv2campaignservicebriefs.MetaLead{
+		ID:        *v.ID,
+		CreatedAt: *v.CreatedAt,
+		AdID:      *v.AdID,
+		FormID:    v.FormID,
+	}
+	res.Answers = make([]*lfxv2campaignservicebriefs.MetaLeadAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = unmarshalMetaLeadAnswerResponseBodyToLfxv2campaignservicebriefsMetaLeadAnswer(val)
+	}
+	res.Consents = make([]*lfxv2campaignservicebriefs.MetaLeadConsent, len(v.Consents))
+	for i, val := range v.Consents {
+		if val == nil {
+			res.Consents[i] = nil
+			continue
+		}
+		res.Consents[i] = unmarshalMetaLeadConsentResponseBodyToLfxv2campaignservicebriefsMetaLeadConsent(val)
+	}
+
+	return res
+}
+
+// unmarshalMetaLeadAnswerResponseBodyToLfxv2campaignservicebriefsMetaLeadAnswer
+// builds a value of type *lfxv2campaignservicebriefs.MetaLeadAnswer from a
+// value of type *MetaLeadAnswerResponseBody.
+func unmarshalMetaLeadAnswerResponseBodyToLfxv2campaignservicebriefsMetaLeadAnswer(v *MetaLeadAnswerResponseBody) *lfxv2campaignservicebriefs.MetaLeadAnswer {
+	res := &lfxv2campaignservicebriefs.MetaLeadAnswer{
+		Name: *v.Name,
+	}
+	res.Values = make([]string, len(v.Values))
+	for i, val := range v.Values {
+		res.Values[i] = val
+	}
+
+	return res
+}
+
+// unmarshalMetaLeadConsentResponseBodyToLfxv2campaignservicebriefsMetaLeadConsent
+// builds a value of type *lfxv2campaignservicebriefs.MetaLeadConsent from a
+// value of type *MetaLeadConsentResponseBody.
+func unmarshalMetaLeadConsentResponseBodyToLfxv2campaignservicebriefsMetaLeadConsent(v *MetaLeadConsentResponseBody) *lfxv2campaignservicebriefs.MetaLeadConsent {
+	res := &lfxv2campaignservicebriefs.MetaLeadConsent{
+		Key:     *v.Key,
+		Checked: *v.Checked,
 	}
 
 	return res
