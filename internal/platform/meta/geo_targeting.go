@@ -90,9 +90,9 @@ func normalizeZips(zips []string) ([]string, error) {
 	return out, nil
 }
 
-// subCountryGeo reports whether t targets a region, a city, a postal code or a metro area.
+// subCountryGeo reports whether t targets a region, a city, a postal code, a metro area or a point.
 func (t *AudienceTargeting) subCountryGeo() bool {
-	return t.lookedUpGeo() || (t != nil && len(t.GeoMarkets) > 0)
+	return t.lookedUpGeo() || (t != nil && (len(t.GeoMarkets) > 0 || len(t.CustomLocations) > 0))
 }
 
 // lookedUpGeo reports whether t targets a place the geo-location lookup answers for.
@@ -119,12 +119,21 @@ type geoLocationMeta struct {
 }
 
 // checkGeoLocations proves every place t names smaller than a country: the ones Meta's lookup answers
-// for (lookUpGeoLocations), then the metro areas (checkGeoMarkets). It returns their parent countries
+// for (lookUpGeoLocations), then the points (checkCustomLocations) and metro areas (checkGeoMarkets),
+// neither of which may be combined with other places smaller than a country. It returns their parent countries
 // in first-seen order.
 func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, countries []string, dsaDisclosed bool) ([]string, error) {
 	parents, err := c.lookUpGeoLocations(ctx, t, countries, dsaDisclosed)
-	if err != nil || t == nil || len(t.GeoMarkets) == 0 {
-		return parents, err
+	if err != nil {
+		return nil, err
+	}
+	reached, err := checkCustomLocations(t, countries, dsaDisclosed)
+	if err != nil {
+		return nil, err
+	}
+	parents = append(parents, reached...)
+	if t == nil || len(t.GeoMarkets) == 0 {
+		return parents, nil
 	}
 	if err := c.checkGeoMarkets(ctx, t, slices.Concat(countries, parents)); err != nil {
 		return nil, err
@@ -341,6 +350,9 @@ func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any 
 	if len(t.GeoMarkets) > 0 {
 		geo["geo_markets"] = geoKeyRefs(t.GeoMarkets)
 	}
+	if len(t.CustomLocations) > 0 {
+		geo["custom_locations"] = customLocationRefs(t.CustomLocations)
+	}
 	return geo
 }
 
@@ -386,6 +398,9 @@ func geoSummary(countries []string, t *AudienceTargeting) string {
 	}
 	if t != nil && len(t.GeoMarkets) > 0 {
 		parts = append(parts, fmt.Sprintf("%d metro area(s)", len(t.GeoMarkets)))
+	}
+	if t != nil && len(t.CustomLocations) > 0 {
+		parts = append(parts, customLocationSummary(t.CustomLocations))
 	}
 	if t.excludesGeo() {
 		parts = append(parts, fmt.Sprintf("except %d region(s) and %d city(ies)", len(t.ExcludedRegions), len(t.ExcludedCities)))

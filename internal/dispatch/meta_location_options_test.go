@@ -58,6 +58,20 @@ func TestMeta_PreflightCreate_GeoMarketsFlag(t *testing.T) {
 		{name: "an old key", config: `{"metaConfig":{"targeting":{"geoMarkets":["DMA:501"]}}}`, want: `geoMarkets entry "DMA:501" is not a Meta metro area key`}})
 }
 
+// TestMeta_PreflightCreate_PointRadiusFlag: points need their own flag, and on, no other (#1229).
+func TestMeta_PreflightCreate_PointRadiusFlag(t *testing.T) {
+	const config = `{"metaConfig":{"targeting":{"customLocations":[{"latitude":40.7672,"longitude":-111.895,"distance":5,"unit":"mile"}]}}}`
+	t.Setenv(constants.EnvMetaLocationOptionsEnabled, "true")
+	t.Setenv(constants.EnvMetaPointRadiusEnabled, "1")
+	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{{name: "off", config: config,
+		want: "metaConfig.targeting.customLocations is disabled on this deployment (META_POINT_RADIUS_ENABLED is not \"true\")"}})
+	t.Setenv(constants.EnvMetaPointRadiusEnabled, "true")
+	t.Setenv(constants.EnvMetaAudienceTargetingEnabled, "false")
+	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{{name: "on", config: config},
+		{name: "a text latitude", config: strings.Replace(config, "40.7672", `"40.7672"`, 1), want: "customLocations (a list of objects of latitude and longitude, numbers"},
+		{name: "a sanctioned country", config: strings.NewReplacer("40.7672", "35.6892", "-111.895", "51.389").Replace(config), want: "customLocations[0] reaches IR"}})
+}
+
 // TestRecordMetaTargeting_CityRadius: the recorded radius stands for every recorded city, so it goes
 // when an update adds a city (sent without one) or leaves none, and stays otherwise (#1048).
 func TestRecordMetaTargeting_CityRadius(t *testing.T) {

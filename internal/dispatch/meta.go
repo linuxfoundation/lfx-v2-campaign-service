@@ -519,7 +519,7 @@ func metaTargetingEnabled() bool {
 
 // checkMetaTargeting refuses a metaConfig.targeting the create cannot send: a field whose
 // deployment flag is off, and otherwise a block meta.NormalizeAudienceTargeting refuses. Each later
-// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, zips with the excluded locations and cityRadius, geoMarkets, and narrow, whose lists also need the flags of the lists they are named after) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
+// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, zips with the excluded locations and cityRadius, geoMarkets, customLocations, and narrow, whose lists also need the flags of the lists they are named after) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
 // and any block that sets none of the later ones, an empty block included, as it did before. A
 // desktop-only device list is also checked against the placements (meta.CheckDevicePlacements), and
 // a userOs list against the devices and the objective (meta.CheckUserOS).
@@ -607,6 +607,12 @@ func checkMetaTargeting(t *meta.AudienceTargeting, placements meta.Placement, ob
 	if len(t.GeoMarkets) > 0 {
 		if os.Getenv(constants.EnvMetaGeoMarketTargetingEnabled) != "true" {
 			return metaCreativeOptionDisabled("targeting.geoMarkets", constants.EnvMetaGeoMarketTargetingEnabled)
+		}
+		ownFlag = true
+	}
+	if len(t.CustomLocations) > 0 {
+		if os.Getenv(constants.EnvMetaPointRadiusEnabled) != "true" {
+			return metaCreativeOptionDisabled("targeting.customLocations", constants.EnvMetaPointRadiusEnabled)
 		}
 		ownFlag = true
 	}
@@ -2671,7 +2677,7 @@ func checkMetaBoolFieldShape(config json.RawMessage) error {
 // best-effort decode skips a field it cannot decode. See decodeMetaConfigObject.
 func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error) {
 	return decodeMetaConfigObject[meta.AudienceTargeting](config, "targeting",
-		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, geoMarkets, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string), narrow (a list of objects of interests, behaviors and workPositions, string lists)")
+		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, geoMarkets, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string), customLocations (a list of objects of latitude and longitude, numbers, distance, an integer, and unit, a string), narrow (a list of objects of interests, behaviors and workPositions, string lists)")
 }
 
 // decodeMetaPlacements decodes metaConfig.placements on its own, for the same reason as

@@ -5316,7 +5316,8 @@ specialAdCategories?: string[]  — OPTIONAL special ad category (#1029) → the
                                   restricts a category's targeting, so these are a 400 beside
                                   it: an ageMin other than 18 or ageMax other than 65, one
                                   gender, interests, behaviors, workPositions, narrow, cities without a
-                                  cityRadius of at least 15 miles or 25 kilometers, zips,
+                                  cityRadius of at least 15 miles or 25 kilometers,
+                                  customLocations with a shorter distance than that, zips,
                                   geoMarkets, excludedRegions, excludedCities, or advantageAudience true.
                                   The rules apply in every country. A
                                   lookalike, or another audience Meta reports as not eligible
@@ -5492,8 +5493,8 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   live-verified); a block that sets only keys with their own
                                   flag (locales, devicePlatforms, interests, regions, cities,
                                   behaviors, workPositions, userOs, zips, excludedRegions,
-                                  excludedCities, cityRadius, narrow, geoMarkets) needs only
-                                  those keys' flags.
+                                  excludedCities, cityRadius, narrow, geoMarkets,
+                                  customLocations) needs only those keys' flags.
                                   null/absent → targeting
                                   unchanged. Keys:
   ageMin?, ageMax?: integer      — 18–65 each, ageMin ≤ ageMax → `age_min` / `age_max`. null or
@@ -5578,6 +5579,22 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   META_GEO_MARKET_TARGETING_ENABLED is exactly "true"; not gated by
                                   global_marketing_ops. update-campaign-targeting refuses new
                                   locations on such an ad set. Not yet live-verified.
+  customLocations?: object[]     — points and the distance the ad set reaches around each (#1229),
+                                  `{latitude, longitude, distance, unit}`: coordinates in degrees,
+                                  distance a whole number, unit `mile` (1 to 50) or `kilometer`
+                                  (1 to 80); repeats dropped, at most 25 → ADDED to the targeting as
+                                  `geo_locations.custom_locations`; without geoTargets the US default
+                                  is dropped. The countries a circle reaches, or comes within 5 km
+                                  of, are worked out from outlines the service carries. A 400 when one
+                                  is sanctioned, regulated or has no ISO code (Kosovo and a few
+                                  disputed areas), when there is none, for a value out of range,
+                                  beside regions, cities, zips or geoMarkets (an overlap cannot be
+                                  checked), under 15 miles or 25 kilometers in a special ad category,
+                                  or unless META_POINT_RADIUS_ENABLED is exactly "true"; not gated by
+                                  global_marketing_ops. Fails the job, with nothing created: a circle
+                                  that reaches a geoTargets country, or the EU without the DSA
+                                  disclosures. update-campaign-targeting refuses new locations on
+                                  such an ad set. Not yet live-verified.
   excludedRegions?, excludedCities?: string[] — numeric Meta geo-location keys left OUT of the
                                   targeting (#1039), each list de-duplicated, at most 25 →
                                   `excluded_geo_locations.regions` / `.cities`. Looked up in the
