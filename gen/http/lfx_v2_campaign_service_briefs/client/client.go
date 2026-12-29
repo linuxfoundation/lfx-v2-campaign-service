@@ -178,6 +178,22 @@ type Client struct {
 	// endpoint.
 	AddMetaAdDoer goahttp.Doer
 
+	// ListMetaRules Doer is the HTTP client used to make requests to the
+	// list-meta-rules endpoint.
+	ListMetaRulesDoer goahttp.Doer
+
+	// CreateMetaRule Doer is the HTTP client used to make requests to the
+	// create-meta-rule endpoint.
+	CreateMetaRuleDoer goahttp.Doer
+
+	// SetMetaRuleStatus Doer is the HTTP client used to make requests to the
+	// set-meta-rule-status endpoint.
+	SetMetaRuleStatusDoer goahttp.Doer
+
+	// DeleteMetaRule Doer is the HTTP client used to make requests to the
+	// delete-meta-rule endpoint.
+	DeleteMetaRuleDoer goahttp.Doer
+
 	// ListRedditCampaignEntities Doer is the HTTP client used to make requests to
 	// the list-reddit-campaign-entities endpoint.
 	ListRedditCampaignEntitiesDoer goahttp.Doer
@@ -446,6 +462,10 @@ func NewClient(
 		ToggleMetaAdSetStatusDoer:            doer,
 		ToggleMetaAdStatusDoer:               doer,
 		AddMetaAdDoer:                        doer,
+		ListMetaRulesDoer:                    doer,
+		CreateMetaRuleDoer:                   doer,
+		SetMetaRuleStatusDoer:                doer,
+		DeleteMetaRuleDoer:                   doer,
 		ListRedditCampaignEntitiesDoer:       doer,
 		ToggleRedditAdGroupStatusDoer:        doer,
 		ToggleRedditAdStatusDoer:             doer,
@@ -1461,6 +1481,102 @@ func (c *Client) AddMetaAd() goa.Endpoint {
 		resp, err := c.AddMetaAdDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "add-meta-ad", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaRules returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service list-meta-rules server.
+func (c *Client) ListMetaRules() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaRulesRequest(c.encoder)
+		decodeResponse = DecodeListMetaRulesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaRulesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaRulesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-meta-rules", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateMetaRule returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service create-meta-rule server.
+func (c *Client) CreateMetaRule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateMetaRuleRequest(c.encoder)
+		decodeResponse = DecodeCreateMetaRuleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateMetaRuleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateMetaRuleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "create-meta-rule", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetMetaRuleStatus returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service set-meta-rule-status server.
+func (c *Client) SetMetaRuleStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetMetaRuleStatusRequest(c.encoder)
+		decodeResponse = DecodeSetMetaRuleStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetMetaRuleStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetMetaRuleStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "set-meta-rule-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// DeleteMetaRule returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service delete-meta-rule server.
+func (c *Client) DeleteMetaRule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeDeleteMetaRuleRequest(c.encoder)
+		decodeResponse = DecodeDeleteMetaRuleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildDeleteMetaRuleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.DeleteMetaRuleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "delete-meta-rule", err)
 		}
 		return decodeResponse(resp)
 	}

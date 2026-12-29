@@ -200,6 +200,12 @@ resume honours a per-ad deliberate-pause record whatever the flag says.
 one ad to a live Meta campaign's ad set; off, that endpoint is a 400. Its replace also needs
 `META_AD_PAUSE_ENABLED`.
 
+`META_AD_RULES_ENABLED` defaults to `"false"` (#1209) and opts a cluster in to creating, turning on or off and
+deleting the automated rules of one Meta campaign; off, those routes are a 400. Listing them is not gated. Before
+it is turned on, one rule must be created, turned off and deleted on a live ad account, and one with
+`cost_per_result` compared with Meta Ads Manager. Who changed a rule is in the
+`platform_action_log` table, not in the logs.
+
 `META_AD_DRAFT_PREVIEW_ENABLED` defaults to `"false"` (#1185) and opts a cluster in to
 `preview-meta-ad-draft`, Meta's preview of an ad before it is created; off, that endpoint is a 400. It
 creates no ad, but uploads a stored image to the ad account's image library.

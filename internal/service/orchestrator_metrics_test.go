@@ -1119,6 +1119,23 @@ func (d upstreamCapableDispatcher) AddMetaAd(context.Context, string, model.Prov
 	return &model.MetaAdAddResult{Status: "PAUSED"}, nil
 }
 
+// The four Meta automated rule calls (#1209), for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaRules(context.Context, string, model.Provider, *model.Campaign) ([]model.MetaRule, error) {
+	return nil, d.err
+}
+
+func (d upstreamCapableDispatcher) CreateMetaRule(context.Context, string, model.Provider, *model.Campaign, meta.RuleSpec) (string, error) {
+	return "1", d.err
+}
+
+func (d upstreamCapableDispatcher) SetMetaRuleStatus(context.Context, string, model.Provider, *model.Campaign, string, string) (string, error) {
+	return model.MetaRuleApplied, d.err
+}
+
+func (d upstreamCapableDispatcher) DeleteMetaRule(context.Context, string, model.Provider, *model.Campaign, string) error {
+	return d.err
+}
+
 // AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
 func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
 	if d.err != nil {
@@ -1845,6 +1862,38 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opAddMetaAd,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.AddMetaAd(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.MetaAdAdd{})
+				return err
+			},
+		},
+		{
+			name: "read meta rules",
+			op:   opReadMetaRules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaRules(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "create meta rule",
+			op:   opCreateMetaRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateMetaRule(ctx, "p1", platform, campaign, meta.RuleSpec{})
+				return err
+			},
+		},
+		{
+			name: "set meta rule status",
+			op:   opSetMetaRuleStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.SetMetaRuleStatus(ctx, "p1", platform, campaign, "1", meta.RuleStatusDisabled)
+				return err
+			},
+		},
+		{
+			name: "delete meta rule",
+			op:   opDeleteMetaRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				err := o.DeleteMetaRule(ctx, "p1", platform, campaign, "1")
 				return err
 			},
 		},

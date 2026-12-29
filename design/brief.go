@@ -5240,6 +5240,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 	})
 
+	metaRuleMethods()
+
 	Method("list-reddit-campaign-entities", func() {
 		Description("List the ad groups and ads this service RECORDED for a Reddit campaign when it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status and toggle-reddit-ad-status accept — each with its live configured_status and whether the campaign row holds a deliberate pause of it. STRICTLY READ-ONLY: Reddit is only read and nothing is written. " +
 			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\", the levers' flag. Any platform but Reddit is 400. A campaign with no platform campaign id, or whose stored Reddit campaign id is not valid, is 409. " +

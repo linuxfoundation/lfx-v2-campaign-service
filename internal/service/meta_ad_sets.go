@@ -759,6 +759,14 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		opName = "toggle_meta_ad_status"
 		failed = "the ad's status could not be changed; nothing was changed on Meta"
 		nothing = " — nothing was changed"
+	case "read_rules":
+		// list-meta-rules (#1209) shares this mapping after its own cases (classifyMetaRuleError).
+		opName = opReadMetaRules
+		failed = "the campaign's automated rules could not be read from Meta"
+	case "change_rule":
+		opName = "change_meta_rule"
+		failed = "the automated rule could not be changed; nothing was changed on Meta"
+		nothing = " — nothing was changed"
 	case "add_ad":
 		// add-meta-ad (#1105) shares this mapping after its own sentinels (classifyMetaAdAddError).
 		opName = opAddMetaAd

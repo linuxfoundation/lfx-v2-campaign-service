@@ -56,6 +56,10 @@ type Endpoints struct {
 	ToggleMetaAdSetStatus            goa.Endpoint
 	ToggleMetaAdStatus               goa.Endpoint
 	AddMetaAd                        goa.Endpoint
+	ListMetaRules                    goa.Endpoint
+	CreateMetaRule                   goa.Endpoint
+	SetMetaRuleStatus                goa.Endpoint
+	DeleteMetaRule                   goa.Endpoint
 	ListRedditCampaignEntities       goa.Endpoint
 	ToggleRedditAdGroupStatus        goa.Endpoint
 	ToggleRedditAdStatus             goa.Endpoint
@@ -156,6 +160,10 @@ func NewEndpoints(s Service) *Endpoints {
 		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
 		ToggleMetaAdStatus:               NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
 		AddMetaAd:                        NewAddMetaAdEndpoint(s, a.JWTAuth),
+		ListMetaRules:                    NewListMetaRulesEndpoint(s, a.JWTAuth),
+		CreateMetaRule:                   NewCreateMetaRuleEndpoint(s, a.JWTAuth),
+		SetMetaRuleStatus:                NewSetMetaRuleStatusEndpoint(s, a.JWTAuth),
+		DeleteMetaRule:                   NewDeleteMetaRuleEndpoint(s, a.JWTAuth),
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesEndpoint(s, a.JWTAuth),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
@@ -254,6 +262,10 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ToggleMetaAdSetStatus = m(e.ToggleMetaAdSetStatus)
 	e.ToggleMetaAdStatus = m(e.ToggleMetaAdStatus)
 	e.AddMetaAd = m(e.AddMetaAd)
+	e.ListMetaRules = m(e.ListMetaRules)
+	e.CreateMetaRule = m(e.CreateMetaRule)
+	e.SetMetaRuleStatus = m(e.SetMetaRuleStatus)
+	e.DeleteMetaRule = m(e.DeleteMetaRule)
 	e.ListRedditCampaignEntities = m(e.ListRedditCampaignEntities)
 	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
 	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
@@ -1230,6 +1242,98 @@ func NewAddMetaAdEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoin
 			return nil, err
 		}
 		return s.AddMetaAd(ctx, p)
+	}
+}
+
+// NewListMetaRulesEndpoint returns an endpoint function that calls the method
+// "list-meta-rules" of service "lfx-v2-campaign-service-briefs".
+func NewListMetaRulesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaRulesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaRules(ctx, p)
+	}
+}
+
+// NewCreateMetaRuleEndpoint returns an endpoint function that calls the method
+// "create-meta-rule" of service "lfx-v2-campaign-service-briefs".
+func NewCreateMetaRuleEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateMetaRulePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateMetaRule(ctx, p)
+	}
+}
+
+// NewSetMetaRuleStatusEndpoint returns an endpoint function that calls the
+// method "set-meta-rule-status" of service "lfx-v2-campaign-service-briefs".
+func NewSetMetaRuleStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SetMetaRuleStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.SetMetaRuleStatus(ctx, p)
+	}
+}
+
+// NewDeleteMetaRuleEndpoint returns an endpoint function that calls the method
+// "delete-meta-rule" of service "lfx-v2-campaign-service-briefs".
+func NewDeleteMetaRuleEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*DeleteMetaRulePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.DeleteMetaRule(ctx, p)
 	}
 }
 

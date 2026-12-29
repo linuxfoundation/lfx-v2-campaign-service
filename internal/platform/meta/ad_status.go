@@ -114,15 +114,20 @@ func (c *Client) updateStatusOnce(ctx context.Context, kind, id, status string) 
 // with success:true. Any other 2xx is a transportError, so it classifies as unconfirmed. path must
 // be built from an already validated id.
 func (c *Client) postConfirmedOnce(ctx context.Context, path string, body map[string]any) error {
+	return c.confirmedOnce(ctx, http.MethodPost, path, body)
+}
+
+// confirmedOnce is postConfirmedOnce for any mutating method (a DELETE answers success:true too, #1209).
+func (c *Client) confirmedOnce(ctx context.Context, method, path string, body map[string]any) error {
 	var raw json.RawMessage
-	if err := c.do(ctx, http.MethodPost, path, body, &raw, false); err != nil {
+	if err := c.do(ctx, method, path, body, &raw, false); err != nil {
 		return err
 	}
 	// The confirmation is checked as RAW BYTES first: {"success":false,"Success":true} decodes to
 	// true under encoding/json's last-wins, case-insensitive matching. A body that cannot be
 	// trusted confirms nothing, so it is unconfirmed, never applied.
 	if err := identityjson.Check(raw); err != nil {
-		return &transportError{Method: http.MethodPost, Path: path, Err: err}
+		return &transportError{Method: method, Path: path, Err: err}
 	}
 	var resp struct {
 		Success *bool `json:"success"`
@@ -130,7 +135,7 @@ func (c *Client) postConfirmedOnce(ctx context.Context, path string, body map[st
 	if err := json.Unmarshal(raw, &resp); err != nil || resp.Success == nil || !*resp.Success {
 		// Meta answered 2xx without confirming. It received the request, so the outcome is
 		// unknown — never reported as success, never as "nothing changed".
-		return &transportError{Method: http.MethodPost, Path: path, Err: errors.New("2xx response did not confirm success")}
+		return &transportError{Method: method, Path: path, Err: errors.New("2xx response did not confirm success")}
 	}
 	return nil
 }
