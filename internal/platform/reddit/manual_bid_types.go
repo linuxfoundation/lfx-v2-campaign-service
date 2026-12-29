@@ -49,18 +49,13 @@ const (
 )
 
 // createBidType is the bid_type a create sends for this objective and resolved optimization goal:
-// the objective's own (redditObjectiveParams), except that a traffic campaign's LANDING_PAGE_VISIT
-// goal bids CPM, which Reddit requires (paused prod create, 2026-12-29: "Bid type must be CPM for this
-// campaign budget optimized Landing Page Optimization campaign", #1175), and a VIDEO_VIEW_15S goal bids CPV15 when
+// the objective's own (redditObjectiveParams), except that a VIDEO_VIEW_15S goal bids CPV15 when
 // cpv15 is set (CampaignInput.VideoCPV15), which Reddit's spec requires on the campaign and the ad
 // group alike (#882). cpv15 is a deployment choice until a live create confirms it: unset, the
 // payload is exactly as before (CPM).
 func createBidType(objective, optimizationGoal string, cpv15 bool) string {
 	if cpv15 && objective == "video_views" && optimizationGoal == "VIDEO_VIEW_15S" {
 		return BidTypeCPV15
-	}
-	if objective == "traffic" && optimizationGoal == trafficGoalLandingPage {
-		return BidTypeCPM
 	}
 	return redditObjectiveParams[objective].bidType
 }
@@ -105,16 +100,6 @@ func CheckManualBidBudgets(cboOff bool) error {
 // goal ManualBidSupported refuses.
 func manualBidUnsupported(objective string) error {
 	return &bidAmountError{msg: fmt.Sprintf("a manual bid needs per-ad-group budgets and objective traffic (cost per click), awareness (cost per thousand impressions) or video_views with the VIDEO_VIEW_15S goal (cost per 15-second view); %s cannot carry one", domain.CallerValue(objective))}
-}
-
-// CheckManualBidTrafficGoal refuses a manual bid with the LANDING_PAGE_VISIT traffic goal: a traffic
-// campaign's manual bid is a cost per click, and Reddit takes that goal only with a CPM bid type
-// (#1175). Its error is a service-authored sentence.
-func CheckManualBidTrafficGoal(goal string) error {
-	if strings.ToUpper(strings.TrimSpace(goal)) == trafficGoalLandingPage {
-		return &bidAmountError{msg: "a manual cost-per-click bid cannot be used with trafficGoal LANDING_PAGE_VISIT, which Reddit bids per thousand impressions; use automatic bidding or the CLICKS goal"}
-	}
-	return nil
 }
 
 // CheckManualBidRange applies Reddit's documented range for the bid type to a manual bid: a CPM

@@ -50,7 +50,6 @@ func TestRedditBidStrategies_PreflightRules(t *testing.T) {
 		{"cost cap on the default objective", `,"bidding":{"strategy":"costCap","bidAmount":20}`, "does not support a cost cap with objective conversions"},
 		{"case variant strategy", `,"bidding":{"strategy":"TargetCost","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
 		{"reddit enum spelling", `,"bidding":{"strategy":"TARGET_CPX","bidAmount":1}`, `"automatic", "manual", "targetCost" or "costCap"`},
-		{"manual with the landing-page goal", `,"objective":"traffic","trafficGoal":"LANDING_PAGE_VISIT","bidding":{"strategy":"manual","bidAmount":0.75}`, "cannot be used with trafficGoal LANDING_PAGE_VISIT"},
 		{"manual stays traffic-only", `,"objective":"awareness","bidding":{"strategy":"manual","bidAmount":1}`, `needs objective "traffic"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

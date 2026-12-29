@@ -553,11 +553,10 @@ type CampaignInput struct {
 	// upstream call (ResolveConversionEvent).
 	ConversionEvent string
 	// TrafficGoal is a TRAFFIC campaign's optimization goal (#942): one of TrafficGoals,
-	// case-insensitive. Empty keeps the default, CLICKS. LANDING_PAGE_VISIT optimizes delivery toward
-	// people who load the landing page rather than anyone who clicks. Sent as the campaign's and the
-	// ad group's optimization_goal, which campaign budget optimization requires to match. Any other
-	// value, or any value on an objective other than traffic, is refused before the first upstream
-	// call (ResolveTrafficGoal).
+	// case-insensitive. Empty keeps the default, CLICKS. Sent as the campaign's and the ad group's
+	// optimization_goal, which campaign budget optimization requires to match. Any other value,
+	// LANDING_PAGE_VISIT included (#1175), or any value on an objective other than traffic, is
+	// refused before the first upstream call (ResolveTrafficGoal).
 	TrafficGoal string
 	// AttributionWindow is a CONVERSIONS campaign's view_through_conversion_type (#854): one of
 	// AttributionWindows, case-insensitive. Empty keeps the default, SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
@@ -979,13 +978,26 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 // trafficGoals are the optimization_goal values a traffic campaign may be created with (#942), from
 // Reddit's optimization-goal enum (components_enums_optimization_goal, Ads API v3). The first is
 // the traffic objective's default.
-var trafficGoals = []string{"CLICKS", trafficGoalLandingPage}
+var trafficGoals = []string{"CLICKS"}
 
-// trafficGoalLandingPage is the traffic goal Reddit takes only with a CPM bid type (#1175).
+// trafficGoalLandingPage is in Reddit's enum, but no objective is documented to take it, and Reddit
+// refused it on traffic with campaign budget optimization on and off (paused prod creates,
+// 2026-12-29: "Optimization Goal is not valid for this campaign objective type", #1175). It has its
+// own refusal, because the enum and older callers name it.
 const trafficGoalLandingPage = "LANDING_PAGE_VISIT"
 
 // TrafficGoals returns the accepted CampaignInput.TrafficGoal values, in a fixed order.
 func TrafficGoals() []string { return slices.Clone(trafficGoals) }
+
+// CheckTrafficGoalRefused refuses LANDING_PAGE_VISIT, whatever the objective (#1175). The dispatcher
+// calls it before its deployment gate too, so nobody is told to turn on a flag that cannot help. Its
+// error is a service-authored sentence.
+func CheckTrafficGoalRefused(goal string) error {
+	if strings.ToUpper(strings.TrimSpace(goal)) == trafficGoalLandingPage {
+		return errors.New("trafficGoal LANDING_PAGE_VISIT is refused by Reddit on every traffic campaign; use CLICKS or omit the field")
+	}
+	return nil
+}
 
 // ResolveTrafficGoal validates a traffic goal against the objective it would be created with
 // (resolved like CreateCampaign: empty is the default, conversions) and returns the value to send.
@@ -1000,6 +1012,10 @@ func ResolveTrafficGoal(objective, goal string) (string, error) {
 		objective = defaultRedditObjective
 	}
 	canonical := strings.ToUpper(goal)
+	// Before the objective check, whose "use objective traffic" would not help here.
+	if err := CheckTrafficGoalRefused(goal); err != nil {
+		return "", err
+	}
 	if !slices.Contains(trafficGoals, canonical) {
 		return "", fmt.Errorf("trafficGoal %s is not one of %s", domain.CallerValue(goal), strings.Join(trafficGoals, ", "))
 	}
@@ -2438,9 +2454,8 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		viewThroughConversionType = window
 	}
 
-	// The bid type: the objective's, except CPM for a traffic campaign's landing-page goal (#1175),
-	// CPV15 for a 15-second video goal when VideoCPV15 is set (#882), or when the manual bid below
-	// is a CPV15 one.
+	// The bid type: the objective's, except CPV15 for a 15-second video goal when VideoCPV15 is set
+	// (#882), or when the manual bid below is a CPV15 one.
 	bidType := createBidType(objective, optimizationGoal, in.VideoCPV15)
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
@@ -2449,9 +2464,6 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// budget optimization off, since MANUAL_BIDDING is an ad-group strategy (#881, #943,
 		// manual_bid_types.go). Raised before the account-verify GET, so
 		// operator-safe (issue #208).
-		if err := CheckManualBidTrafficGoal(in.TrafficGoal); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
 		if err := CheckManualBidBudgets(in.AdGroupBudgets != nil); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}

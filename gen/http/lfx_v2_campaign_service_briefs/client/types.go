@@ -13404,28 +13404,27 @@ type CampaignCreateInputRequestBody struct {
 	// the key, or the field set while the flag is off (either value) is refused
 	// with 400 "invalid campaign config: redditConfig.attributionWindow: ..."
 	// before any job exists. REDDIT TRAFFIC GOAL (#942): redditConfig.trafficGoal
-	// (string, objective "traffic" only) is "CLICKS" or "LANDING_PAGE_VISIT",
-	// case-insensitive, sent as the campaign's and the ad group's
-	// optimization_goal; omitted keeps CLICKS. LANDING_PAGE_VISIT bids CPM, so
-	// bidding "manual" (a cost per click) is refused with it. It is OFF unless
-	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
-	// the two (null and blank included), any other objective, a case variant of
-	// the key, or the field set while the flag is off (either value) is refused
-	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
-	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
-	// turns campaign budget optimization OFF: the campaign is created with
-	// is_campaign_budget_optimization false and no goal_type, goal_value,
-	// bid_strategy, bid_type, start_time, end_time, optimization_goal,
-	// conversion_pixel_id or view_through_conversion_type; each ad group carries
-	// those, with its own goal_type (budgetType's pacing) and goal_value
-	// (micro-units). It is an object of amounts in the ad account's currency:
-	// {"communities": n, "keywords": n} when the create has both subreddits and
-	// keywords (the two split ad groups), else {"adGroup": n}; budgetUsd must
-	// equal their total, and each ad group must clear Reddit's $5 daily minimum
-	// for the flight. It cannot be combined with attributionWindow, schedule or a
-	// targetCost/costCap bidding (Reddit documents those only under campaign
-	// budget optimization); a manual bid needs this field and goes on the ad
-	// groups. update-campaign-budget answers 409 for such a campaign. It is OFF
+	// (string, objective "traffic" only) is "CLICKS", case-insensitive, sent as
+	// the campaign's and the ad group's optimization_goal; omitted keeps CLICKS.
+	// "LANDING_PAGE_VISIT" is refused, because Reddit takes it on no traffic
+	// campaign (#1175). It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly
+	// "true". Any other value (null and blank included), any other objective, a
+	// case variant of the key, or the field set while the flag is off (any value)
+	// is refused with 400 "invalid campaign config: redditConfig.trafficGoal: ..."
+	// before any job exists. REDDIT AD-GROUP BUDGETS (#902):
+	// redditConfig.adGroupBudgets turns campaign budget optimization OFF: the
+	// campaign is created with is_campaign_budget_optimization false and no
+	// goal_type, goal_value, bid_strategy, bid_type, start_time, end_time,
+	// optimization_goal, conversion_pixel_id or view_through_conversion_type; each
+	// ad group carries those, with its own goal_type (budgetType's pacing) and
+	// goal_value (micro-units). It is an object of amounts in the ad account's
+	// currency: {"communities": n, "keywords": n} when the create has both
+	// subreddits and keywords (the two split ad groups), else {"adGroup": n};
+	// budgetUsd must equal their total, and each ad group must clear Reddit's $5
+	// daily minimum for the flight. It cannot be combined with attributionWindow,
+	// schedule or a targetCost/costCap bidding (Reddit documents those only under
+	// campaign budget optimization); a manual bid needs this field and goes on the
+	// ad groups. update-campaign-budget answers 409 for such a campaign. It is OFF
 	// unless REDDIT_ADGROUP_BUDGETS_ENABLED is exactly "true". null, a non-object,
 	// an unknown or case-variant key, a non-number, keys that do not match the ad
 	// groups, a total other than budgetUsd, an amount below the floor, a forbidden

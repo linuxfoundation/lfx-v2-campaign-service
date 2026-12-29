@@ -199,9 +199,6 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 		return plan, err
 	}
 	if reddit.ManualCPCBidSupported(cfg.Objective) {
-		if err := reddit.CheckManualBidTrafficGoal(cfg.TrafficGoal); err != nil {
-			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
-		}
 		if err := reddit.CheckManualBidBudgets(cfg.AdGroupBudgets != nil); err != nil {
 			return bidPlan{}, biddingInvalid(key, "%s%s", err.Error(), redditAdGroupBudgetsOffHint())
 		}

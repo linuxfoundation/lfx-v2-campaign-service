@@ -270,12 +270,12 @@ const (
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
 
 	// EnvRedditTrafficGoalEnabled opts a deployment IN to redditConfig.trafficGoal (#942): a traffic
-	// campaign's optimization goal, CLICKS (the default when omitted) or LANDING_PAGE_VISIT, sent as
-	// the campaign's and the ad group's optimization_goal. Only the exact value "true" enables it;
-	// unset or any other value fails closed, and a create that sets the field (either value) is
-	// refused with a 400 before any job exists (and again at dispatch). It names no account
-	// resource, so it is not role-gated. Default-off because Reddit has not accepted a
-	// LANDING_PAGE_VISIT create yet (#1175); turn it on per environment, in lfx-v2-argocd, after a paused create.
+	// campaign's optimization goal, sent as the campaign's and the ad group's optimization_goal.
+	// CLICKS, the default when omitted, is the only value accepted; LANDING_PAGE_VISIT is refused with
+	// the flag on or off, because Reddit takes it on no traffic campaign (#1175). Only the exact value
+	// "true" enables the field; unset or any other value fails closed, and a create that sets it (any
+	// value) is refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated.
 	EnvRedditTrafficGoalEnabled = "REDDIT_TRAFFIC_GOAL_ENABLED"
 
 	// EnvRedditManualCPMCPVEnabled opts a deployment IN to manual CPM and CPV15 bids at create

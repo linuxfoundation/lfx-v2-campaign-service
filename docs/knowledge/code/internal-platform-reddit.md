@@ -1224,7 +1224,7 @@ its `bid_value` is "Used when `is_campaign_budget_optimization` is `true`. Optio
 `bid_strategy` is `MAXIMIZE_VOLUME`. If set at campaign level, it **can't be set** at ad group
 level"; and the ad group's `bid_strategy` and `bid_type` (`components_schema_ad_group_manual`) must
 match the campaign's for CBO. So `CreateCampaign` sends the strategy and the objective's `bid_type`
-(`createBidType`: CPM for `traffic` with `LANDING_PAGE_VISIT`, #1175) on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
+(`createBidType`) on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
 only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
 `traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
 `VIDEO_VIEW_15S` and no live create has sent a video target, #943) and the amount (finite, above zero, at most
@@ -1448,23 +1448,22 @@ Omitted keeps the default.
 ## Traffic goal (#942)
 
 `CampaignInput.TrafficGoal` is a traffic campaign's `optimization_goal`, which
-`redditObjectiveParams` fixes at `CLICKS`. Reddit's optimization-goal enum also has
-`LANDING_PAGE_VISIT`, which optimizes delivery toward people who load the landing page
-(`TrafficGoals`). Like the conversion event it is sent on the campaign and the ad group, which
-campaign budget optimization requires to match. The bid type is CPM for `LANDING_PAGE_VISIT`
-(`createBidType`) and CPC for `CLICKS`: Reddit refused CPC on 2026-12-29 ("Bid type must be CPM for
-this campaign budget optimized Landing Page Optimization campaign", #1175). A manual bid is a cost
-per click, so `CheckManualBidTrafficGoal` refuses it with this goal, in the dispatcher's preflight
-and in `CreateCampaign`. `ResolveTrafficGoal`
-canonicalises the value (case-insensitive) and refuses it on any objective but traffic before the
-first upstream call. The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it
-behind `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (either
-value), a case variant of the key, null, blank, not a string or not a documented value, it is the
-synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
-Omitted keeps CLICKS. The same refusal also said the goal "is not valid for this campaign objective
-type". It did not follow from the bid type: a paused create with CPM and automatic bidding was refused
-on 2026-12-29 for the goal alone, so `LANDING_PAGE_VISIT` does not work on Reddit's `CLICKS`
-objective. #1175 stays open.
+`redditObjectiveParams` fixes at `CLICKS`. `CLICKS` is also the only value accepted (`TrafficGoals`).
+Like the conversion event it is sent on the campaign and the ad group, which campaign budget
+optimization requires to match. `ResolveTrafficGoal` canonicalises the value (case-insensitive) and
+refuses it on any objective but traffic before the first upstream call.
+
+`LANDING_PAGE_VISIT` is in Reddit's optimization-goal enum, but the v3 spec's table of goals per
+objective ("Create Ad Group") lists it under none. Three paused prod creates on 2026-12-29 were refused
+with "Optimization Goal is not valid for this campaign objective type": with bid type CPC, with CPM and
+automatic bidding, and with per-ad-group budgets, where the campaign was made and its ad group refused.
+So `ResolveTrafficGoal` refuses it by name, before the objective check, and the dispatcher before its
+deployment gate, since the flag would not help (`CheckTrafficGoalRefused`, #1175).
+
+The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it behind
+`REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (any value), a case
+variant of the key, null, blank, not a string or not an accepted value, it is the synchronous 400 from
+`PreflightCreate` and is re-checked at dispatch before any Reddit call. Omitted keeps CLICKS.
 
 ## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
 
