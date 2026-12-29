@@ -70,7 +70,7 @@ func (d *MetaDispatcher) writeMetaCampaignHeldBudget(ctx context.Context, client
 	lifetime := upstream == model.BudgetLifetime
 	switch current.BidStrategy {
 	case "":
-		return fmt.Errorf("write meta campaign budget: campaign %s reports no bid strategy, so the budget cannot be checked against it", id)
+		return fmt.Errorf("write meta campaign budget: campaign %s reports no bid strategy, so the budget cannot be checked against it: %w", id, domain.ErrBudgetUnwritable)
 	case meta.BidStrategyCostCap, meta.BidStrategyBidCap:
 		for _, adSetID := range model.MetaRecordedAdSetIDs(campaign.Result) {
 			if err := checkMetaBudgetAgainstBid(ctx, client, adSetID, current.BidStrategy, minor, offset, lifetime); err != nil {

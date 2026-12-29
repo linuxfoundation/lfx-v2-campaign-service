@@ -121,7 +121,7 @@ func TestMeta_WriteBudget_OnCampaign(t *testing.T) {
 		"moved to ad set budgets":  {answers: campaign(auto), is: domain.ErrBudgetUnwritable, want: "holds no budget of its own"},
 		"two budgets":              {answers: campaign(`"daily_budget":"1","lifetime_budget":"2",` + auto), is: domain.ErrBudgetUnwritable},
 		"unreadable budget":        {answers: campaign(`"daily_budget":"10.5",` + auto), is: domain.ErrBudgetUnwritable},
-		"no strategy":              {answers: campaign(`"daily_budget":"1000"`), want: "no bid strategy"},
+		"no strategy":              {answers: campaign(`"daily_budget":"1000"`), is: domain.ErrBudgetUnwritable, want: "no bid strategy"},
 		"another account":          {answers: map[string]metaAddAnswer{"settings 555": {body: `{"id":"555","account_id":"778","daily_budget":"1000",` + auto + `}`}}, is: domain.ErrCampaignAccountMismatch},
 		"no account":               {answers: map[string]metaAddAnswer{"settings 555": {body: `{"id":"555","daily_budget":"1000",` + auto + `}`}}, is: domain.ErrCampaignAccountMismatch},
 		"another campaign":         {answers: map[string]metaAddAnswer{"settings 555": {body: `{"id":"556","account_id":"777","daily_budget":"1000",` + auto + `}`}}, want: "does not describe that campaign"},
