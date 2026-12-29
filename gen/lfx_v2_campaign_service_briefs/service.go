@@ -1727,6 +1727,27 @@ type Service interface {
 	// one is 409, and a problem with the LF system connection or this service is
 	// 500.
 	DeleteMetaRule(context.Context, *DeleteMetaRulePayload) (res *MetaRuleChange, err error)
+	// Read the leads people sent through the Instant Forms of one Meta campaign's
+	// ads, live (#1210). PERSONAL DATA: it requires global_marketing_ops of
+	// {project_id}, checked in the service on top of the route's campaign_manager
+	// (403, or 503 when the check cannot be made). No lead is stored, only their
+	// number is logged, and who asked is recorded before Meta is called (503 when
+	// it cannot be). The response is sent with Cache-Control no-store: do not
+	// cache it. Refused with 400 unless the deployment sets META_LEADS_ENABLED to
+	// exactly "true" (off by default: no lead has been read through this service).
+	// Upstream: GET /{campaign_id}/ads, archived ads included, each of which must
+	// be this campaign's in the connected ad account, then GET /{ad_id}/leads for
+	// each. The form's own list is not used, because one form can serve many
+	// campaigns. The leads of a deleted ad cannot be read this way, and test
+	// leads, which belong to no ad, are not returned. All or nothing: more than
+	// 2000 leads in the range is 409, as is a campaign with more than 200 ads or
+	// 20000 leads in all. Never a partial list. The campaign must record its ad
+	// account and that account must be the connection's (409). Any platform but
+	// Meta is 400. The Meta connection needs Meta's leads_retrieval permission;
+	// without it the read fails with 503. No Meta connection is 404, an unusable
+	// one is 409, and a problem with the LF system connection or this service is
+	// 500.
+	ListMetaLeads(context.Context, *ListMetaLeadsPayload) (res *MetaLeads, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
 	// and toggle-reddit-ad-status accept — each with its live configured_status
@@ -2861,7 +2882,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [96]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-meta-rules", "create-meta-rule", "set-meta-rule-status", "delete-meta-rule", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [97]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "preview-meta-ad-draft", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-meta-rules", "create-meta-rule", "set-meta-rule-status", "delete-meta-rule", "list-meta-leads", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -7532,6 +7553,23 @@ type ListMetaAdsPayload struct {
 	Window *string
 }
 
+// ListMetaLeadsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-meta-leads method.
+type ListMetaLeadsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Only leads sent at or after this time (RFC3339). Omitted, from the first.
+	CreatedFrom *string
+	// Only leads sent before this time (RFC3339). Omitted, up to now.
+	CreatedBefore *string
+}
+
 // ListMetaRulesPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service list-meta-rules method.
 type ListMetaRulesPayload struct {
@@ -7886,6 +7924,51 @@ type MetaDeliveryIssue struct {
 	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
 	// sent it. Absent when not reported.
 	Level *string
+}
+
+type MetaLead struct {
+	// The lead's Meta id
+	ID string
+	// When the person sent it (RFC3339, UTC)
+	CreatedAt string
+	// The Meta ad it came from
+	AdID string
+	// The Instant Form it was sent with. Absent when Meta does not say.
+	FormID *string
+	// The answers, in Meta's order
+	Answers []*MetaLeadAnswer
+	// The form's consent boxes and whether each was ticked. Empty when Meta
+	// reports none. Contact people only for what they agreed to.
+	Consents []*MetaLeadConsent
+}
+
+type MetaLeadAnswer struct {
+	// The form's field name
+	Name string
+	// What the person answered, as Meta holds it. Personal data.
+	Values []string
+}
+
+type MetaLeadConsent struct {
+	// The box's key in the form
+	Key string
+	// Whether the person ticked it
+	Checked bool
+}
+
+// MetaLeads is the result type of the lfx-v2-campaign-service-briefs service
+// list-meta-leads method.
+type MetaLeads struct {
+	// Campaign UUID
+	CampaignID string
+	// The Meta campaign id the leads belong to
+	PlatformCampaignID string
+	// Every lead in the range, ad by ad in Meta's order. Empty when there is none.
+	Leads []*MetaLead
+	// When Meta was read (RFC3339, UTC)
+	ReadAt string
+	// Cache-Control header value: always no-store.
+	CacheControl string
 }
 
 type MetaLearningPhase struct {

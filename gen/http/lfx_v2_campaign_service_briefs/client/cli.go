@@ -3112,6 +3112,76 @@ func BuildDeleteMetaRulePayload(lfxV2CampaignServiceBriefsDeleteMetaRuleProjectI
 	return v, nil
 }
 
+// BuildListMetaLeadsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs list-meta-leads endpoint from CLI flags.
+func BuildListMetaLeadsPayload(lfxV2CampaignServiceBriefsListMetaLeadsProjectID *string, lfxV2CampaignServiceBriefsListMetaLeadsBriefID *string, lfxV2CampaignServiceBriefsListMetaLeadsCampaignID *string, lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom *string, lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore *string, lfxV2CampaignServiceBriefsListMetaLeadsBearerToken *string) (*lfxv2campaignservicebriefs.ListMetaLeadsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsListMetaLeadsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsListMetaLeadsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsListMetaLeadsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var createdFrom *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom != nil {
+			createdFrom = lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_from", *lfxV2CampaignServiceBriefsListMetaLeadsCreatedFrom, goa.FormatDateTime))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var createdBefore *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore != nil {
+			createdBefore = lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore
+			err = goa.MergeErrors(err, goa.ValidateFormat("created_before", *lfxV2CampaignServiceBriefsListMetaLeadsCreatedBefore, goa.FormatDateTime))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsListMetaLeadsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsListMetaLeadsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ListMetaLeadsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.CreatedFrom = createdFrom
+	v.CreatedBefore = createdBefore
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditCampaignEntitiesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs list-reddit-campaign-entities endpoint from
 // CLI flags.

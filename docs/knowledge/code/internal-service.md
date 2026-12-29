@@ -2696,6 +2696,17 @@ codes, any other refusal a 503. Each write is recorded first in `platform_action
 filled in afterwards, best effort, and the username never reaches a log line. The rest is `classifyMetaAdSetError`'s (`read_rules`, `change_rule`). See
 [Meta ad sets](../architecture/meta-ad-sets.md).
 
+## Meta leads (`meta_leads.go`, #1210)
+
+`list-meta-leads` returns personal data. In order: `META_LEADS_ENABLED` (400), the range (400), the
+`global_marketing_ops` check (403, or 503 when it cannot be made; the gateway admits `campaign_manager` to every
+briefs route, so this check is the one that counts), then the campaign row, the record of who asked in
+`platform_action_log` (503 when it cannot be written, and Meta is not called) and the optional `MetaLeadReader`
+(`read_meta_leads`, 90 s). Only the number of leads and the range are logged, and the response carries `Cache-Control: no-store`.
+`classifyMetaLeadsError` turns too many leads or ads into a 409, a timeout into its own 503, and words the ownership
+refusals for leads; the rest is `classifyMetaAdSetError`'s
+(`read_leads`). See [Meta ad sets](../architecture/meta-ad-sets.md).
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `ListMetaAds` serves `list-meta-ads` through the optional `MetaAdReader` capability

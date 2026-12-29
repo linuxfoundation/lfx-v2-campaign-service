@@ -2397,6 +2397,20 @@ type DeleteMetaRuleResponseBody struct {
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 }
 
+// ListMetaLeadsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body.
+type ListMetaLeadsResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Meta campaign id the leads belong to
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// Every lead in the range, ad by ad in Meta's order. Empty when there is none.
+	Leads []*MetaLeadResponseBody `form:"leads" json:"leads" xml:"leads"`
+	// When Meta was read (RFC3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+}
+
 // ListRedditCampaignEntitiesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
 // endpoint HTTP response body.
@@ -7538,6 +7552,89 @@ type DeleteMetaRuleUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaLeadsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListMetaLeadsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Conflict" error.
+type ListMetaLeadsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListMetaLeadsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListMetaLeadsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Forbidden" error.
+type ListMetaLeadsForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListMetaLeadsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "NotFound" error.
+type ListMetaLeadsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListMetaLeadsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaLeadsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-meta-leads" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListMetaLeadsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListRedditCampaignEntitiesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -12533,6 +12630,39 @@ type MetaRuleConditionResponseBody struct {
 	MinorUnits bool `form:"minor_units" json:"minor_units" xml:"minor_units"`
 }
 
+// MetaLeadResponseBody is used to define fields on response body types.
+type MetaLeadResponseBody struct {
+	// The lead's Meta id
+	ID string `form:"id" json:"id" xml:"id"`
+	// When the person sent it (RFC3339, UTC)
+	CreatedAt string `form:"created_at" json:"created_at" xml:"created_at"`
+	// The Meta ad it came from
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The Instant Form it was sent with. Absent when Meta does not say.
+	FormID *string `form:"form_id,omitempty" json:"form_id,omitempty" xml:"form_id,omitempty"`
+	// The answers, in Meta's order
+	Answers []*MetaLeadAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+	// The form's consent boxes and whether each was ticked. Empty when Meta
+	// reports none. Contact people only for what they agreed to.
+	Consents []*MetaLeadConsentResponseBody `form:"consents" json:"consents" xml:"consents"`
+}
+
+// MetaLeadAnswerResponseBody is used to define fields on response body types.
+type MetaLeadAnswerResponseBody struct {
+	// The form's field name
+	Name string `form:"name" json:"name" xml:"name"`
+	// What the person answered, as Meta holds it. Personal data.
+	Values []string `form:"values" json:"values" xml:"values"`
+}
+
+// MetaLeadConsentResponseBody is used to define fields on response body types.
+type MetaLeadConsentResponseBody struct {
+	// The box's key in the form
+	Key string `form:"key" json:"key" xml:"key"`
+	// Whether the person ticked it
+	Checked bool `form:"checked" json:"checked" xml:"checked"`
+}
+
 // RedditCampaignEntityResponseBody is used to define fields on response body
 // types.
 type RedditCampaignEntityResponseBody struct {
@@ -15795,6 +15925,30 @@ func NewDeleteMetaRuleResponseBody(res *lfxv2campaignservicebriefs.MetaRuleChang
 		CampaignID: res.CampaignID,
 		RuleID:     res.RuleID,
 		Outcome:    res.Outcome,
+	}
+	return body
+}
+
+// NewListMetaLeadsResponseBody builds the HTTP response body from the result
+// of the "list-meta-leads" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewListMetaLeadsResponseBody(res *lfxv2campaignservicebriefs.MetaLeads) *ListMetaLeadsResponseBody {
+	body := &ListMetaLeadsResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		ReadAt:             res.ReadAt,
+	}
+	if res.Leads != nil {
+		body.Leads = make([]*MetaLeadResponseBody, len(res.Leads))
+		for i, val := range res.Leads {
+			if val == nil {
+				body.Leads[i] = nil
+				continue
+			}
+			body.Leads[i] = marshalLfxv2campaignservicebriefsMetaLeadToMetaLeadResponseBody(val)
+		}
+	} else {
+		body.Leads = []*MetaLeadResponseBody{}
 	}
 	return body
 }
@@ -21229,6 +21383,95 @@ func NewDeleteMetaRuleUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.U
 	return body
 }
 
+// NewListMetaLeadsBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ListMetaLeadsBadRequestResponseBody {
+	body := &ListMetaLeadsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsConflictResponseBody builds the HTTP response body from the
+// result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ListMetaLeadsConflictResponseBody {
+	body := &ListMetaLeadsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListMetaLeadsServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ListMetaLeadsServiceUnavailableResponseBody {
+	body := &ListMetaLeadsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsForbiddenResponseBody builds the HTTP response body from the
+// result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *ListMetaLeadsForbiddenResponseBody {
+	body := &ListMetaLeadsForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ListMetaLeadsInternalServerErrorResponseBody {
+	body := &ListMetaLeadsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ListMetaLeadsNotFoundResponseBody {
+	body := &ListMetaLeadsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ListMetaLeadsPayloadTooLargeResponseBody {
+	body := &ListMetaLeadsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaLeadsUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-meta-leads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListMetaLeadsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ListMetaLeadsUnauthorizedResponseBody {
+	body := &ListMetaLeadsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditCampaignEntitiesBadRequestResponseBody builds the HTTP response
 // body from the result of the "list-reddit-campaign-entities" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -26282,6 +26525,20 @@ func NewDeleteMetaRulePayload(projectID string, briefID string, campaignID strin
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.RuleID = ruleID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaLeadsPayload builds a lfx-v2-campaign-service-briefs service
+// list-meta-leads endpoint payload.
+func NewListMetaLeadsPayload(projectID string, briefID string, campaignID string, createdFrom *string, createdBefore *string, bearerToken *string) *lfxv2campaignservicebriefs.ListMetaLeadsPayload {
+	v := &lfxv2campaignservicebriefs.ListMetaLeadsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.CreatedFrom = createdFrom
+	v.CreatedBefore = createdBefore
 	v.BearerToken = bearerToken
 
 	return v

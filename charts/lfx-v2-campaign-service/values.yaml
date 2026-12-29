@@ -1410,6 +1410,15 @@ app:
     META_AUDIENCE_CREATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to list-meta-leads (#1210): the leads people sent
+    # through the Instant Forms of one Meta campaign's ads. PERSONAL DATA: the
+    # service requires global_marketing_ops, stores no lead, logs only a count,
+    # records who asked in platform_action_log before it reads, and answers with Cache-Control no-store. The Meta connection needs Meta's
+    # leads_retrieval permission. Off, the route answers 400. Any value other than
+    # "true" is treated as off.
+    META_LEADS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to Meta video ads (#550 gap 9):
     # metaConfig.variants[].videoAssetId, a stored MP4 uploaded to the ad account
     # (/advideos), awaited until Meta has encoded it (at most 60 s, inside the

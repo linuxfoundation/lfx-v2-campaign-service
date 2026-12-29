@@ -1338,6 +1338,12 @@ const (
 	// EnvMetaAudienceTargetingEnabled too.
 	EnvMetaAudienceCreateEnabled = "META_AUDIENCE_CREATE_ENABLED"
 
+	// EnvMetaLeadsEnabled opts a deployment IN to list-meta-leads (#1210): the leads people sent through the
+	// Instant Forms of one Meta campaign's ads, which are personal data. Only the exact value "true" enables
+	// it; otherwise it answers 400 before anything is read. global_marketing_ops only, checked in the service.
+	// Off by default: no lead has been read through this service.
+	EnvMetaLeadsEnabled = "META_LEADS_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is

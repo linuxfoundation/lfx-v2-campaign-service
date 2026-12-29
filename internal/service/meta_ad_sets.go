@@ -767,6 +767,10 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		opName = "change_meta_rule"
 		failed = "the automated rule could not be changed; nothing was changed on Meta"
 		nothing = " — nothing was changed"
+	case "read_leads":
+		// list-meta-leads (#1210) shares this mapping after its own cases (classifyMetaLeadsError).
+		opName = opReadMetaLeads
+		failed = "the campaign's leads could not be read from Meta; the Meta connection may lack the leads_retrieval permission"
 	case "add_ad":
 		// add-meta-ad (#1105) shares this mapping after its own sentinels (classifyMetaAdAddError).
 		opName = opAddMetaAd

@@ -1221,6 +1221,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-rules/120211601088930006/status", true},
+		// The leads of a Meta campaign (#1210).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-leads", true},
 		// The LinkedIn campaign archive (cs#1040).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment

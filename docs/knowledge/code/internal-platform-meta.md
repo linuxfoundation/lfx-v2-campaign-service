@@ -1899,6 +1899,21 @@ this code.
   `confirmedOnce` is `postConfirmedOnce` for any method. Code 2703 is Meta's refusal of a cost condition on a rule that
   turns ads off; its own guide has such a rule, so none is refused here.
 
+## Leads (`leads.go`, #1210)
+
+`ListCampaignLeads` reads the leads of one campaign, all or nothing, from Meta's lead retrieval guide. There is no
+campaign edge, and a form can serve many campaigns, so it lists the campaign's ads and reads `/{ad_id}/leads` of each.
+
+- An ad must report this campaign and this ad account, and a lead must not name another ad.
+- Archived ads are asked for by status: read on the LF account on 29 Dec 2026, Meta leaves them out otherwise and
+  refuses a filter that names `DELETED`. A deleted ad's leads cannot be read this way.
+- The time range goes to Meta as `time_created` filters and is checked again on every row, because Meta's guide and
+  its reference disagree on whether the edge takes a filter.
+- Bounds: 2000 leads in the range (`LeadsMax`), 200 ads, and 20000 rows whatever the range. Past any the read fails.
+  Five ads are read at once, because each costs a request.
+- `is_checked` is `"1"` or `""` in Meta's guide. Any value it does not show fails the read: a consent is not guessed.
+- No error holds a value from a lead. No lead has been read through this code.
+
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 
 `SearchTargeting(ctx, kind, query)` runs one Targeting Search for the metaConfig.targeting pickers:

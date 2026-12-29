@@ -1007,6 +1007,9 @@ var (
 	// never contacted; mapped to 400.
 	ErrMetaAdSetsUnsupported = errors.New("ad-set operations are not supported for this platform")
 
+	// ErrMetaLeadsUnsupported indicates a lead read (#1210) for a platform without one. Mapped to 400.
+	ErrMetaLeadsUnsupported = errors.New("leads can be read for Meta campaigns only")
+
 	// ErrMetaAdSetInvalid indicates an ad set id that cannot name a Meta ad set (not a canonical
 	// numeric id). Refused before any connection work; mapped to 400.
 	ErrMetaAdSetInvalid = errors.New("not a valid meta ad set id")

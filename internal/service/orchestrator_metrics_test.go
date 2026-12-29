@@ -1136,6 +1136,11 @@ func (d upstreamCapableDispatcher) DeleteMetaRule(context.Context, string, model
 	return d.err
 }
 
+// ReadMetaLeads implements the Meta lead read (#1210) for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaLeads(context.Context, string, model.Provider, *model.Campaign, meta.LeadRange) ([]model.MetaLead, error) {
+	return nil, d.err
+}
+
 // AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
 func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
 	if d.err != nil {
@@ -1894,6 +1899,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opDeleteMetaRule,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				err := o.DeleteMetaRule(ctx, "p1", platform, campaign, "1")
+				return err
+			},
+		},
+		{
+			name: "read meta leads",
+			op:   opReadMetaLeads,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaLeads(ctx, "p1", platform, campaign, meta.LeadRange{})
 				return err
 			},
 		},

@@ -194,6 +194,10 @@ type Client struct {
 	// delete-meta-rule endpoint.
 	DeleteMetaRuleDoer goahttp.Doer
 
+	// ListMetaLeads Doer is the HTTP client used to make requests to the
+	// list-meta-leads endpoint.
+	ListMetaLeadsDoer goahttp.Doer
+
 	// ListRedditCampaignEntities Doer is the HTTP client used to make requests to
 	// the list-reddit-campaign-entities endpoint.
 	ListRedditCampaignEntitiesDoer goahttp.Doer
@@ -466,6 +470,7 @@ func NewClient(
 		CreateMetaRuleDoer:                   doer,
 		SetMetaRuleStatusDoer:                doer,
 		DeleteMetaRuleDoer:                   doer,
+		ListMetaLeadsDoer:                    doer,
 		ListRedditCampaignEntitiesDoer:       doer,
 		ToggleRedditAdGroupStatusDoer:        doer,
 		ToggleRedditAdStatusDoer:             doer,
@@ -1577,6 +1582,30 @@ func (c *Client) DeleteMetaRule() goa.Endpoint {
 		resp, err := c.DeleteMetaRuleDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "delete-meta-rule", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaLeads returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service list-meta-leads server.
+func (c *Client) ListMetaLeads() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaLeadsRequest(c.encoder)
+		decodeResponse = DecodeListMetaLeadsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaLeadsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaLeadsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-meta-leads", err)
 		}
 		return decodeResponse(resp)
 	}
