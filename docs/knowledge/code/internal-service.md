@@ -2684,7 +2684,7 @@ claim for the cooldown.
 ## Meta automated rules (`meta_ad_rules.go`, #1209)
 
 `list-meta-rules`, `create-meta-rule`, `set-meta-rule-status` and `delete-meta-rule` go through the optional
-`MetaRuleManager` (`Orchestrator.withMetaRules`, ops `read_meta_rules`, `create_meta_rule`, `set_meta_rule_status`,
+`MetaRuleManager` (`Orchestrator.metaRuleManager`, ops `read_meta_rules`, `create_meta_rule`, `set_meta_rule_status`,
 `delete_meta_rule`, 30 s). The three writes are a 400 unless `META_AD_RULES_ENABLED` is exactly `"true"`. They change
 nothing on the campaign or its row, so there is no If-Match and no claim. `classifyMetaRuleError` maps the rule
 sentinels and `*model.MetaRuleWriteError`: unconfirmed is a 503 that says so, a refused create is a 400 with Meta's

@@ -39,55 +39,70 @@ const (
 // metaRuleCallTimeout bounds one rule call: its reads and at most one write.
 const metaRuleCallTimeout = 30 * time.Second
 
-// withMetaRules runs call on the platform's MetaRuleManager, timed and recorded as op.
-func (o *Orchestrator) withMetaRules(ctx context.Context, op string, platform model.Provider, campaign *model.Campaign, call func(context.Context, MetaRuleManager) error) error {
+// metaRuleManager resolves the platform's MetaRuleManager for one rule call on a provisioned campaign, with the
+// call's time limit. Each caller records its own operation, so the instrumentation test can see the token.
+func (o *Orchestrator) metaRuleManager(ctx context.Context, platform model.Provider, campaign *model.Campaign) (MetaRuleManager, context.Context, context.CancelFunc, error) {
 	m, ok := o.dispatchers[platform].(MetaRuleManager)
 	if !ok {
-		return fmt.Errorf("%w: %s", domain.ErrMetaRulesUnsupported, platform)
+		return nil, nil, nil, fmt.Errorf("%w: %s", domain.ErrMetaRulesUnsupported, platform)
 	}
 	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
-		return ErrCampaignNotProvisioned
+		return nil, nil, nil, ErrCampaignNotProvisioned
 	}
 	callCtx, cancel := context.WithTimeout(ctx, metaRuleCallTimeout)
-	defer cancel()
-	start := time.Now()
-	err := call(callCtx, m)
-	o.recordUpstream(ctx, platform, op, start, err)
-	return err
+	return m, callCtx, cancel, nil
 }
 
 // ReadMetaRules lists the campaign's automated rules.
-func (o *Orchestrator) ReadMetaRules(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (out []model.MetaRule, err error) {
-	err = o.withMetaRules(ctx, opReadMetaRules, platform, campaign, func(ctx context.Context, m MetaRuleManager) (e error) {
-		out, e = m.ReadMetaRules(ctx, projectID, platform, campaign)
-		return e
-	})
-	return out, err
+func (o *Orchestrator) ReadMetaRules(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) ([]model.MetaRule, error) {
+	m, callCtx, cancel, err := o.metaRuleManager(ctx, platform, campaign)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	start := time.Now()
+	rules, err := m.ReadMetaRules(callCtx, projectID, platform, campaign)
+	o.recordUpstream(ctx, platform, opReadMetaRules, start, err)
+	return rules, err
 }
 
 // CreateMetaRule makes one rule. The write is never retried.
-func (o *Orchestrator) CreateMetaRule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, spec meta.RuleSpec) (id string, err error) {
-	err = o.withMetaRules(ctx, opCreateMetaRule, platform, campaign, func(ctx context.Context, m MetaRuleManager) (e error) {
-		id, e = m.CreateMetaRule(ctx, projectID, platform, campaign, spec)
-		return e
-	})
+func (o *Orchestrator) CreateMetaRule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, spec meta.RuleSpec) (string, error) {
+	m, callCtx, cancel, err := o.metaRuleManager(ctx, platform, campaign)
+	if err != nil {
+		return "", err
+	}
+	defer cancel()
+	start := time.Now()
+	id, err := m.CreateMetaRule(callCtx, projectID, platform, campaign, spec)
+	o.recordUpstream(ctx, platform, opCreateMetaRule, start, err)
 	return id, err
 }
 
 // SetMetaRuleStatus turns one rule on or off.
-func (o *Orchestrator) SetMetaRuleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, ruleID, status string) (outcome string, err error) {
-	err = o.withMetaRules(ctx, opSetMetaRuleStatus, platform, campaign, func(ctx context.Context, m MetaRuleManager) (e error) {
-		outcome, e = m.SetMetaRuleStatus(ctx, projectID, platform, campaign, ruleID, status)
-		return e
-	})
+func (o *Orchestrator) SetMetaRuleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, ruleID, status string) (string, error) {
+	m, callCtx, cancel, err := o.metaRuleManager(ctx, platform, campaign)
+	if err != nil {
+		return "", err
+	}
+	defer cancel()
+	start := time.Now()
+	outcome, err := m.SetMetaRuleStatus(callCtx, projectID, platform, campaign, ruleID, status)
+	o.recordUpstream(ctx, platform, opSetMetaRuleStatus, start, err)
 	return outcome, err
 }
 
 // DeleteMetaRule deletes one rule.
 func (o *Orchestrator) DeleteMetaRule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, ruleID string) error {
-	return o.withMetaRules(ctx, opDeleteMetaRule, platform, campaign, func(ctx context.Context, m MetaRuleManager) error {
-		return m.DeleteMetaRule(ctx, projectID, platform, campaign, ruleID)
-	})
+	m, callCtx, cancel, err := o.metaRuleManager(ctx, platform, campaign)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	start := time.Now()
+	err = m.DeleteMetaRule(callCtx, projectID, platform, campaign, ruleID)
+	o.recordUpstream(ctx, platform, opDeleteMetaRule, start, err)
+	return err
 }
 
 // metaRulesEnabled reports whether this deployment opted in to changing Meta's automated rules
