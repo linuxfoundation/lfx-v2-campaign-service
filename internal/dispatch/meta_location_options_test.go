@@ -45,6 +45,19 @@ func TestMeta_PreflightCreate_LocationOptionsFlag(t *testing.T) {
 	})
 }
 
+// TestMeta_PreflightCreate_GeoMarketsFlag: metro areas need their own flag, and on, no other (#1181).
+func TestMeta_PreflightCreate_GeoMarketsFlag(t *testing.T) {
+	const config = `{"metaConfig":{"targeting":{"geoMarkets":["COMSCORE_MARKET:2001"]}}}`
+	t.Setenv(constants.EnvMetaLocationOptionsEnabled, "true")
+	t.Setenv(constants.EnvMetaGeoMarketTargetingEnabled, "TRUE")
+	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{{name: "off", config: config,
+		want: "metaConfig.targeting.geoMarkets is disabled on this deployment (META_GEO_MARKET_TARGETING_ENABLED is not \"true\")"}})
+	t.Setenv(constants.EnvMetaGeoMarketTargetingEnabled, "true")
+	t.Setenv(constants.EnvMetaAudienceTargetingEnabled, "false")
+	runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{{name: "on", config: config},
+		{name: "an old key", config: `{"metaConfig":{"targeting":{"geoMarkets":["DMA:501"]}}}`, want: `geoMarkets entry "DMA:501" is not a Meta metro area key`}})
+}
+
 // TestRecordMetaTargeting_CityRadius: the recorded radius stands for every recorded city, so it goes
 // when an update adds a city (sent without one) or leaves none, and stays otherwise (#1048).
 func TestRecordMetaTargeting_CityRadius(t *testing.T) {

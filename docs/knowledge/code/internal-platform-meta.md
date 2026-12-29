@@ -1763,6 +1763,17 @@ the new ones could contradict them), and otherwise keeps both as Meta reports th
 readback does not report them. Not verified live: that Meta takes `cities` in
 `excluded_geo_locations` (its guide shows `regions` only), and the lookup's postal code fields.
 
+**US metro areas (#1181, `geo_markets.go`).** `AudienceTargeting.GeoMarkets` (Comscore Market keys,
+`COMSCORE_MARKET:2001`, at most `MaxGeoKeys`) joins `geo_locations.geo_markets`. Meta's docs (read
+2026-12-29) no longer show the older `DMA:` keys, and `adgeolocationmeta` documents no geo market
+parameter. So `checkGeoMarkets` takes the country as US, refuses the US as a country and any US region,
+city or postal code beside them, targeted or excluded (an overlap could not be told), and confirms the keys with one
+`GET /act_<id>/delivery_estimate` whose targeting is only them, before any write. Behind
+`META_GEO_MARKET_TARGETING_ENABLED`. A special ad category refuses them: Meta's page lists `metro_area`
+as unsupported and does not name geo markets. The targeting update refuses new locations on such an ad
+set (`ErrTargetingOtherLocations`), and the settings readback does not report them. Not verified live:
+the ad set field, and that the estimate refuses a key Meta does not know rather than ignoring it.
+
 **City radius (#1048, `geo_targeting.go`).** `AudienceTargeting.CityRadius` (`distance`, `unit`) is sent
 as `radius` / `distance_unit` on every listed city; without it Meta's default applies.
 `normalizeCityRadius` holds Meta's range per unit (10 to 50 miles, 17 to 80 kilometers) and refuses a
@@ -1828,7 +1839,8 @@ filtered by name with `FilterTargetingOptions`; `SearchTargetingAll` returns it 
 caching caller), `locale` → `GET /search?type=adlocale&q=&limit=50` (the keys `locales` takes) and
 `location` → `GET /search?type=adgeolocation&q=&location_types=["region","city"]&limit=50` (the keys
 `regions` and `cities` take); `postal_code` is the same with `location_types=["zip"]` (the keys `zips`
-takes, `zipKeyRE`), the main city as its `Description`. Locale, location and postal code rows carry their identifier in `key`, not `id`, and
+takes, `zipKeyRE`), the main city as its `Description`; `geo_market` is the same with
+`location_types=["geo_market"]` (the keys `geoMarkets` takes, `geoMarketKeyRE`). Locale, location, postal code and geo market rows carry their identifier in `key`, not `id`, and
 are kept only when that key is canonical (`canonicalCampaignIDRe`: no 0, no leading zero, as create
 requires; a locale key must also fit an int64) and, for a location, only when its `type` is `region`
 or `city`, de-duplicated by type and key; a location option also

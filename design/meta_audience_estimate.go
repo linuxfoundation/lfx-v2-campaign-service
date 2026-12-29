@@ -26,7 +26,7 @@ var MetaAdsAudienceEstimate = Type("meta-ads-audience-estimate", func() {
 	Attribute("audience_size_upper_bound", Int64, "Meta's estimate of the people active in the past month who match, upper bound. Present only when status is available.", func() {
 		Example(1400000)
 	})
-	Attribute("countries", ArrayOf(String), "The whole countries targeted, as the create would send them: a geoTargets entry Meta does not accept, or that needs a regional declaration, is left out, and US stands in when no place is named. Empty when only regions, cities or postal codes are targeted.", func() {
+	Attribute("countries", ArrayOf(String), "The whole countries targeted, as the create would send them: a geoTargets entry Meta does not accept, or that needs a regional declaration, is left out, and US stands in when no place is named. Empty when only regions, cities, postal codes or metro areas are targeted.", func() {
 		Example([]string{"US", "CA"})
 	})
 	Required("account_id", "status", "countries")

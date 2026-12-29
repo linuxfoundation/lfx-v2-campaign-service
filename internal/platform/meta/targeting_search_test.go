@@ -64,6 +64,7 @@ func TestSearchTargeting_RequestShapes(t *testing.T) {
 		{TargetingSearchLocale, url.Values{"type": {"adlocale"}, "q": {"cloud native"}, "limit": {"50"}}},
 		{TargetingSearchLocation, url.Values{"type": {"adgeolocation"}, "q": {"cloud native"}, "limit": {"50"}, "location_types": {`["region","city"]`}}},
 		{TargetingSearchPostalCode, url.Values{"type": {"adgeolocation"}, "q": {"cloud native"}, "limit": {"50"}, "location_types": {`["zip"]`}}},
+		{TargetingSearchGeoMarket, url.Values{"type": {"adgeolocation"}, "q": {"cloud native"}, "limit": {"50"}, "location_types": {`["geo_market"]`}}},
 	} {
 		srv, last, _ := searchServer(t, http.StatusOK, `{"data":[]}`)
 		rows, _, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), tc.kind, "  cloud native ")
@@ -141,6 +142,11 @@ func TestSearchTargeting_KeyedKinds(t *testing.T) {
 			{"key":"2490299","name":"Austin","type":"city","country_code":"US"},
 			{"key":"78701","name":"No country","type":"zip","country_code":"US"}]}`,
 			[]TargetingOption{{ID: "US:78701", Name: "78701", Description: "Austin", CountryCode: "US", Region: "Texas"}}, 2},
+		{"geo market", TargetingSearchGeoMarket, `{"data":[
+			{"key":"COMSCORE_MARKET:2051","name":"New Orleans, LA","type":"geo_market","country_code":"US","country_name":"United States"},
+			{"key":"DMA:622","name":"An old key","type":"geo_market","country_code":"US"},
+			{"key":"2490299","name":"Austin","type":"city","country_code":"US"}]}`,
+			[]TargetingOption{{ID: "COMSCORE_MARKET:2051", Name: "New Orleans, LA", CountryCode: "US"}}, 2},
 	} {
 		srv, _, _ := searchServer(t, http.StatusOK, tc.body)
 		rows, dropped, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), tc.kind, "en")

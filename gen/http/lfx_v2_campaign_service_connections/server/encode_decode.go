@@ -7924,8 +7924,8 @@ func DecodeSearchMetaTargetingOptionsRequest(mux goahttp.Muxer, decoder func(*ht
 		if type_ == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("type", "query string"))
 		}
-		if !(type_ == "interest" || type_ == "behavior" || type_ == "work_position" || type_ == "locale" || type_ == "location" || type_ == "postal_code") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("type", type_, []any{"interest", "behavior", "work_position", "locale", "location", "postal_code"}))
+		if !(type_ == "interest" || type_ == "behavior" || type_ == "work_position" || type_ == "locale" || type_ == "location" || type_ == "postal_code" || type_ == "geo_market") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("type", type_, []any{"interest", "behavior", "work_position", "locale", "location", "postal_code", "geo_market"}))
 		}
 		query = qp.Get("query")
 		if query == "" {
