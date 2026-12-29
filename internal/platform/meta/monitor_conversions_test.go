@@ -31,6 +31,10 @@ func TestAdSetResultAction(t *testing.T) {
 		{"app event", `"OFFSITE_CONVERSIONS"`, `{"application_id":"9","object_store_url":"https://x","custom_event_type":"PURCHASE"}`, "", true},
 		{"offline event", `"OFFSITE_CONVERSIONS"`, `{"offline_conversion_data_set_id":"9","custom_event_type":"PURCHASE"}`, "", true},
 		{"installs and conversions", `"APP_INSTALLS_AND_OFFSITE_CONVERSIONS"`, leadPixel, "", true},
+		{"installs", `"APP_INSTALLS"`, `{"application_id":"9"}`, "", true},
+		{"purchases in a chat", `"MESSAGING_PURCHASE_CONVERSION"`, `{"page_id":"5"}`, "", true},
+		{"a goal Meta adds later", `"SOMETHING_NEW"`, ``, "", true},
+		{"engagement", `"POST_ENGAGEMENT"`, `{"page_id":"5"}`, "", false},
 		{"unmapped event", `"OFFSITE_CONVERSIONS"`, `{"custom_event_type":"ADD_TO_CART"}`, "", true},
 		{"no promoted object", `"OFFSITE_CONVERSIONS"`, ``, "", true},
 		{"null goal", `null`, ``, "", true},
@@ -91,7 +95,8 @@ func TestReadAccountConversions_CountsEachCampaignsOwnResult(t *testing.T) {
 			resultAdSet("11", "1", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("12", "1", "LINK_CLICKS", `{}`) + "," +
 				resultAdSet("21", "2", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("41", "4", "LINK_CLICKS", `{}`),
 			resultAdSet("22", "2", "OFFSITE_CONVERSIONS", buyPixel) + "," + resultAdSet("31", "3", "LEAD_GENERATION", `{"page_id":"5"}`) + "," +
-				resultAdSet("51", "5", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("61", "6", "OFFSITE_CONVERSIONS", leadPixel),
+				resultAdSet("51", "5", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("61", "6", "OFFSITE_CONVERSIONS", leadPixel) + "," +
+				resultAdSet("71", "7", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("72", "7", "APP_INSTALLS", `{"application_id":"9"}`),
 		},
 		[]string{
 			`{"campaign_id":"1","actions":[{"action_type":"link_click","value":"40"},{"action_type":"offsite_conversion.fb_pixel_lead","value":"3"}]},` +
@@ -103,7 +108,7 @@ func TestReadAccountConversions_CountsEachCampaignsOwnResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2 wants two results, 4 wants none, 5 has unreadable actions; 6 had no delivery.
+	// 2 and 7 want two results, 4 wants none, 5 has unreadable actions; 6 had no delivery.
 	if want := map[string]float64{"1": 3, "3": 7, "6": 0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

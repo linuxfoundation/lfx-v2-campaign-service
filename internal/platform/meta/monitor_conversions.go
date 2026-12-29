@@ -26,18 +26,23 @@ type adSetResultWire struct {
 }
 
 // adSetResultAction is the Insights action_type that counts the result an ad set is optimized for.
-// wants is false for a goal that is not a conversion (clicks, reach, ...). wants with an empty
-// action is a conversion this client cannot name: an event outside conversionActionTypes, a custom
-// pixel rule or event string, an app or offline event, or a value it cannot read.
+// wants is false only for the listed goals that are not conversions (clicks, reach, ...). wants with an
+// empty action is a result this client cannot name: any other goal, an event outside
+// conversionActionTypes, a custom pixel rule or event string, an app or offline event, or a value it
+// cannot read.
 func adSetResultAction(goal, promoted json.RawMessage) (action string, wants bool) {
 	switch g := rawString(goal); g {
 	case "LEAD_GENERATION", "QUALITY_LEAD":
 		return actionOnFacebookLead, true
 	case "OFFSITE_CONVERSIONS", "VALUE":
-	case "", "APP_INSTALLS_AND_OFFSITE_CONVERSIONS":
-		return "", true // unreadable, or a conversion counted together with installs
-	default:
+	case OptimizationLinkClicks, OptimizationLandingPageViews, OptimizationReach, OptimizationImpressions,
+		OptimizationAdRecallLift, OptimizationThruPlay, "POST_ENGAGEMENT", "PAGE_LIKES", "ENGAGED_USERS",
+		"EVENT_RESPONSES", "PROFILE_VISIT", "VISIT_INSTAGRAM_PROFILE", "PROFILE_AND_PAGE_ENGAGEMENT", "REMINDERS_SET":
 		return "", false
+	default:
+		// Unreadable, or a result not counted here (installs, purchases in a chat, calls, or a goal Meta
+		// adds later). Leaving it out would publish the campaign's other result as its only one.
+		return "", true
 	}
 	var po struct {
 		CustomConversionID json.RawMessage `json:"custom_conversion_id"`
@@ -133,7 +138,7 @@ func (c *Client) ReadAccountConversions(ctx context.Context, accountID, since, u
 }
 
 // accountResultActions maps each campaign whose ad sets agree on one countable result to the
-// Insights action_type that counts it. Ad sets with a non-conversion goal do not take part.
+// Insights action_type that counts it. Ad sets with a goal known not to be a conversion do not take part.
 func (c *Client) accountResultActions(ctx context.Context, accountID string) (map[string]string, error) {
 	out := map[string]string{} // "" marks a campaign with no single countable result
 	ids := map[string]struct{}{}
