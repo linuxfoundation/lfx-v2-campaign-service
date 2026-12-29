@@ -1919,7 +1919,8 @@ campaign edge, and a form can serve many campaigns, so it lists the campaign's a
 `SendConversionEvents(ctx, accountID, spec)` sends website conversions with Meta's Conversions API,
 `POST /{pixel_id}/events`. From Meta's guides, never run live.
 
-- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run. Contact details are
+- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run; the hash, page address and
+  IP address checks are [conversiondata](internal-platform-conversiondata.md)'s. Contact details are
   accepted only as 64 lower-case hex characters, and the hash of an empty text is refused. No error holds a value from
   an event. A page address with a query, fragment, login or `@` (encoded or not), or an `@` in an event's name or id, is refused,
   since those can hold personal details.

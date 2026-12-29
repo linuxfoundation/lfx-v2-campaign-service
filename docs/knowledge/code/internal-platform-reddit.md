@@ -1614,6 +1614,26 @@ body repeats a key, whose `data` is not an object, or whose id fails `ValidCusto
 `ErrRetargetingAudienceUnconfirmed`: the audience may exist. Not yet exercised against a live
 account; the dispatcher gates it on `REDDIT_AUDIENCE_CREATE_ENABLED`.
 
+## Conversion events (`conversion_events.go`, #1213)
+
+`SendConversionEvents(ctx, spec)` sends website conversions with Reddit's Conversions API,
+`POST /pixels/{pixel_id}/conversion_events` (`post_conversion_events`, OAuth scope `adsconversions`). From Reddit's
+public v3 OpenAPI document (copy of 2026-12-29), never run live.
+
+- `NormalizeConversionEvents` is the pure rule set the service, dispatcher and client all run, on top of the shared
+  [conversiondata](internal-platform-conversiondata.md) checks. Contact details are accepted only as SHA-256 hashes. The
+  document does not say that hashes may be sent; Reddit's own Google Tag Manager template sends them in the same fields.
+- At least one of `click_id`, `rdt_uuid`, an IP address or a hashed email, phone or external id is needed. The 7-day age
+  limit and the 200-event cap are this service's; Reddit takes 1,000 events and its document names no age.
+- `event_time` goes out in epoch **milliseconds**, `event_id` as `metadata.conversion_id`, and `action_source` is always
+  `WEBSITE`. Limited Data Use is `modes: ["LDU"]`, with the country and region the caller gave.
+- `checkConversionPixel` first lists the ad account's pixels. A pixel that is not there is a `PreflightRefusal`; a
+  failed read, or a list too long to read whole, is a `ConversionEventsNotSentError`, which never unwraps.
+- The POST is sent once (`requestNoThrottleRetry`). Reddit answers with a sentence, not a count: the number in the
+  documented sentence is returned, and any other sentence is nil, not an error. A 2xx without a message is unconfirmed.
+- Reddit's description says a repeated `conversion_id` is not processed twice, so sending again is safe. It holds within one channel, so
+  the browser pixel's `WEBSITE` event with the same id counts as the same one.
+
 ## Targeting search (`targeting_search.go`, #870)
 
 `ListGeolocations` reads `GET /targeting/geolocations` (`list_geolocations`) with `country` and,

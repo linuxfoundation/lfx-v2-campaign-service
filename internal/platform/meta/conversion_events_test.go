@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/conversiondata"
 )
 
 var testHash = strings.Repeat("a1", 32)
@@ -58,7 +59,7 @@ func TestNormalizeConversionEvents(t *testing.T) {
 		"a plain email":          {func(e *ConversionEvent) { e.HashedEmails = []string{"canary@example.org"} }, "hashed_emails[0] must be a SHA-256 hash"},
 		"a capital hash":         {func(e *ConversionEvent) { e.HashedPhones = []string{strings.ToUpper(testHash)} }, "hashed_phones[0] must be a SHA-256"},
 		"a plain name":           {func(e *ConversionEvent) { e.HashedFirstName = "canary" }, "hashed_first_name must be a SHA-256"},
-		"the hash of nothing":    {func(e *ConversionEvent) { e.HashedEmails = []string{conversionEmptyHash} }, "hashed_emails[0] is the hash of an empty text"},
+		"the hash of nothing":    {func(e *ConversionEvent) { e.HashedEmails = []string{conversiondata.EmptyHash} }, "hashed_emails[0] is the hash of an empty text"},
 		"six hashes": {func(e *ConversionEvent) {
 			e.HashedExternalIDs = strings.Split(strings.Repeat(testHash+" ", 5)+testHash, " ")
 		}, "up to 5 hashes"},

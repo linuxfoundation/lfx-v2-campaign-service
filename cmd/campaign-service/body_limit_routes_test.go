@@ -111,6 +111,7 @@ func TestNonUploadRoutes_RejectOversizeBodyBeforeDecoding(t *testing.T) {
 	t.Setenv(constants.EnvMetaLeadFormCreateEnabled, "true")
 	t.Setenv(constants.EnvMetaAudienceCreateEnabled, "true")
 	t.Setenv(constants.EnvMetaConversionEventsEnabled, "true")
+	t.Setenv(constants.EnvRedditConversionEventsEnabled, "true")
 
 	// One byte over the non-upload cap and far under the upload one, so the test fails against
 	// a single global 42 MiB cap and pins the exact boundary.

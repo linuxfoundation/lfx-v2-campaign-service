@@ -1352,6 +1352,15 @@ const (
 	// in the service. Built from Meta's docs and never run live. Needs a privacy review before it is turned on.
 	EnvMetaConversionEventsEnabled = "META_CONVERSION_EVENTS_ENABLED"
 
+	// EnvRedditConversionEventsEnabled opts a deployment IN to sending website conversions to Reddit (#1213),
+	// POST /projects/{project_id}/reddit-ads/conversion-events (Reddit's Conversions API,
+	// POST /pixels/{pixel_id}/conversion_events). It sends data about people: contact details as SHA-256 hashes only,
+	// and the browser's IP address, user agent, click id and Reddit cookie as they are. Only the exact value "true"
+	// enables it; unset or any other value answers 400 before the body is read, without contacting Reddit. The route is
+	// global_marketing_ops only, at the gateway and in the service. Built from Reddit's API description and never run
+	// live. Needs a privacy review, and a Reddit connection with the adsconversions scope, before it is turned on.
+	EnvRedditConversionEventsEnabled = "REDDIT_CONVERSION_EVENTS_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is

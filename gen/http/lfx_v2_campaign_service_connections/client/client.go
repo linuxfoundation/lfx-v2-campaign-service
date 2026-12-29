@@ -342,6 +342,10 @@ type Client struct {
 	// the send-meta-ads-conversion-events endpoint.
 	SendMetaAdsConversionEventsDoer goahttp.Doer
 
+	// SendRedditAdsConversionEvents Doer is the HTTP client used to make requests
+	// to the send-reddit-ads-conversion-events endpoint.
+	SendRedditAdsConversionEventsDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -556,6 +560,7 @@ func NewClient(
 		CreateMetaAdsLeadFormDoer:                   doer,
 		CreateMetaAdsCustomAudienceDoer:             doer,
 		SendMetaAdsConversionEventsDoer:             doer,
+		SendRedditAdsConversionEventsDoer:           doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2561,6 +2566,31 @@ func (c *Client) SendMetaAdsConversionEvents() goa.Endpoint {
 		resp, err := c.SendMetaAdsConversionEventsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-meta-ads-conversion-events", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SendRedditAdsConversionEvents returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// send-reddit-ads-conversion-events server.
+func (c *Client) SendRedditAdsConversionEvents() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSendRedditAdsConversionEventsRequest(c.encoder)
+		decodeResponse = DecodeSendRedditAdsConversionEventsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSendRedditAdsConversionEventsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SendRedditAdsConversionEventsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "send-reddit-ads-conversion-events", err)
 		}
 		return decodeResponse(resp)
 	}

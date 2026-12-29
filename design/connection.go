@@ -2072,6 +2072,9 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	metaAdsCustomAudienceCreateMethod()
 	// Sending conversion events to Meta (#1211) is declared in design/meta_conversion_events.go.
 	metaAdsConversionEventsMethod()
+
+	// Sending conversion events to Reddit (#1213) is declared in design/reddit_conversion_events.go.
+	redditAdsConversionEventsMethod()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 
