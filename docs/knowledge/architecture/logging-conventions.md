@@ -64,3 +64,15 @@ identifiers are judged per field. The HubSpot portal-mismatch warning logs only
 the portal derived from the token, not the configured `portal_id`
 (`TestHubSpotProbe_MismatchLogsOnlyTheDerivedPortal`, PR #228), and secrets go
 through [`pkg/redact`](../code/pkg-redact.md).
+
+## `host` is reserved
+
+Datadog reserves `host` for the machine that emitted a log line. An attribute
+logged under that key replaces the real host, so the line loses its host-level
+tags, such as `env`, and searches filtered by environment skip it.
+
+Do not use `host` as an attribute key. Name whose host the value is: the
+server's listen address is `bind_host`, and the upstream API that
+`campaign-mcp` calls is `api_host`.
+
+No test pins this; it is enforced by review.
