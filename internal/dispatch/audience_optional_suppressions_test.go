@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,6 +21,7 @@ import (
 // TestOptionalSuppressionLists_SearchesNoStandardTerm: the caller already read the standard set
 // strictly, so the nine standard searches and the standing list lookup must not run again.
 func TestOptionalSuppressionLists_SearchesNoStandardTerm(t *testing.T) {
+	var mu sync.Mutex
 	var queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -32,7 +34,9 @@ func TestOptionalSuppressionLists_SearchesNoStandardTerm(t *testing.T) {
 		}
 		assert.Equal(t, "/crm/v3/lists/search", r.URL.Path)
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		mu.Lock()
 		queries = append(queries, body.Query)
+		mu.Unlock()
 		_, _ = io.WriteString(w, `{"lists":[
 			{"listId":"1","name":"CNCF Global Opt-Outs","objectTypeId":"0-1"},
 			{"listId":"2","name":"Synthetic Summit Suppression","objectTypeId":"0-1"}],"hasMore":false,"offset":0}`)
@@ -48,6 +52,8 @@ func TestOptionalSuppressionLists_SearchesNoStandardTerm(t *testing.T) {
 	assert.Equal(t, "2", rows[1].ListID)
 
 	want := append([]string{audience.BrandOptOutProbe("CNCF")}, audience.EventSuppressionProbes("Synthetic Summit")...)
+	mu.Lock()
+	defer mu.Unlock()
 	assert.Equal(t, want, queries)
 }
 
