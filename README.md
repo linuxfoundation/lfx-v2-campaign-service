@@ -2722,7 +2722,8 @@ For a faster secrets-only check matching the CI betterleaks step, which
 reads the gitleaks-format config:
 
 ```sh
-betterleaks dir -c .gitleaks.toml --redact .
+betterleaks dir -c .gitleaks.toml --redact \
+  --report-format=template --report-template=.betterleaks-report.tmpl --report-path=- .
 ```
 
 Note: if this checkout is a git worktree, the containerized `git_diff`
