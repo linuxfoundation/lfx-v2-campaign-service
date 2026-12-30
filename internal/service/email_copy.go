@@ -295,8 +295,8 @@ type emailCopyPromptVars struct {
 	//
 	//   - EMPTY (or blank) means no variant was requested; composeEmailCopyPrompt appends nothing
 	//     and the stage's own prompt is unchanged.
-	//   - Recognised (urgencyFomoVariant or communityStoryVariant) appends that variant's content
-	//     block below. Anything else, including unrecognised text, is silently ignored -- same
+	//   - Recognised (urgencyFomoVariant, communityStoryVariant or alternateAngleVariant) appends
+	//     that variant's content block below. Anything else, including unrecognised text, is silently ignored -- same
 	//     leniency as an unrecognised stage, so a caller that misspells it still gets ordinary copy
 	//     rather than an error.
 	//
@@ -340,9 +340,17 @@ type emailCopyPromptVars struct {
 // scarcity; communityStoryVariant is FORBIDDEN from using either, even when the stage's own tone
 // would permit it. Without that prohibition both variants converge on the same persuasion -- the
 // urgency framing is the easiest thing for a model to reach for -- and the test measures nothing.
+//
+// alternateAngleVariant is the third, and the only one a NEWSLETTER can use: the two above frame an
+// event (a deadline, a room), which an issue of news has none of. A newsletter's A/B test differs by
+// subject and preheader only, and a second plain draft from the same notes lands on the same
+// subject the first did -- the obvious one, the brand's name and the issue's date -- so the test
+// measured nothing. This variant asks for the second draft to LEAD with a different supplied item,
+// and changes nothing else about the stage's structure or rules.
 const (
 	urgencyFomoVariant    = "urgency-fomo"
 	communityStoryVariant = "community-story"
+	alternateAngleVariant = "alternate-angle"
 )
 
 // The recognised values of emailCopyPromptVars.segment. Each narrows which content blocks
@@ -837,6 +845,17 @@ numbered section whose supporting fact is missing is OMITTED, per the placeholde
 This variant exists to be A/B tested against urgency-fomo, so it must be as COMPLETE as that one:
 reach for one more grounded section before one longer paragraph. If the supplied facts cannot fill
 a section, omit that section -- never pad it, and never borrow urgency to fill the gap.`
+	case alternateAngleVariant:
+		systemPrompt += `
+
+VARIANT: alternate-angle -- this is the SECOND of two drafts written from the same facts, to be A/B
+tested on its subject line and preheader against a first draft that leads with the most obvious
+item. Lead with a DIFFERENT supplied item: the subject names one specific announcement, release,
+event, member or story from the facts above, never only the sender's name and the issue's date,
+and the preheader supports that subject without repeating it. Everything else is unchanged: keep
+the stage's structure, sections, rules and length limits exactly as stated above, use ONLY the
+facts supplied, invent nothing, and never add a deadline, a count or a scarcity claim that was not
+given.`
 	}
 
 	// The segment guidance narrows which of the stage's (and, if present, the variant's) sections

@@ -1557,6 +1557,40 @@ func TestComposeEmailCopyPrompt_SegmentAppendsItsBlock(t *testing.T) {
 	}
 }
 
+// The alternate-angle variant is the one a newsletter's variant B asks for: a second draft from the
+// same notes that leads with a different item. It appends its block on the newsletter stage (the
+// other two variants frame an event) and, like them, nothing when absent.
+func TestComposeEmailCopyPrompt_AlternateAngleAppendsItsBlockOnANewsletter(t *testing.T) {
+	t.Parallel()
+
+	vars := emailCopyPromptVars{
+		eventName:  "Synthetic Foundation Newsletter - January 2027",
+		stage:      emailstage.DefaultNewsletterStage,
+		eventFacts: "Notes:\n  - A release\n  - A conference",
+	}
+	plain, _ := composeEmailCopyPrompt(vars)
+	if strings.Contains(plain, "VARIANT: alternate-angle") {
+		t.Fatalf("plain newsletter prompt already carries the alternate-angle block:\n%s", plain)
+	}
+
+	vars.variant = alternateAngleVariant
+	sys, user := composeEmailCopyPrompt(vars)
+	if !strings.Contains(sys, "VARIANT: alternate-angle") {
+		t.Errorf("system prompt missing the alternate-angle block:\n%s", sys)
+	}
+	for _, other := range []string{"VARIANT: urgency-fomo", "VARIANT: community-story"} {
+		if strings.Contains(sys, other) {
+			t.Errorf("system prompt also contains unrelated variant marker %q", other)
+		}
+	}
+	// The block changes how the subject is chosen and nothing else: the newsletter user prompt is
+	// the same one the plain draft gets.
+	_, plainUser := composeEmailCopyPrompt(emailCopyPromptVars{eventName: vars.eventName, stage: vars.stage, eventFacts: vars.eventFacts})
+	if user != plainUser {
+		t.Errorf("alternate-angle changed the user prompt:\n--- plain ---\n%s\n--- variant ---\n%s", plainUser, user)
+	}
+}
+
 // Absent or unrecognised segment is a no-op: same leniency as an unrecognised stage or variant.
 func TestComposeEmailCopyPrompt_UnrecognisedSegmentIsNoOp(t *testing.T) {
 	t.Parallel()
@@ -1702,7 +1736,7 @@ func worstStageFloorNamed() (int, string) {
 	// largest: which block is biggest is not a property either constant declares, and a sweep that
 	// guesses would silently stop covering the worst case the next time one is edited.
 	segments := []string{"", emailSegmentDeveloper, emailSegmentBusinessDecisionMaker, emailSegmentAlumni, emailSegmentProspect}
-	for _, variant := range []string{"", urgencyFomoVariant, communityStoryVariant} {
+	for _, variant := range []string{"", urgencyFomoVariant, communityStoryVariant, alternateAngleVariant} {
 		for _, segment := range segments {
 			for _, name := range emailstage.Names() {
 				sys, user := composeEmailCopyPrompt(emailCopyPromptVars{stage: name, variant: variant, segment: segment, registrationURL: "x", eventFacts: maxFacts, referenceBlock: maxRef})

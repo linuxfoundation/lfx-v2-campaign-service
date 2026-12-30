@@ -6006,10 +6006,14 @@ type GenerateEmailCopyPayload struct {
 	// Push rather than failing, so a misspelling yields registration copy under a
 	// 200 rather than an error.
 	Stage *string
-	// Requests a differently-styled draft of the same stage's copy. Currently one
-	// value is recognised: 'urgency-fomo', which asks for an urgency/FOMO-forward
+	// Requests a differently-styled draft of the same stage's copy. Three values
+	// are recognised: 'urgency-fomo', which asks for an urgency/FOMO-forward
 	// structure (deadline framing, social proof, a secondary CTA) instead of the
-	// stage's normal copy. Any other value, or absence, produces the normal
+	// stage's normal copy; 'community-story', its counterpart built on narrative
+	// and community proof with no urgency at all; and 'alternate-angle', a second
+	// draft of the same stage whose subject and preheader lead with a different
+	// supplied item, for an A/B test on the subject line (the only variant a
+	// newsletter uses). Any other value, or absence, produces the normal
 	// stage-based copy.
 	Variant *string
 	// Tailors which content blocks appear for a specific audience segment.
