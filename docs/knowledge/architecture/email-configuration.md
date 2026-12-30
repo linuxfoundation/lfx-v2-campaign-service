@@ -96,7 +96,7 @@ with the same exact name (HubSpot allows it) are a question, never the first one
 ## Validate
 
 Blocking: the project now using a different HubSpot portal than the one the configuration was
-resolved in; a configuration already staged; a brief that already has a live HubSpot campaign (create-campaigns without `new_version` is idempotent per brief and platform, so staging again would hand back that draft and apply nothing); an open required question; the brief not approved; no template or an unreadable one; no
+resolved in; a configuration already staged; a brief that already has a live HubSpot campaign (stage needs a draft of its own, so its job would fail on that one); an open required question; the brief not approved; no template or an unreadable one; no
 sender name or reply-to; no subject; no send list; a list both sent to and excluded; no mandatory
 list; any list gone from HubSpot, or that holds companies, deals or anything but contacts (attach
 would refuse it, but only after stage claimed the approval); the stored mandatory set no longer covering today's standard
