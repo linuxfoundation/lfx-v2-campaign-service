@@ -152,13 +152,13 @@ type LastSentEmail struct {
 	// SourceURL is set on a brand newsletter's NEWEST issue only: the brand site or blog the issue
 	// links to, where the next issue's offers and news are found. "" when it could not be read.
 	SourceURL string
-	// HeaderImage is set on a brand newsletter's NEWEST issue only: the image module above its
-	// first text block, which a new issue keeps as its header unless the operator replaces it.
+	// HeaderImage is set on brand newsletters only: the image module above the issue's first
+	// text block, which an issue cloned from it keeps as its header unless the operator replaces it.
 	// nil when the issue opens with text, or when the draft could not be read.
 	HeaderImage *HeaderImage
-	// BodyImages is set on a brand newsletter's NEWEST issue only: the image modules between its
-	// header and footer, in reading order. They are the next issue's image slots: each is kept
-	// in the staged draft unless the issue supplies an image for it. Empty when the issue
+	// BodyImages is set on brand newsletters only: the image modules between the issue's header
+	// and footer, in reading order. They are the image slots of an issue cloned from it: each is
+	// kept in the staged draft unless the new issue supplies an image for it. Empty when the issue
 	// carries none, or when the draft could not be read.
 	BodyImages []ContentImage
 }

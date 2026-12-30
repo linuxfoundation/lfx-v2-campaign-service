@@ -23817,7 +23817,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/AudienceContentImage'
-                description: 'brand-newsletters only, on the newest issue: the image modules between its header and footer, in reading order. They are the next issue''s image slots: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
+                description: 'brand-newsletters only: the image modules between the issue''s header and footer, in reading order. They are the image slots of an issue cloned from it: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
                 example:
                     - alt: Attendees at the October meetup
                       link: https://www.acme.example/blog/october-meetup

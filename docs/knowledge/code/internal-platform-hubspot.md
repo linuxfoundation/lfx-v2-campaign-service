@@ -717,7 +717,7 @@ gets a letter suffix (`staging_image_2_a`), and the section ids follow the key, 
 place one widget. `headerEndIndex` reads a `staging_image_` module (`isSlotImageKey`) as content,
 never header: an issue with no header whose body opened with `[Image 1]` would otherwise hand that
 image to the next issue as its header. The reader uses the SAME function: `draftHeaderImage`
-(behind `LeadingHeaderImage` and `NewestIssueHints`) is the image `headerEndIndex` reports for the
+(behind `LeadingHeaderImage` and `NewsletterIssueHints`) is the image `headerEndIndex` reports for the
 sections above the footer run, so a slot image, an image sharing its section with text, an image
 beside text in a two-column row and a second image are content on both sides, and the picker can
 never offer as "last issue's header" anything the writer would not keep as the header. A KEPT image under a key this service
@@ -738,7 +738,7 @@ write would delete the previous content and put nothing in its place (#754). `Ne
 answers the same question read-only, so the dispatcher knows before it creates a variant. The module cap (`maxContentModules`, `capTextModules`) merges text only within a run
 between two images, never across one, so every slot image keeps its exact place among the text;
 each run keeps at least one module and the leftover budget goes to the runs in reading order.
-`NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
+`NewsletterIssueHints` reports an issue's slots as `NewsletterIssue.BodyImages` (`ContentImage`:
 the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
 at the same places. Tests: `content_images_test.go`.
 

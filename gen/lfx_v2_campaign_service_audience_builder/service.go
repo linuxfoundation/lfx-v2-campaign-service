@@ -520,13 +520,13 @@ type AudienceLastSentEmail struct {
 	// brand-newsletters only, on the newest issue: the brand site or blog the
 	// issue links to, where the next issue's offers and news are found
 	SourceURL *string
-	// brand-newsletters only, on the newest issue: the image module above its
-	// first text block, which a new issue keeps as its header unless replaced.
-	// Absent when the issue opens with text or the draft could not be read.
+	// brand-newsletters only: the image module above the issue's first text block,
+	// which an issue cloned from it keeps as its header unless replaced. Absent
+	// when the issue opens with text or the draft could not be read.
 	HeaderImage *AudienceHeaderImage
-	// brand-newsletters only, on the newest issue: the image modules between its
-	// header and footer, in reading order. They are the next issue's image slots:
-	// a staged issue keeps each unless it supplies an image for that slot
+	// brand-newsletters only: the image modules between the issue's header and
+	// footer, in reading order. They are the image slots of an issue cloned from
+	// it: a staged issue keeps each unless it supplies an image for that slot
 	// (hubspotConfig.bodyImages). Absent when the issue carries none or the draft
 	// could not be read.
 	BodyImages []*AudienceContentImage
