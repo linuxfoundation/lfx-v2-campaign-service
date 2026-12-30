@@ -5006,10 +5006,16 @@ bodyImages: object[]              — OPTIONAL, newsletter only, at most 10 entr
                                   left as the previous issue, `contentStaged` false) and the result
                                   warns that no copy was supplied, and, when `bodyImages` were
                                   given, that they were not added. A `bodyHtml` of `[Image N]`
-                                  lines alone is copy: the issue is its images.
+                                  lines alone is copy (the issue is its images) when at least one
+                                  image can be placed: one of `bodyImages`, or the previous
+                                  issue's image in a slot it names, when the previous issue has a
+                                  footer to keep. Otherwise the clone is left as it is too, with a
+                                  warning that no slot has an image.
 abTestEnabled: boolean           — OPTIONAL. Creates a native HubSpot A/B variant of the staged
                                   email, with `subjectB` and, where set, `bodyHtmlB` and
-                                  `previewTextB`. For a newsletter, the variant is created from the
+                                  `previewTextB`. A newsletter left as the previous issue (see
+                                  `bodyImages`) gets no variant, and a warning says so.
+                                  For a newsletter, the variant is created from the
                                   clone before the issue's content is written and is then given the
                                   issue's own write between the previous issue's header and footer,
                                   so it keeps the brand's chrome and its `[Image N]` slots resolve

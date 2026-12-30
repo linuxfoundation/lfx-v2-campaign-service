@@ -776,6 +776,17 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		hostedBodyImages, bodyWarnings = hostBodyImages(ctx, client, cfg.BodyImages, bodyAssets, hostedByAsset)
 		warnings = append(warnings, bodyWarnings...)
 	}
+	// Slot lines alone, with no image for any of them, have nothing to write. Found out before
+	// the A/B variant is created and before any warning describes a write that will not happen
+	// (#754). A failed read goes on: the writers refuse the same body themselves.
+	noCopyWarning := newsletterNoCopyWarning
+	if writesSlots {
+		if places, perr := client.NewsletterBodyPlaces(ctx, email.ID, cfg.BodyHTML, hostedBodyImages); perr != nil {
+			slog.WarnContext(ctx, "could not check whether the newsletter's image slots have an image", "email_id", email.ID, "error", perr)
+		} else if !places {
+			writesSlots, noCopyWarning = false, newsletterNoSlotImageWarning
+		}
+	}
 	// A survey brief is rebuilt in the LF Research survey chrome, not the event one. Decided here, once,
 	// and carried to the A/B variant below so the two halves of a test cannot differ in layout.
 	layout := emailLayoutFor(brief)
@@ -854,8 +865,8 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		// body and swap the brand's footer for the standard one, for nothing. The clone is left
 		// as it is, the subject is still set, and the operator is told the draft is last issue's.
 		patchEmailSubject(ctx, client, email.ID, cfg.Subject)
-		warnings = append(warnings, newsletterNoCopyWarning)
-		if len(cfg.BodyImages) > 0 {
+		warnings = append(warnings, noCopyWarning)
+		if len(cfg.BodyImages) > 0 && noCopyWarning == newsletterNoCopyWarning {
 			// Images go where the copy's slot lines put them; with no copy there is no slot line.
 			warnings = append(warnings, newsletterImagesWithoutCopyWarning)
 		}
@@ -927,6 +938,10 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	case newsletterVariantTried:
 		// The newsletter's variant could not be created, or its creation was not confirmed (and
 		// was warned about above). Not attempted again: an unconfirmed one may exist already.
+	case cfg.ABTestEnabled && isNewsletter:
+		// No copy to test (writesSlots is false). The event-email path below would write B with the
+		// standard footer over the brand's, and its slot lines as text.
+		warnings = append(warnings, newsletterVariantWithoutCopyWarning)
 	case cfg.ABTestEnabled:
 		var variantWarning string
 		abVariant, variantWarning = createABTestVariantWithHero(ctx, client, email.ID, cloneName, cfg.SubjectB, cfg.BodyHTMLB, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewTextB, layout)
