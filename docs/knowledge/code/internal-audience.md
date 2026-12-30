@@ -423,9 +423,14 @@ the orchestration that calls HubSpot lives in [internal/dispatch](internal-dispa
   test without a HubSpot client. HubSpot's list search matches LOOSELY, returns at most twenty
   hits, and does not order by recency, so a probe proposes and a predicate decides. An EMPTY
   keyword set matches nothing on purpose: treating "no evidence" as "matches" would accept every
-  suppression list in the portal. `MatchesEventSuppression` requires keyword overlap AND a
-  suppression word, because either alone also matches the event's own AUDIENCE lists — and
-  excluding those would suppress exactly the people the send is for.
+  suppression list in the portal. `MatchesEventSuppression` requires that the name is about this
+  event and nothing else (`namesOnlyTheEvent`: every word of the name, once the suppression wording
+  in `eventSuppressionNoise` and quarter and year codes are set aside, is the event's — or, through
+  `MatchesBrandEventSuppression`, the brand's, with at least one the event's) AND a suppression
+  word, because either alone also matches the event's own AUDIENCE lists — and excluding those
+  would suppress exactly the people the send is for. One shared word was the test until
+  2026-12-30, when "Open Source Forum" (ASWF) was handed the OpenSSF "European Open Source
+  Security Forum - Last Chance Suppression List" as its own row, ticked by default.
   `LastSentTerms`/`MatchLastSent` are the same shape of decision for the last-sent listing, and
   they exist because matching the event name as ONE contiguous phrase found nothing: no marketing
   email is named `"KubeCon + CloudNativeCon North America"`. `NewLastSentTerms` splits the

@@ -117,14 +117,65 @@ func EventSuppressionLabel(eventName string) string {
 	return strings.TrimSpace(eventName) + " Suppression"
 }
 
-// MatchesEventSuppression requires BOTH a keyword overlap with the event AND a
-// suppression word in the name.
+// MatchesEventSuppression requires BOTH that the name is about this event and nothing else
+// (namesOnlyTheEvent) AND a suppression word in the name.
 //
 // Either test alone matches the event's own AUDIENCE lists — and excluding those
 // would suppress exactly the people the send is for, producing an empty or
 // near-empty audience that still looks like a successful build.
 func MatchesEventSuppression(name string, keywords map[string]struct{}) bool {
-	return SharesKeyword(name, keywords) && hasGenericSuppressionHint(name) && !isStandingOrStandardName(name) && !TestOrStaffList(name)
+	return MatchesBrandEventSuppression(name, keywords, nil)
+}
+
+// MatchesBrandEventSuppression is MatchesEventSuppression for a caller that knows the event's
+// brand: a list named under the "<quarter> - <brand> - <event>" convention carries the brand's
+// words (brandWords), which are then allowed beside the event's. They never stand in for the
+// event's own: at least one word of the name must be the EVENT's, so the brand's opt-out list
+// ("CNCF Global Opt-Outs"), which has its own row, is not also the event's suppression row.
+func MatchesBrandEventSuppression(name string, keywords, brandWords map[string]struct{}) bool {
+	return namesOnlyTheEvent(name, keywords, brandWords) && hasGenericSuppressionHint(name) && !isStandingOrStandardName(name) && !TestOrStaffList(name)
+}
+
+// eventSuppressionNoise are the words of a suppression list's name that say what KIND of list it
+// is, not WHICH event it is for: the suppression wording, list-kind words and the portfolio's own
+// labels. They are set aside when a name is held against the event's words.
+var eventSuppressionNoise = map[string]struct{}{
+	"suppression": {}, "suppressions": {}, "suppress": {}, "suppressed": {}, "exclusion": {}, "exclusions": {}, "exclude": {},
+	"unsubscribe": {}, "unsubscribes": {}, "unsubscribed": {}, "not": {}, "email": {}, "emails": {}, "casl": {}, "gdpr": {},
+	"opt": {}, "out": {}, "outs": {}, "list": {}, "lists": {}, "last": {}, "chance": {}, "event": {}, "events": {},
+	"master": {}, "registrants": {}, "global": {}, "without": {}, "internal": {},
+}
+
+// namesOnlyTheEvent reports whether every word of the name that says which event the list is
+// for is a word of the event (keywords) or of its brand (brandWords, nil for none), and at least
+// one is the event's. Quarter codes and years are set aside, as normaliseSuppressionName does, so
+// an earlier edition's list is found; the suppression wording is set aside as
+// eventSuppressionNoise.
+//
+// One shared word was the test before, and "Open Source Forum" (ASWF) was handed the OpenSSF
+// "European Open Source Security Forum - Last Chance Suppression List" as its own: every word of
+// the event is in that name, with another event's words between them, and it was ticked by
+// default. A sibling event's list always carries a word this event does not have ("openssf",
+// "european", "security"); the event's own list, under any convention this portal has used,
+// does not ("KubeCon - LF Events Suppression List", "OSS Korea 2026 - Do_Not_Email").
+func namesOnlyTheEvent(name string, keywords, brandWords map[string]struct{}) bool {
+	if len(keywords) == 0 {
+		return false
+	}
+	shared := false
+	for word := range EventKeywords(normaliseSuppressionName(name)) {
+		if _, noise := eventSuppressionNoise[word]; noise {
+			continue
+		}
+		if _, ok := keywords[word]; ok {
+			shared = true
+			continue
+		}
+		if _, ok := brandWords[word]; !ok {
+			return false
+		}
+	}
+	return shared
 }
 
 // ExistingMasterProbes are the searches for master lists already built for this

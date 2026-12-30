@@ -677,8 +677,12 @@ func (x *AudienceExplorer) brandAndEventRows(ctx context.Context, client *hubspo
 
 	if probes := audience.EventSuppressionProbes(eventName); len(probes) > 0 {
 		keywords := audience.EventKeywords(eventName)
+		// The brand's words are allowed beside the event's: a list named under the "<quarter> -
+		// <brand> - <event>" convention carries them, and the match refuses any other word the
+		// event does not have (a sibling event's list).
+		brandWords := audience.EventKeywords(brandShort)
 		hit, berr := x.bestMatch(ctx, client, probes, func(name string) bool {
-			return audience.MatchesEventSuppression(name, keywords)
+			return audience.MatchesBrandEventSuppression(name, keywords, brandWords)
 		})
 		if berr != nil {
 			return nil, berr

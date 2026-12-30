@@ -344,6 +344,25 @@ func TestMatchesEventSuppression_OnlyExactManagedNamesAreExcluded(t *testing.T) 
 	assert.True(t, hidden)
 }
 
+// A sibling event's suppression list is not this event's, however many words they share: every
+// word of the name that says which event it is for must be the event's (or its brand's). Seen
+// live: "Open Source Forum" (ASWF) was handed the OpenSSF "European Open Source Security Forum"
+// list, ticked by default.
+func TestMatchesEventSuppression_RejectsASiblingEventsList(t *testing.T) {
+	forum, aswf := EventKeywords("Open Source Forum 2027"), EventKeywords("ASWF")
+	assert.False(t, MatchesBrandEventSuppression("26Q2 - OpenSSF: European Open Source Security Forum - Last Chance Suppression List", forum, aswf), "a sibling event's list")
+	assert.True(t, MatchesBrandEventSuppression("26Q1 - ASWF - Open Source Forum 2026 - Suppression List", forum, aswf), "the brand's own list for the earlier edition")
+	assert.False(t, MatchesEventSuppression("26Q1 - ASWF - Open Source Forum 2026 - Suppression List", forum), "the brand's word is not the event's without the brand")
+	assert.True(t, MatchesEventSuppression("Open Source Forum Suppression", forum), "the plain form")
+	assert.False(t, MatchesBrandEventSuppression("ASWF Global Opt-Outs", forum, aswf), "the brand's opt-outs have their own row")
+
+	na := EventKeywords("KubeCon NA 2026")
+	assert.False(t, MatchesEventSuppression("KubeCon Europe 2026 Suppression", na), "another edition family")
+	assert.True(t, MatchesEventSuppression("KubeCon NA 2025 Suppression", na), "the earlier edition")
+	assert.True(t, MatchesEventSuppression("KubeCon - LF Events Suppression List", na), "the family's list carries no other event's word")
+	assert.False(t, MatchesEventSuppression("Suppression List", na), "a name with no event word at all")
+}
+
 // Two long project ids sharing a prefix must not share one standing list, which each would grow
 // with the other's suppressions; the shortened name carries a hash of the whole name.
 func TestStandardSuppressionName_LongIDsSharingAPrefixDiffer(t *testing.T) {
