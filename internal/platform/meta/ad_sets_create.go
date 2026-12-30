@@ -311,6 +311,8 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 		r.AdSets = append(r.AdSets, AdSetResult{AdSetID: id, Name: name, Budget: p.budget})
 		r.Steps = append(r.Steps, fmt.Sprintf("Ad set %d of %d created: %s (%q, %s, geo: %s)", p.entry, len(plans), id, name, budget, geoSummary(p.geoCountries, p.audience)))
 	}
+	state, stateSteps := c.advantageStateStep(ctx, in, r.CampaignID)
+	r.AdvantageState, r.Steps = state, append(r.Steps, stateSteps...)
 
 	uploads := newUploadCache()
 	videoIDs := map[string]string{}

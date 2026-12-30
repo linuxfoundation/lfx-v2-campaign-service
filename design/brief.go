@@ -3600,6 +3600,12 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"recorded budget is the one amount. Not a boolean, without a positive budget, beside spendCap, adSchedule, " +
 			"frequencyCap or a budget on an adSets entry, or while META_CAMPAIGN_BUDGET_ENABLED is not \"true\", it is a " +
 			"synchronous 400. " +
+			"metaConfig.advantagePlus true (#1233) asks for an Advantage+ sales or leads campaign. Meta decides that from " +
+			"the settings, so it is a synchronous 400 without campaignBudget, advantagePlacements, " +
+			"targeting.advantageAudience true on an ad set, and the conversions objective or leads with a leadFormId, " +
+			"conversionEvent or customConversionId; beside callPhoneNumber, specialAdCategories, devicePlatforms or userOs; " +
+			"when it is not a boolean; or while META_ADVANTAGE_PLUS_ENABLED is not \"true\". The result's AdvantageState " +
+			"is what Meta reports. " +
 			"So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or " +
 			"intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not \"true\". " +
 			"So is a metaConfig.attributionSetting (#964: the conversions ad set's attribution_spec, " +

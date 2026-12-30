@@ -6881,6 +6881,10 @@ Dispatch call both. The row's budget is the sum, or the campaign's own with `cam
 `toggleSeveralAdSets`. The levers on one ad set or ad ask `model.MetaAdSetRecorded`. The settings readback leaves the recorded
 regions and cities unknown, and the audience estimate refuses the field.
 
+**Meta Advantage+ (#1233).** `meta_advantage_plus.go`. `checkMetaAdvantagePlus` applies the `META_ADVANTAGE_PLUS_ENABLED`
+gate and `meta.CheckAdvantagePlus`, in PreflightCreate and Dispatch, last of the create checks: a setting's own gate or
+shape is refused first.
+
 **Editing one of several ad sets (#1163).** `meta_several_ad_set_edits.go`. `metaAdSetForEdit` picks the ad set of a budget,
 targeting or add-ad change: the id the request names when the row records it (`domain.ErrMetaAdSetNotRecorded`
 otherwise), the only one without an id, `domain.ErrMetaSeveralAdSets` when there are several. `openMetaAdSet` proves

@@ -200,6 +200,9 @@ type metaConfig struct {
 	// of a budget per ad set; AdSets entries then carry none. meta.CheckCampaignBudget's rules. Refused
 	// while META_CAMPAIGN_BUDGET_ENABLED is not "true" (checkMetaCampaignBudget).
 	CampaignBudget bool `json:"campaignBudget,omitempty"`
+	// AdvantagePlus asks for an Advantage+ sales or leads campaign (#1233). meta.CheckAdvantagePlus's rules.
+	// Refused while META_ADVANTAGE_PLUS_ENABLED is not "true" (checkMetaAdvantagePlus).
+	AdvantagePlus bool `json:"advantagePlus,omitempty"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -1382,6 +1385,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The Advantage+ campaign gate and its rules (#1233), before any Meta request.
+	if err := checkMetaAdvantagePlus(cfg, cfg.Targeting, cfg.SpecialAdCategories); err != nil {
+		return nil, notCreated(err)
+	}
 	// Recorded ONLY on a successful dispatch whose client confirms it created the entity that
 	// carries the bid (result.BidApplied). A reused entity keeps its existing bidding, and a
 	// partial may not have reached it, so both leave the strategy and bid NULL ("not recorded").
@@ -1520,6 +1527,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		AdSets: cfg.AdSets,
 		// The budget on the campaign; the client checks it again (#1205). Gated above.
 		CampaignBudget: cfg.CampaignBudget,
+		// The Advantage+ request; the client checks it again and reads the state back (#1233). Gated above.
+		AdvantagePlus: cfg.AdvantagePlus,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-3): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
@@ -2629,6 +2638,11 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
 		return err
 	}
+	// The Advantage+ campaign (#1233), type-checked the same way, on the targeting, categories and ad sets
+	// decoded above.
+	if err := checkMetaAdvantagePlus(cfg, t, categories); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -2660,8 +2674,8 @@ func metaConfigFields(config json.RawMessage) (map[string]json.RawMessage, []str
 	return platformCfg, keys
 }
 
-// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831, #1037, #1205).
-var metaBoolConfigKeys = []string{"advantageCreative", "advantagePlacements", "campaignBudget"}
+// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831, #1037, #1205, #1233).
+var metaBoolConfigKeys = []string{"advantageCreative", "advantagePlacements", "campaignBudget", "advantagePlus"}
 
 // checkMetaBoolFieldShape refuses a metaBoolConfigKeys field (matched case-insensitively, as
 // encoding/json matches keys) whose raw JSON is neither a boolean nor null: the best-effort decode
