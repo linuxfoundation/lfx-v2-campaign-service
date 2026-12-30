@@ -36,6 +36,11 @@ ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES:
 # Point grype at the repo-root .grype.yaml so its ignore list (transitive,
 # test-only github.com/docker/docker CVEs via migrate/dktest) is applied.
 REPOSITORY_GRYPE_ARGUMENTS: "--config .grype.yaml"
+# osv-scanner's Go call analysis is built with Go 1.26 and cannot load this
+# Go 1.27 module. It runs once any advisory matches, even an ignored one, and its
+# error alone fails the scan. It can only hide findings, so skipping it leaves
+# every match by version in place.
+REPOSITORY_OSV_SCANNER_ARGUMENTS: "--no-call-analysis=go"
 SPELL_CSPELL_ANALYZE_FILE_NAMES: false
 # Make sure Vale is setup to run with the styles it needs.
 SPELL_VALE_PRE_COMMANDS:

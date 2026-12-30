@@ -117,3 +117,8 @@ v1.2.0 and earlier, but its range has no end version. The ignore applies to ever
 scanner cannot limit an ID to one, so do not move the other OpenTelemetry exporters below v1.48.0
 (v0.24.0 for logs) while it is in place. Remove it once the range is corrected. The expiry key is
 `ignoreUntil`: osv-scanner 2.3.8 does not read `effectiveUntil` on an `IgnoredVulns` entry.
+
+An ignore only works because `.mega-linter.yml` passes `--no-call-analysis=go`. osv-scanner starts its
+Go call analysis when any advisory matches, ignored or not. That analysis is built with Go 1.26, cannot
+load this Go 1.27 module, and its logged error makes the scanner exit 127 with no vulnerabilities left.
+Call analysis can only hide findings, so without it every match by version still fails the check.
