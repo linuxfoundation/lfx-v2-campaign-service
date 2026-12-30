@@ -74,7 +74,7 @@ with the same exact name (HubSpot allows it) are a question, never the first one
   name; when any of the previous issue's lists is gone from HubSpot, or they or the brand's history
   cannot be read, which lists to use is a question rather than a narrower or different send), `registrants` (the edition's `<edition> - Current Registrants` list, else its registration
   list; an edition must carry a year), or `lists` (ids read back for names; a name must match one
-  list). A newsletter defaults to subscribers.
+  list). A stated id, send or exclusion, that is missing or is not a contact list is asked about. A newsletter defaults to subscribers.
 - **Mandatory suppressions**: every standard suppression list HubSpot has
   (`audience.StandardSuppressionTerms`), **server-set on every resolve**, read with the strict
   lookup the write path uses (`AudienceExplorer.StrictStandardSuppressions`): a failed search is
@@ -85,7 +85,8 @@ with the same exact name (HubSpot allows it) are a question, never the first one
   `Post-Event`) when the edition (event name plus its start date's year) is known; never for a
   registrants send or a newsletter.
 - **Extra exclusions**: stated ids are read back for names; otherwise the brand and event lists
-  HubSpot suggests become one optional question, asked until answered (`none` confirms). An extra
+  HubSpot suggests (`AudienceExplorer.OptionalSuppressionLists`, which does not search the standard
+  terms again) become one optional question, asked until answered (`none` confirms). An extra
   that is also a send list is refused with 400.
 - **Footer**: a newsletter keeps its previous issue's chrome; an event email gets the standard
   footer sent by the stated organisation, else `hubspot.DefaultSentByOrg`.
@@ -97,7 +98,8 @@ with the same exact name (HubSpot allows it) are a question, never the first one
 Blocking: the project now using a different HubSpot portal than the one the configuration was
 resolved in; a configuration already staged; a brief that already has a live HubSpot campaign (create-campaigns without `new_version` is idempotent per brief and platform, so staging again would hand back that draft and apply nothing); an open required question; the brief not approved; no template or an unreadable one; no
 sender name or reply-to; no subject; no send list; a list both sent to and excluded; no mandatory
-list; any list gone from HubSpot; the stored mandatory set no longer covering today's standard
+list; any list gone from HubSpot, or that holds companies, deals or anything but contacts (attach
+would refuse it, but only after stage claimed the approval); the stored mandatory set no longer covering today's standard
 lists; a current-registrants send list whose filter does not select exactly that edition's registrations in today's shape (the exclusion path checks this at attach; a send list never reaches it); a send list that is also the edition's current-registrants list while those registrants are excluded (attach would refuse the overlap); the standing list now covering a send list (`wizardStandingCoversSendList`, run with the project's standing list among the exclusions, since attach replaces the standard lists with it); an earlier
 built audience from another portal; and staging's own `PreflightCreate` / `PreflightCreateBrief`
 on exactly the config staging will send; and the brief's details having changed since resolve

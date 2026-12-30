@@ -120,7 +120,9 @@ type fakeConfigExplorer struct {
 	brands       []audience.NewsletterBrand
 	count        audience.PreviewCount
 	qa           *audience.QaOutcome
-	// brands records the brandShort each SuppressionLists call was given.
+	// objectTypes is a list's member object type by id; a list not in it is a contact list.
+	objectTypes map[string]string
+	// brands records the brandShort each OptionalSuppressionLists call was given.
 	brandsAsked []string
 	// strictErr makes the strict standard-suppression read fail, as a failed HubSpot search does.
 	strictErr error
@@ -143,9 +145,15 @@ func (f *fakeConfigExplorer) SearchLists(_ context.Context, _ string, q string) 
 	return f.searches[q], f.searchErrs[q]
 }
 
-func (f *fakeConfigExplorer) SuppressionLists(_ context.Context, _, brandShort, _, _ string) ([]audience.SuppressionRow, *audience.ListRow, error) {
+func (f *fakeConfigExplorer) OptionalSuppressionLists(_ context.Context, _, brandShort, _ string) ([]audience.SuppressionRow, error) {
 	f.brandsAsked = append(f.brandsAsked, brandShort)
-	return f.suppressions, nil, f.suppressErr
+	var out []audience.SuppressionRow
+	for _, row := range f.suppressions {
+		if row.Category != audience.SuppressionCategoryStandard {
+			out = append(out, row)
+		}
+	}
+	return out, f.suppressErr
 }
 
 func (f *fakeConfigExplorer) LastSent(context.Context, string, string, string, int) ([]audience.LastSentEmail, error) {
@@ -176,7 +184,7 @@ func (f *fakeConfigExplorer) DescribeLists(_ context.Context, _ string, ids []st
 	var out []audience.ListDescription
 	for _, id := range ids {
 		if l, ok := f.lists[id]; ok {
-			out = append(out, audience.ListDescription{ListID: id, Name: l.Name, Status: audience.DescribeStatusDescribed})
+			out = append(out, audience.ListDescription{ListID: id, Name: l.Name, Status: audience.DescribeStatusDescribed, ObjectTypeID: firstNonEmpty(f.objectTypes[id], "0-1")})
 		} else {
 			out = append(out, audience.ListDescription{ListID: id, Status: audience.DescribeStatusNotFound})
 		}

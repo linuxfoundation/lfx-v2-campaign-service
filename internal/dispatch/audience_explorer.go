@@ -550,16 +550,6 @@ func (x *AudienceExplorer) SearchLists(ctx context.Context, projectID, query str
 	return out, nil
 }
 
-// SuppressionLists resolves the suppression rows an operator chooses from: the fixed
-// portfolio-wide hygiene lists, the brand's own opt-out list, the event's own suppression
-// list carried over from a prior edition, and -- when registrantsEvent names the current
-// edition -- that edition's current registrants. standing is the project's standing
-// standard suppression list when it already exists, for the picker to link to.
-//
-// A standard row whose list does not resolve is returned with an empty ListID rather than
-// dropped. An operator who cannot see that the GDPR row is unavailable will assume it
-// was applied. It creates nothing: a registrants list that does not exist yet comes back
-// with WillCreate set and is created when an attach or compose applies it.
 // StrictStandardSuppressions resolves every standard suppression term with the strict lookup the
 // write path uses: a failed search is an error, never an unresolved row. A term with an empty ListID
 // in the result was searched and genuinely not found. The email configuration reads its mandatory
@@ -574,6 +564,16 @@ func (x *AudienceExplorer) StrictStandardSuppressions(ctx context.Context, proje
 	return x.standardRows(ctx, client, true)
 }
 
+// SuppressionLists resolves the suppression rows an operator chooses from: the fixed
+// portfolio-wide hygiene lists, the brand's own opt-out list, the event's own suppression
+// list carried over from a prior edition, and -- when registrantsEvent names the current
+// edition -- that edition's current registrants. standing is the project's standing
+// standard suppression list when it already exists, for the picker to link to.
+//
+// A standard row whose list does not resolve is returned with an empty ListID rather than
+// dropped. An operator who cannot see that the GDPR row is unavailable will assume it
+// was applied. It creates nothing: a registrants list that does not exist yet comes back
+// with WillCreate set and is created when an attach or compose applies it.
 func (x *AudienceExplorer) SuppressionLists(ctx context.Context, projectID, brandShort, eventName, registrantsEvent string) (rows []audience.SuppressionRow, standing *audience.ListRow, err error) {
 	client, fromSystem, err := x.builder.client(ctx, projectID)
 	if err != nil {
@@ -581,51 +581,16 @@ func (x *AudienceExplorer) SuppressionLists(ctx context.Context, projectID, bran
 	}
 	defer func() { err = systemScopedHubSpot(err, fromSystem) }()
 
-	keywords := audience.EventKeywords(eventName)
 	out, err := x.standardRows(ctx, client, false)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	if probe := audience.BrandOptOutProbe(brandShort); probe != "" {
-		hit, berr := x.bestMatch(ctx, client, []string{probe}, func(name string) bool {
-			return audience.MatchesBrandOptOut(name, brandShort)
-		})
-		if berr != nil {
-			return nil, nil, berr
-		}
-		if hit != nil {
-			out = append(out, audience.SuppressionRow{
-				Key:        "brand_global_opt_outs",
-				Label:      audience.BrandOptOutLabel(brandShort),
-				Category:   audience.SuppressionCategoryBrand,
-				ListID:     hit.ListID,
-				Name:       hit.Name,
-				Size:       sizeOf(hit),
-				HubSpotURL: hit.AppURL,
-			})
-		}
+	optional, err := x.brandAndEventRows(ctx, client, brandShort, eventName)
+	if err != nil {
+		return nil, nil, err
 	}
-
-	if probes := audience.EventSuppressionProbes(eventName); len(probes) > 0 {
-		hit, berr := x.bestMatch(ctx, client, probes, func(name string) bool {
-			return audience.MatchesEventSuppression(name, keywords)
-		})
-		if berr != nil {
-			return nil, nil, berr
-		}
-		if hit != nil {
-			out = append(out, audience.SuppressionRow{
-				Key:        "event_suppression",
-				Label:      audience.EventSuppressionLabel(eventName),
-				Category:   audience.SuppressionCategoryEvent,
-				ListID:     hit.ListID,
-				Name:       hit.Name,
-				Size:       sizeOf(hit),
-				HubSpotURL: hit.AppURL,
-			})
-		}
-	}
+	out = append(out, optional...)
 
 	// No row for an edition without its year: its list would match nobody (see
 	// audience.RegistrantsEditionOK), and offering it ticked would read as applied.
@@ -671,6 +636,66 @@ func (x *AudienceExplorer) SuppressionLists(ctx context.Context, projectID, bran
 	// no prior edition's suppression list, and an empty row for one would read as a
 	// missing required suppression.
 	return out, standing, nil
+}
+
+// OptionalSuppressionLists resolves only the brand's own opt-out list and the event's own
+// suppression list, the rows SuppressionLists adds to the standard set. It is for a caller that
+// already read the standard set strictly (StrictStandardSuppressions) and would discard a second,
+// lenient read of it. A list that is not there has no row.
+func (x *AudienceExplorer) OptionalSuppressionLists(ctx context.Context, projectID, brandShort, eventName string) (rows []audience.SuppressionRow, err error) {
+	client, fromSystem, err := x.builder.client(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = systemScopedHubSpot(err, fromSystem) }()
+	return x.brandAndEventRows(ctx, client, brandShort, eventName)
+}
+
+// brandAndEventRows looks up the brand's opt-out list and the event's suppression list with the
+// lenient match: a failed search leaves its row out, and a permission rejection is an error.
+func (x *AudienceExplorer) brandAndEventRows(ctx context.Context, client *hubspot.Client, brandShort, eventName string) ([]audience.SuppressionRow, error) {
+	var out []audience.SuppressionRow
+	if probe := audience.BrandOptOutProbe(brandShort); probe != "" {
+		hit, berr := x.bestMatch(ctx, client, []string{probe}, func(name string) bool {
+			return audience.MatchesBrandOptOut(name, brandShort)
+		})
+		if berr != nil {
+			return nil, berr
+		}
+		if hit != nil {
+			out = append(out, audience.SuppressionRow{
+				Key:        "brand_global_opt_outs",
+				Label:      audience.BrandOptOutLabel(brandShort),
+				Category:   audience.SuppressionCategoryBrand,
+				ListID:     hit.ListID,
+				Name:       hit.Name,
+				Size:       sizeOf(hit),
+				HubSpotURL: hit.AppURL,
+			})
+		}
+	}
+
+	if probes := audience.EventSuppressionProbes(eventName); len(probes) > 0 {
+		keywords := audience.EventKeywords(eventName)
+		hit, berr := x.bestMatch(ctx, client, probes, func(name string) bool {
+			return audience.MatchesEventSuppression(name, keywords)
+		})
+		if berr != nil {
+			return nil, berr
+		}
+		if hit != nil {
+			out = append(out, audience.SuppressionRow{
+				Key:        "event_suppression",
+				Label:      audience.EventSuppressionLabel(eventName),
+				Category:   audience.SuppressionCategoryEvent,
+				ListID:     hit.ListID,
+				Name:       hit.Name,
+				Size:       sizeOf(hit),
+				HubSpotURL: hit.AppURL,
+			})
+		}
+	}
+	return out, nil
 }
 
 // ExistingMasterLists finds master lists already composed for this event family,

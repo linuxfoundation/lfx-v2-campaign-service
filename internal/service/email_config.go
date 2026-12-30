@@ -32,7 +32,9 @@ import (
 // reads. AudienceExplorer satisfies it; the narrow interface keeps the test fakes small.
 type EmailConfigExplorer interface {
 	SearchLists(ctx context.Context, projectID, query string) ([]audience.ListRow, error)
-	SuppressionLists(ctx context.Context, projectID, brandShort, eventName, registrantsEvent string) ([]audience.SuppressionRow, *audience.ListRow, error)
+	// OptionalSuppressionLists is the brand's and the event's own lists only; the standard set comes
+	// from StrictStandardSuppressions.
+	OptionalSuppressionLists(ctx context.Context, projectID, brandShort, eventName string) ([]audience.SuppressionRow, error)
 	LastSent(ctx context.Context, projectID, eventName, brandShort string, limit int) ([]audience.LastSentEmail, error)
 	BrandNewsletters(ctx context.Context, projectID, brand string, limit int) ([]audience.LastSentEmail, error)
 	NewsletterBrands(ctx context.Context, projectID string) ([]audience.NewsletterBrand, error)

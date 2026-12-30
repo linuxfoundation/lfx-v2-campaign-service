@@ -120,10 +120,14 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 			block("The lists could not be read from HubSpot just now; retry validate.")
 		} else {
 			found := map[string]bool{}
+			var notContacts []string
 			for _, d := range descs {
 				found[d.ListID] = listReadable(d)
 				if listReadable(d) {
 					liveName[d.ListID] = d.Name
+					if d.NotContactList() {
+						notContacts = append(notContacts, d.ListID)
+					}
 				}
 			}
 			var gone []string
@@ -134,6 +138,10 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 			}
 			if len(gone) > 0 {
 				block("These lists are missing or unreadable in HubSpot: %s. Resolve the configuration again.", strings.Join(gone, ", "))
+			}
+			// Attach-existing refuses these too, but only after stage has claimed the approval.
+			if len(notContacts) > 0 {
+				block("These lists are not contact lists, so an email can neither send to nor exclude them: %s. Choose other lists and resolve the configuration again.", strings.Join(notContacts, ", "))
 			}
 		}
 	}

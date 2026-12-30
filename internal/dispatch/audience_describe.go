@@ -122,7 +122,9 @@ func (x *AudienceExplorer) DescribeLists(ctx context.Context, projectID string, 
 		if s := sizeOf(r.list); s != nil {
 			size = int(*s)
 		}
-		out = append(out, audience.DescribeList(r.list.ListID, r.list.Name, size, r.list.ProcessingType, r.list.AppURL, r.list.FilterBranch, labels))
+		d := audience.DescribeList(r.list.ListID, r.list.Name, size, r.list.ProcessingType, r.list.AppURL, r.list.FilterBranch, labels)
+		d.ObjectTypeID = r.list.ObjectTypeID
+		out = append(out, d)
 	}
 	return out, nil
 }

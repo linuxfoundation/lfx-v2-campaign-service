@@ -61,6 +61,19 @@ type ListDescription struct {
 	Match          string
 	Groups         []RuleGroup
 	Complete       bool
+	// ObjectTypeID is the list's member object type ("0-1" is contacts), empty when HubSpot did
+	// not report it. See NotContactList.
+	ObjectTypeID string
+}
+
+// contactObjectTypeID is HubSpot's object type id for contacts.
+const contactObjectTypeID = "0-1"
+
+// NotContactList reports whether the list is known to hold something other than contacts, such as
+// companies or deals. An email can neither be sent to such a list nor exclude it. A list whose type
+// HubSpot did not report is not called one.
+func (d ListDescription) NotContactList() bool {
+	return d.ObjectTypeID != "" && d.ObjectTypeID != contactObjectTypeID
 }
 
 // RuleGroup is one group of a list's rules; a contact is in the group when every condition holds.
