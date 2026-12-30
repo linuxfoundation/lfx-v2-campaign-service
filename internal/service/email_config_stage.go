@@ -396,7 +396,9 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	hc := createConfig["hubspotConfig"].(map[string]any)
 	hc["expectedAudienceId"], hc["expectedAudienceVersion"] = recorded.Audience.ID, recorded.Audience.Version
 
-	job, cerr := s.CreateCampaigns(ctx, &briefs.CreateCampaignsPayload{
+	// Fresh only: an ordinary create landing since the existing-draft check above would otherwise
+	// have its draft handed back as this job's success, with none of this configuration in it (#783).
+	job, cerr := s.createCampaigns(ctx, &briefs.CreateCampaignsPayload{
 		BearerToken: p.BearerToken,
 		ProjectID:   p.ProjectID,
 		BriefID:     p.BriefID,
@@ -404,7 +406,7 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 			Platforms: []string{string(model.ProviderHubSpot)},
 			Config:    createConfig,
 		},
-	})
+	}, true)
 	if cerr != nil {
 		return nil, release(cerr)
 	}

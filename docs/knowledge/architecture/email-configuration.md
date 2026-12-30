@@ -138,10 +138,11 @@ partial selection, and dispatch would refuse a covered send list only after the 
    (bounded); if every attempt fails, the job is still returned, with a note that its id was not
    recorded, and the stage is never retried.
 
-A job can still reuse a draft another `create-campaigns` request made for the brief between stage's
-existing-draft check and the job's slot claim. The job result then says `reused`, and
-`stage_email_draft` reports it as a failure (the configuration was not applied). Refusing the reuse
-at the orchestrator's slot claim is #783.
+Another `create-campaigns` request can still make a draft for the brief between stage's
+existing-draft check and the job's slot claim. Stage starts its job with
+`StartOptions.RequireFresh`, so the job then **fails** instead of handing that draft back: with
+`reused` and the draft's URL when it is finished, or with an error saying another request is creating
+it. None of the configuration was applied, and `stage_email_draft` says so.
 
 No A/B fields are in the configuration: a plain-words instruction rarely names a second subject.
 
