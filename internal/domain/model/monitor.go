@@ -311,6 +311,11 @@ type AccountCampaignMetrics struct {
 	// delivery-judges a window must use the ranges when they are set. Empty when the platform
 	// does not report per-line-item flights or the campaign has none.
 	FlightRanges []FlightRange
+	// FlightLastDay is Reddit only: the last day (YYYY-MM-DD, UTC) the campaign can deliver on. A
+	// Reddit campaign ends at an instant, and one ending at 00:00 delivers nothing on EndDate
+	// itself, so the rule engine paces through this day while EndDate stays the date a person
+	// chose (#1235). Not on the API. "" when there is no end, and on every other platform.
+	FlightLastDay string
 	// MetricsWindowStart/MetricsWindowEnd are Meta only: the Insights `time_range` (YYYY-MM-DD,
 	// both inclusive) the row's Spend covers — the bounds the read SENT, the same on every row of
 	// one read. Meta's rule engine paces against exactly these days rather than re-deriving a

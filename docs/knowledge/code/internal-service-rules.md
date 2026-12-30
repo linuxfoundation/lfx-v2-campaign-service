@@ -66,6 +66,15 @@ manual `Paused` status is skipped; `BudgetPaused` and `BudgetAndManualPaused` ke
 budget-exhausted item. The rows' dates come from the campaign's ad groups
 (`microsoft.Client.ReadCampaignFlights`).
 
+`EvaluateMetaMonitor(rows)` and `EvaluateRedditMonitor(rows, days, now)` follow them too (#1235): a
+`PAUSED` campaign reads unknown and raises nothing, and both a daily and a lifetime budget are
+paced over `dailyActiveDays`, so a campaign's first day (UTC today or yesterday) reads unknown. A
+lifetime budget is spread over the whole flight (`lifetimeFlightDays`, both ends inclusive) and
+needs both dates. Reddit used to compare the window's spend with the plan since the flight started.
+Reddit's last flight day is `AccountCampaignMetrics.FlightLastDay` when set: LFX ends a Reddit
+campaign at 00:00 UTC of its end date, so nothing is delivered on `EndDate` itself. `EndDate`, the
+date the API returns, is unchanged. LinkedIn keeps its own arithmetic.
+
 They were originally kept unmerged, bug for bug, so an OLD-vs-NEW differential
 diff against the still-live BFF stayed a meaningful faithfulness check. That
 diff is no longer the plan of record, so the duplication no longer buys
