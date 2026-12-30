@@ -100,13 +100,20 @@ func TestNewsletterSlotLinesWithNoImageAreRefused(t *testing.T) {
 		} {
 			t.Run(path+"/"+body, func(t *testing.T) {
 				c, patches := rebuildTestServer(t, newsletterDraft())
+				if places, err := c.NewsletterBodyPlaces(context.Background(), "email-1", body, nil); err != nil || places {
+					t.Errorf("NewsletterBodyPlaces = %v, %v; want false", places, err)
+				}
 				if err := write(c, nil); !errors.Is(err, ErrNoNewsletterContent) {
 					t.Errorf("err = %v, want ErrNoNewsletterContent", err)
 				}
 				if n := patches.Load(); n != 0 {
 					t.Errorf("a refused body was written (%d PATCHes)", n)
 				}
-				if err := write(c, []HeaderImage{{Src: "https://f.example/hubfs/email-staging/own.png"}}); err != nil {
+				own := []HeaderImage{{Src: "https://f.example/hubfs/email-staging/own.png"}}
+				if places, err := c.NewsletterBodyPlaces(context.Background(), "email-1", body, own); err != nil || !places {
+					t.Errorf("NewsletterBodyPlaces with an image = %v, %v; want true", places, err)
+				}
+				if err := write(c, own); err != nil {
 					t.Errorf("an image for a slot no line names must stage: %v", err)
 				}
 			})

@@ -734,7 +734,8 @@ content, on both writers); a body with neither is refused before anything is rea
 with `ErrNoNewsletterContent`, by `ReplaceEmailBodyKeepingChrome` and by the slot-aware rebuild
 alike. Slot lines alone also need an image: when no slot has one, this issue's or (keeping the
 chrome) the previous issue's, both writers refuse with the same error before the PATCH, because the
-write would delete the previous content and put nothing in its place (#754). The module cap (`maxContentModules`, `capTextModules`) merges text only within a run
+write would delete the previous content and put nothing in its place (#754). `NewsletterBodyPlaces`
+answers the same question read-only, so the dispatcher knows before it creates a variant. The module cap (`maxContentModules`, `capTextModules`) merges text only within a run
 between two images, never across one, so every slot image keeps its exact place among the text;
 each run keeps at least one module and the leftover budget goes to the runs in reading order.
 `NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:

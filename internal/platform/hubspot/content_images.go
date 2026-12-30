@@ -4,7 +4,9 @@
 package hubspot
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -365,8 +367,9 @@ func slotSectionIDs(key string) (sectionID, columnID string) {
 // HasNewsletterContent reports whether a newsletter body has content of its own: visible text
 // outside its slot lines, or at least one [Image N] slot line. A body of slot lines alone is
 // content (the issue is its images); a body with neither is not, whatever images were supplied,
-// because nothing would say where they go and nothing of the issue's own would be written. The
-// one rule both writers and the dispatcher apply, so they cannot disagree about what stages.
+// because nothing would say where they go and nothing of the issue's own would be written. Both
+// writers and the dispatcher apply it. Slot lines alone also need an image to place, which this
+// cannot know from the body: see NewsletterBodyPlaces.
 func HasNewsletterContent(body string) bool {
 	for _, p := range splitAtImageSlots(body) {
 		if p.slot > 0 || len(splitAtTopLevelHeadings(p.html)) > 0 {
@@ -374,6 +377,45 @@ func HasNewsletterContent(body string) bool {
 		}
 	}
 	return false
+}
+
+// NewsletterBodyPlaces reports whether writing body into the newsletter draft id would place any
+// content: visible text, one of this issue's images, or, when the draft's header and footer are
+// kept, an image of the previous issue in a slot the body names. It is false exactly where the
+// writers return ErrNoNewsletterContent, and lets a caller find out before it changes anything.
+// The draft is read only for slot lines alone with no image of this issue's own. READ-ONLY.
+func (c *Client) NewsletterBodyPlaces(ctx context.Context, id, body string, images []HeaderImage) (bool, error) {
+	body = stripInlineStyles(stripStagedMarkers(body))
+	if !HasNewsletterContent(body) {
+		return false, nil
+	}
+	if _, items, _ := planContentLayout(body, nil, 0, images); len(items) > 0 {
+		return true, nil
+	}
+	for _, img := range images {
+		if strings.TrimSpace(img.Src) != "" {
+			return true, nil // its slot is not named; the writers place it after the content
+		}
+	}
+	current, err := c.readDraftContent(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("hubspot: read email %s draft to check its image slots: %w", id, err)
+	}
+	layout, err := decodeChromeLayout(current.Content)
+	if errors.Is(err, ErrNoBrandChrome) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("hubspot: decode email %s layout: %w", id, err)
+	}
+	footerStart := footerStartIndex(layout.sections, layout.widgets)
+	if footerStart < 0 {
+		return false, nil // rebuilt from scratch, so the previous issue's images are not kept
+	}
+	headerEnd, _ := headerEndIndex(layout.sections[:footerStart], layout.widgets)
+	prev, textTotal := contentImagesOf(layout.sections[headerEnd:footerStart], layout.widgets)
+	_, items, _ := planContentLayout(body, prev, textTotal, images)
+	return len(items) > 0, nil
 }
 
 // capTextModules holds the content to at most limit rich-text modules without moving any image:
@@ -478,7 +520,7 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 	token = strings.TrimSuffix(strings.TrimPrefix(marker, "<!-- "), " -->")
 	taken := func(key string) bool { _, ok := widgets[key]; return ok }
 
-	texts := 0
+	texts, visible := 0, false
 	addText := func(html string) {
 		key, sectionID, columnID := bodyWidgetKey, "section-staging-body", "col-body-0"
 		if texts > 0 {
@@ -512,9 +554,10 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 
 	for _, p := range splitAtImageSlots(bodyHTML) {
 		if p.slot == 0 {
-			if len(splitAtTopLevelHeadings(p.html)) > 0 {
+			if strings.TrimSpace(p.html) != "" {
 				addText(p.html)
 			}
+			visible = visible || len(splitAtTopLevelHeadings(p.html)) > 0
 			continue
 		}
 		if !hasImage(p.slot) || used[p.slot] {
@@ -524,8 +567,7 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 			return "", err
 		}
 	}
-	noText := texts == 0
-	if noText {
+	if texts == 0 {
 		addText("")
 	}
 	for slot := 1; slot <= len(images); slot++ {
@@ -535,7 +577,7 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 			}
 		}
 	}
-	if noText && len(used) == 0 {
+	if !visible && len(used) == 0 {
 		return "", ErrNoNewsletterContent
 	}
 	return token, nil

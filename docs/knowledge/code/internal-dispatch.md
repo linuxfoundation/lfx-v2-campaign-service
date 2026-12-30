@@ -7027,8 +7027,8 @@ issue with `newsletterNoCopyWarning`, plus `newsletterImagesWithoutCopyWarning` 
 were given (they are not resolved, uploaded or placed: only a slot line places them). An A/B test
 asked for on such an issue creates no variant (`newsletterVariantWithoutCopyWarning`): the
 event-email writer would give B the standard footer and write its slot lines as text. Copy that is
-slot lines alone with no image for any of them also leaves the previous issue in place
-(`newsletterNoSlotImageWarning`, #754). Variant B's
+slot lines alone with no image for any of them (`hubspot.NewsletterBodyPlaces`, checked before the
+variant is created) is treated the same way, with `newsletterNoSlotImageWarning` (#754). Variant B's
 body is `newsletterVariantBody`: `bodyHtmlB` when it has content by the same rule, the issue's
 otherwise, on the kept-chrome write and the rebuild alike. Every warning a write's outcome
 (`hubspot.KeptChrome`) calls for comes from `newsletterWriteWarnings`, run on the issue's outcome

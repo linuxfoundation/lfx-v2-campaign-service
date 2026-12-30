@@ -30,7 +30,7 @@ not only the instance, and each test fails with its fix reverted.
 
 Concepts updated: `code/internal-dispatch.md`, `code/internal-platform-hubspot.md`.
 
-**Fix** — follow-up (lfx-one, same round): the footerless A/B variant path is now pinned by
+Follow-up (lfx-one, same round): the footerless A/B variant path is now pinned by
 `TestHubSpot_FooterlessNewsletterVariantGetsTheIssuesSlotImages` and
 `TestHubSpot_FooterlessNewsletterVariantThatCannotBeFinishedIsReported`. Two doc nits are also
 fixed: the footer warning's comment is back above its const, and the shortlist paragraph's

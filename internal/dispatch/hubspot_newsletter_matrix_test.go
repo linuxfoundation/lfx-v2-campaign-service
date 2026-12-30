@@ -81,6 +81,7 @@ func TestHubSpot_NewsletterVariantBodyMatrix(t *testing.T) {
 // cannot stage. A body with no text and no slot line is no copy; the clone is left as it is, and
 // the operator is told, with a second line when images were supplied for slots no copy places.
 func TestHubSpot_NewsletterWithoutCopyIsNotStagedAndSaysWhy(t *testing.T) {
+	const abTest = `,"abTestEnabled":true,"subjectB":"B","bodyHtmlB":"<p>[Image 1]</p><p>B words.</p>"`
 	for name, tc := range map[string]struct {
 		body   string
 		images string
@@ -88,10 +89,11 @@ func TestHubSpot_NewsletterWithoutCopyIsNotStagedAndSaysWhy(t *testing.T) {
 	}{
 		"blank body":     {``, ``, []string{newsletterNoCopyWarning}},
 		"invisible body": {`<p> </p>`, ``, []string{newsletterNoCopyWarning}},
-		"invisible body with an A/B test": {`<p> </p>`, `,"abTestEnabled":true,"subjectB":"B","bodyHtmlB":"<p>[Image 1]</p><p>B words.</p>"`,
+		"invisible body with an A/B test": {`<p> </p>`, abTest,
 			[]string{newsletterNoCopyWarning, newsletterVariantWithoutCopyWarning}},
-		"slot lines no image fills":  {`<p>[Image 7]</p>`, ``, []string{newsletterNoSlotImageWarning}},
-		"invisible body with images": {`<p> </p>`, `,"bodyImages":[{"imageUrl":"https://acme.example/x.png"}]`, []string{newsletterNoCopyWarning, newsletterImagesWithoutCopyWarning}},
+		"slot lines no image fills":                  {`<p>[Image 7]</p>`, ``, []string{newsletterNoSlotImageWarning}},
+		"slot lines no image fills with an A/B test": {`<p>[Image 7]</p>`, abTest, []string{newsletterNoSlotImageWarning, newsletterVariantWithoutCopyWarning}},
+		"invisible body with images":                 {`<p> </p>`, `,"bodyImages":[{"imageUrl":"https://acme.example/x.png"}]`, []string{newsletterNoCopyWarning, newsletterImagesWithoutCopyWarning}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv, rec := hubspotServer(t)
@@ -121,6 +123,29 @@ func TestHubSpot_NewsletterWithoutCopyIsNotStagedAndSaysWhy(t *testing.T) {
 				t.Errorf("warnings = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestHubSpot_FooterlessNewsletterWithoutASlotImageIsLeftAlone: on a clone with no footer to keep,
+// even a slot the previous issue filled has no image, because the rebuild keeps none. Nothing is
+// written, so the operator is not told of a standard footer or of slots left out (#754).
+func TestHubSpot_FooterlessNewsletterWithoutASlotImageIsLeftAlone(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	before, _ := draftState(rec)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := `{"hubspotConfig":{"sourceEmailId":"555","subject":"Acme Newsletter: November","bodyHtml":"<p>[Image 1]</p>"}}`
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if after, _ := draftState(rec); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Errorf("layout = %v, want the clone left as it was: %v", after, before)
+	}
+	if got, want := resultWarnings(t, camp), []string{newsletterNoSlotImageWarning}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("warnings = %v, want %v", got, want)
 	}
 }
 

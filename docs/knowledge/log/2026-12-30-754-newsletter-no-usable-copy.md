@@ -6,8 +6,9 @@
   replaced the brand's footer with the standard one and wrote `[Image N]` lines as text. No variant
   is created now, and the job says so.
 - **Slot lines alone, with no image for any slot.** The write deleted the previous issue's content,
-  put an invisible module in its place and reported success. Both newsletter writers now return
-  `ErrNoNewsletterContent` before the PATCH. Image-only issues still stage, including an image
+  put an invisible module in its place and reported success. The dispatcher now
+  checks first (`NewsletterBodyPlaces`), creates no variant, and says why; both newsletter writers
+  also return `ErrNoNewsletterContent` before the PATCH. Image-only issues still stage, including an image
   supplied for a slot no line names.
 
 Concepts updated: `code/internal-dispatch.md`, `code/internal-platform-hubspot.md`.
