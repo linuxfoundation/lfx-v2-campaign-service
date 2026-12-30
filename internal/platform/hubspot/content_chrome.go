@@ -242,6 +242,11 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	// new text goes around them, or where the body's slot lines put them.
 	prevImages, textTotal := contentImagesOf(content, widgets)
 	chunks, items, dropped := planContentLayout(body, prevImages, textTotal, in.BodyImages)
+	if len(items) == 0 {
+		// Slot lines alone, and no slot has an image, this issue's or the previous one's. Written, it
+		// would delete the previous issue's content and put nothing in its place (#754).
+		return nil, kept, fmt.Errorf("%w: email %s: no image slot has an image", ErrNoNewsletterContent, id)
+	}
 	kept.BodyImagesDropped = dropped
 	// The module cap merges text only within a run between two images, so every image keeps its
 	// exact place among the text (capTextModules).

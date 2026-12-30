@@ -470,7 +470,8 @@ func UnfilledImageSlots(body string, supplied []HeaderImage) int {
 // is placed once. A supplied image whose slot no line names follows the content, before the
 // button, as planContentLayout places one. The marker rides the first text module, under
 // bodyWidgetKey, where verifyContentSaved reads it; a body that is only slot lines gets a module
-// holding the marker alone.
+// holding the marker alone. ErrNoNewsletterContent when it has no visible text and no image was
+// placed, named slot or not: there is nothing to write (#754).
 func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, bodyHTML string, images []HeaderImage) (token string, err error) {
 	bodyHTML = strings.TrimRight(stripStagedMarkers(bodyHTML), " \t\r\n")
 	marker := stagedBodyMarker(bodyHTML)
@@ -511,7 +512,7 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 
 	for _, p := range splitAtImageSlots(bodyHTML) {
 		if p.slot == 0 {
-			if strings.TrimSpace(p.html) != "" {
+			if len(splitAtTopLevelHeadings(p.html)) > 0 {
 				addText(p.html)
 			}
 			continue
@@ -523,7 +524,8 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 			return "", err
 		}
 	}
-	if texts == 0 {
+	noText := texts == 0
+	if noText {
 		addText("")
 	}
 	for slot := 1; slot <= len(images); slot++ {
@@ -532,6 +534,9 @@ func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, 
 				return "", err
 			}
 		}
+	}
+	if noText && len(used) == 0 {
+		return "", ErrNoNewsletterContent
 	}
 	return token, nil
 }

@@ -86,8 +86,11 @@ func TestHubSpot_NewsletterWithoutCopyIsNotStagedAndSaysWhy(t *testing.T) {
 		images string
 		want   []string
 	}{
-		"blank body":                 {``, ``, []string{newsletterNoCopyWarning}},
-		"invisible body":             {`<p> </p>`, ``, []string{newsletterNoCopyWarning}},
+		"blank body":     {``, ``, []string{newsletterNoCopyWarning}},
+		"invisible body": {`<p> </p>`, ``, []string{newsletterNoCopyWarning}},
+		"invisible body with an A/B test": {`<p> </p>`, `,"abTestEnabled":true,"subjectB":"B","bodyHtmlB":"<p>[Image 1]</p><p>B words.</p>"`,
+			[]string{newsletterNoCopyWarning, newsletterVariantWithoutCopyWarning}},
+		"slot lines no image fills":  {`<p>[Image 7]</p>`, ``, []string{newsletterNoSlotImageWarning}},
 		"invisible body with images": {`<p> </p>`, `,"bodyImages":[{"imageUrl":"https://acme.example/x.png"}]`, []string{newsletterNoCopyWarning, newsletterImagesWithoutCopyWarning}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -110,6 +113,9 @@ func TestHubSpot_NewsletterWithoutCopyIsNotStagedAndSaysWhy(t *testing.T) {
 			}
 			if n := len(rec.FileUploads()); n != 0 {
 				t.Errorf("file uploads = %d, want none for images no copy places", n)
+			}
+			if _, variant := rec.variantDraftState(); len(variant) != 0 {
+				t.Errorf("a variant was created with nothing to test: %v", variant)
 			}
 			if got := resultWarnings(t, camp); fmt.Sprint(got) != fmt.Sprint(tc.want) {
 				t.Errorf("warnings = %v, want %v", got, tc.want)

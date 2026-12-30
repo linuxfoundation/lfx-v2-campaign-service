@@ -927,6 +927,10 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	case newsletterVariantTried:
 		// The newsletter's variant could not be created, or its creation was not confirmed (and
 		// was warned about above). Not attempted again: an unconfirmed one may exist already.
+	case cfg.ABTestEnabled && isNewsletter:
+		// No copy to test (writesSlots is false). The event-email path below would write B with the
+		// standard footer over the brand's, and its slot lines as text.
+		warnings = append(warnings, newsletterVariantWithoutCopyWarning)
 	case cfg.ABTestEnabled:
 		var variantWarning string
 		abVariant, variantWarning = createABTestVariantWithHero(ctx, client, email.ID, cloneName, cfg.SubjectB, cfg.BodyHTMLB, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewTextB, layout)
