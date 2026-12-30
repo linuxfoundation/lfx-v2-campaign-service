@@ -75,8 +75,9 @@ func IsSentBrandIssue(email hubspot.Email, brand string, now time.Time) bool {
 }
 
 // BrandNewsletters reports the brand's most recently SENT newsletters, newest first, with the
-// lists each one targeted. The newest is the template a new issue clones; the rest are content
-// references, and their lists are the precedent for the new issue's audience.
+// lists each one targeted. The newest is the default template of a new issue, but the operator may
+// clone any of them, so each carries its own header and image slots. Their lists are
+// the precedent for the new issue's audience.
 //
 // It is LastSent's walk with a simpler rule: there is no event, so no tiers -- a row either is
 // this brand's newsletter or it is not. The send gates are LastSent's, for LastSent's reasons:

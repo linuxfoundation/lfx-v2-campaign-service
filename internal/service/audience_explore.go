@@ -370,7 +370,7 @@ func (s *AudienceExploreService) GetAudienceLastSent(ctx context.Context, p *exp
 }
 
 // GetAudienceBrandNewsletters lists the brand's previous sent newsletters, in the last-sent row
-// shape, so the newsletter surface can clone the newest and pre-fill its audience.
+// shape, so the newsletter surface can clone one of them and pre-fill its audience.
 func (s *AudienceExploreService) GetAudienceBrandNewsletters(ctx context.Context, p *explore.GetAudienceBrandNewslettersPayload) (*explore.GetAudienceBrandNewslettersResult, error) {
 	explorer, err := s.ready()
 	if err != nil {
@@ -431,7 +431,7 @@ func lastSentRows(emails []audience.LastSentEmail) []*explore.AudienceLastSentEm
 		if source := strings.TrimSpace(e.SourceURL); source != "" {
 			row.SourceURL = &source
 		}
-		// Absent, not an object with an empty src, when the newest issue opens with text or its
+		// Absent, not an object with an empty src, when the issue opens with text or its
 		// draft could not be read: the UI's "keep last issue's header" default needs a src.
 		if img := e.HeaderImage; img != nil && strings.TrimSpace(img.Src) != "" {
 			header := &explore.AudienceHeaderImage{Src: strings.TrimSpace(img.Src)}

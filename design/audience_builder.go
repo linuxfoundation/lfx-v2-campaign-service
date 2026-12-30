@@ -1017,8 +1017,8 @@ var _ = Service("lfx-v2-campaign-service-audience-builder", func() {
 			"reads it: the brand parsed from the name must EQUAL the given brand, ignoring case. It is " +
 			"equality, not containment, so \"LF\" does not match an \"LF Education\" newsletter and " +
 			"\"PyTorch\" does not match a \"PyTorch Foundation\" one; pass a brand exactly as that listing " +
-			"returned it. The newest is the template a new issue clones; the rest are content " +
-			"references. Drafts and scheduled sends are never returned.")
+			"returned it. The newest is the default template of a new issue; any listed issue may be " +
+			"cloned instead, and each carries its own header and image slots. Drafts and scheduled sends are never returned.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

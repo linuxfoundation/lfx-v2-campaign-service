@@ -34,7 +34,7 @@ import (
 var imageSlotMarker = regexp.MustCompile(`(?i)^\[\s*image\s+(\d{1,3})\s*(?::[^\]]*)?\]$`)
 
 // ContentImage is an image module between a draft's header and footer, as the newsletter
-// surface reads it from a brand's newest issue: what the image is, and where it sat.
+// surface reads it from a brand's sent issue: what the image is, and where it sat.
 type ContentImage struct {
 	Image HeaderImage
 	// Position is where the image sat among the content's text blocks, 0 (above the first) to
