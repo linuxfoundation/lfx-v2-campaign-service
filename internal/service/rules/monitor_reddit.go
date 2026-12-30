@@ -58,10 +58,10 @@ func EvaluateRedditMonitor(rows []model.AccountCampaignMetrics, days int, now ti
 		}
 
 		// A Reddit campaign has a pacing percentage only when it has a budget this read can pace:
-		// a lifetime (LIFETIME_SPEND) budget with a parseable flight to prorate it against, or a
-		// daily (DAILY_SPEND) budget scheduled for some part of the window. Anything else — no
-		// budget, an unrecognised goal_type, a lifetime budget with no start date — and there is
-		// nothing to pace, so the row says so through unknownPacingRow rather than carrying
+		// a lifetime (LIFETIME_SPEND) budget with both flight dates, or a daily (DAILY_SPEND)
+		// budget, and in both cases a day of the window that dailyActiveDays counts. Anything else
+		// (no budget, an unrecognised goal_type, a campaign that started today or yesterday) and
+		// there is nothing to pace, so the row says so through unknownPacingRow rather than carrying
 		// redditPacingPct's 0 fallback into the ladder, where < 50 reads as "underspending" — a
 		// campaign reported as failing to spend a budget it does not have.
 		//
