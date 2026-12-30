@@ -115,7 +115,8 @@ type UpdateCampaignBudgetRequestBody struct {
 	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// META ONLY (#1163): the ad set whose budget to change, one this service
 	// created for the campaign. Required on a campaign with several ad sets (409
-	// without it); omit it on any other.
+	// without it), unless the campaign holds the budget
+	// (metaConfig.campaignBudget, 409 with it); omit it on any other.
 	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 }
 

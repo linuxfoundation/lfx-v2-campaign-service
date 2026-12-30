@@ -46,7 +46,9 @@ const metaGraphTimeLayout = "2006-01-02T15:04:05-0700"
 // An ADOPTED row records no ad set, and a Campaign Budget Optimization campaign holds no ad-set
 // budget; both leave the ad-set fields ABSENT and `unknown` rather than failing the read. The
 // campaign-level CBO budget is deliberately not substituted: it is shared across ad sets, so it
-// is not the counterpart of the ad-set budget the row recorded.
+// is not the counterpart of the ad-set budget the row recorded. A campaign this service created with
+// a campaign budget (#1205) recorded that budget, so there the campaign's budget and bid strategy are
+// the ones read.
 //
 // UNITS. Meta reports budgets in the account currency's MINOR units, and the create path encodes
 // budget × offset exactly (meta.MinorUnitsExact, issue #235); rows recorded before #235 were sent
@@ -123,10 +125,27 @@ func (d *MetaDispatcher) ReadSettings(ctx context.Context, projectID string, pla
 	recordedBudget := rec.budget
 	var upstreamBudget, upstreamBudgetType, upstreamEnd, upstreamBid *string
 	var upstreamStart *time.Time
-	if as := settings.AdSet; as != nil {
-		upstreamBid = as.BidStrategy
-		var minor *int64
+	var minor *int64
+	// A campaign created with its budget on the campaign is compared there (#1205).
+	onCampaign := metaBudgetOnCampaign(campaign)
+	if onCampaign {
+		if b := settings.Budget.BidStrategy; b != "" {
+			upstreamBid = strPtr(b)
+		}
+		typ, held, reason := metaHeldBudget(settings.Budget)
 		switch {
+		case settings.Budget.AmountUnparseable:
+			return nil, fmt.Errorf("read meta campaign settings: campaign %s %s", campaign.PlatformCampaignID, reason)
+		case reason == "":
+			upstreamBudgetType, minor = strPtr(string(typ)), &held
+		}
+	}
+	if as := settings.AdSet; as != nil {
+		if !onCampaign {
+			upstreamBid = as.BidStrategy
+		}
+		switch {
+		case onCampaign:
 		case as.DailyMinor != nil:
 			upstreamBudgetType = strPtr(string(model.BudgetDaily))
 			minor = as.DailyMinor
@@ -134,20 +153,20 @@ func (d *MetaDispatcher) ReadSettings(ctx context.Context, projectID string, pla
 			upstreamBudgetType = strPtr(string(model.BudgetLifetime))
 			minor = as.LifetimeMinor
 		}
-		if minor != nil {
-			offset, known, oerr := client.AccountCurrencyOffset(ctx)
-			if oerr != nil {
-				return nil, fmt.Errorf("read meta campaign settings: %w", oerr)
-			}
-			if known {
-				upstreamBudget = strPtr(formatMinorUnits(*minor, offset))
-				if campaign.BudgetAmount != nil {
-					recordedBudget = strPtr(formatMinorUnits(metaRecordedMinor(*campaign.BudgetAmount, offset), offset))
-				}
-			}
-		}
 		upstreamStart = parseSettingsTimestamp(as.StartTime, metaGraphTimeLayout, time.RFC3339)
 		upstreamEnd = settingsUTCDate(parseSettingsTimestamp(as.EndTime, metaGraphTimeLayout, time.RFC3339))
+	}
+	if minor != nil {
+		offset, known, oerr := client.AccountCurrencyOffset(ctx)
+		if oerr != nil {
+			return nil, fmt.Errorf("read meta campaign settings: %w", oerr)
+		}
+		if known {
+			upstreamBudget = strPtr(formatMinorUnits(*minor, offset))
+			if campaign.BudgetAmount != nil {
+				recordedBudget = strPtr(formatMinorUnits(metaRecordedMinor(*campaign.BudgetAmount, offset), offset))
+			}
+		}
 	}
 
 	startField := model.CompareSettingsField(settingsFieldStartDate, rec.start, settingsUTCDate(upstreamStart))

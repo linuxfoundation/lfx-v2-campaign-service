@@ -3595,6 +3595,11 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_AD_SETS_ENABLED is not \"true\". The campaign's recorded budget is the sum. Changing a budget or " +
 			"the targeting, or adding an ad, then names the ad set (ad_set_id); an end date goes to all; the shared bid is " +
 			"changed in Meta Ads Manager. " +
+			"metaConfig.campaignBudget true (#1205) puts budget, daily or lifetime, and the bid strategy on the campaign, " +
+			"and Meta shares the budget out across its ad sets; adSets entries then carry no budget, and the campaign's " +
+			"recorded budget is the one amount. Not a boolean, without a positive budget, beside spendCap, adSchedule, " +
+			"frequencyCap or a budget on an adSets entry, or while META_CAMPAIGN_BUDGET_ENABLED is not \"true\", it is a " +
+			"synchronous 400. " +
 			"So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or " +
 			"intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not \"true\". " +
 			"So is a metaConfig.attributionSetting (#964: the conversions ad set's attribution_spec, " +
@@ -4070,6 +4075,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"reporting the old one. It is logged as a divergence, the platform is authoritative, and " +
 			"re-applying the same amount reconciles it. Unlike update-campaign, which writes the DB row alone. " +
 			"A Meta campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id` names the one to change (409 without it, or for an ad set this service did not create), the amount must be above that ad set's cost cap and, when daily, at least 5 times its link-click bid cap (400), and the campaign's recorded budget becomes the sum (500 when Meta took the amount but the record cannot be updated). `ad_set_id` on another platform is 400. " +
+			"A Meta campaign made with metaConfig.campaignBudget has its budget on the campaign: the change is written there and `ad_set_id` is a 409. The amount must be above every ad set's cost cap and, when daily, at least 5 times the link-click bid cap (400). " +
 			"AMOUNT ONLY — never the pacing model. `budget_type` must be the pacing the campaign ALREADY " +
 			"has upstream; a request naming the other one is refused (409) rather than translated. " +
 			"Switching a live campaign between daily pacing and a whole-flight cap reinterprets everything " +
@@ -4161,7 +4167,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				Enum("daily", "lifetime")
 				Example("daily")
 			})
-			Attribute("ad_set_id", String, "META ONLY (#1163): the ad set whose budget to change, one this service created for the campaign. Required on a campaign with several ad sets (409 without it); omit it on any other.", func() {
+			Attribute("ad_set_id", String, "META ONLY (#1163): the ad set whose budget to change, one this service created for the campaign. Required on a campaign with several ad sets (409 without it), unless the campaign holds the budget (metaConfig.campaignBudget, 409 with it); omit it on any other.", func() {
 				Pattern(`^[1-9][0-9]*$`)
 				MaxLength(32)
 				Example("120210000000000888")
@@ -4212,7 +4218,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"something under a bid strategy that reads it — Google's MANUAL_CPC; Microsoft's EnhancedCpc or ManualCpc; Reddit's " +
 			"MANUAL_BIDDING with bid_type CPC; Meta's LOWEST_COST_WITH_BID_CAP with billing_event AND " +
 			"optimization_goal both LINK_CLICKS (a Meta bid cap is per optimization event and, billed on " +
-			"impressions, per 1,000 impressions — so only that pairing is a max cost per click); X's MAX " +
+			"impressions, per 1,000 impressions — so only that pairing is a max cost per click; a campaign made with " +
+			"metaConfig.campaignBudget holds the strategy itself, and its daily budget must be at least 5 times the bid, 400); X's MAX " +
 			"with pay_by LINK_CLICK; LinkedIn's costType CPC with optimizationTargetType NONE or " +
 			"ENHANCED_CONVERSION (its two manual-bidding modes). Under an automated or target strategy (Google " +
 			"TARGET_CPA, TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS, MAXIMIZE_CONVERSIONS, " +

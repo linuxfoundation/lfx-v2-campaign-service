@@ -114,10 +114,11 @@ func TestUpdateCampaignBudget_NamedAdSet(t *testing.T) {
 		code int
 		want string
 	}{
-		"another platform": {budgetCampaign(), "888", nil, 400, "Meta campaigns only"},
-		"malformed":        {isMetaCampaign(budgetCampaign()), "8/8", nil, 400, "1-32 digits"},
-		"empty":            {isMetaCampaign(budgetCampaign()), "", nil, 400, "1-32 digits"},
-		"not recorded":     {isMetaCampaign(budgetCampaign()), "890", domain.ErrMetaAdSetNotRecorded, 409, "not an ad set this service created"},
+		"another platform":       {budgetCampaign(), "888", nil, 400, "Meta campaigns only"},
+		"malformed":              {isMetaCampaign(budgetCampaign()), "8/8", nil, 400, "1-32 digits"},
+		"empty":                  {isMetaCampaign(budgetCampaign()), "", nil, 400, "1-32 digits"},
+		"not recorded":           {isMetaCampaign(budgetCampaign()), "890", domain.ErrMetaAdSetNotRecorded, 409, "not an ad set this service created"},
+		"budget on the campaign": {isMetaCampaign(budgetCampaign()), "888", domain.ErrMetaBudgetOnCampaign, 409, "send the change without ad_set_id"},
 	} {
 		d := &budgetWriterDispatcher{err: tc.err}
 		camps, err := send(tc.c, d, tc.id)

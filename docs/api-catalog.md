@@ -5065,6 +5065,11 @@ endDate: string                 — YYYY-MM-DD. Must be STRICTLY AFTER startDate
 adSets?: object[]               — OPTIONAL several ad sets (#1161) in place of `budget`, `geoTargets`
                                   and `targeting`; see "Meta several ad sets" below. Refused with a
                                   400 unless META_AD_SETS_ENABLED is exactly "true".
+campaignBudget?: boolean        — OPTIONAL (#1205). true → `budget` and the bid strategy go on the
+                                  CAMPAIGN and Meta shares the budget out across its ad sets; see
+                                  "Meta campaign budget" below. false/absent → each ad set has its
+                                  own. true is refused with a 400 unless
+                                  META_CAMPAIGN_BUDGET_ENABLED is exactly "true".
 objective?: string              — awareness | traffic | engagement | leads | conversions.
                                   Omitted or blank → defaults to `traffic`.
                                   NOTE: `leads` WITHOUT `leadFormId`, `callPhoneNumber`,
@@ -5864,7 +5869,7 @@ PAUSED.
 name: string                    — the ad set's name on Meta: 1-100 printable characters, different from
                                   the other entries' (case ignored).
 budget: number                  — as the campaign-level `budget`; daily or lifetime as
-                                  `lifetimeBudget` says.
+                                  `lifetimeBudget` says. Not sent with `campaignBudget`.
 geoTargets?: string[]           — as the campaign-level `geoTargets`; omitted, US.
 targeting?: object              — as the campaign-level `targeting`, with the same flags and the same
                                   global_marketing_ops rule for its audience lists.
@@ -5894,6 +5899,23 @@ keeps recording the old one. Sending the same end date again finishes it, unless
 the date for an ad set: the `503` says so, and its cause (for example its budget) has to be fixed first. The ad sets share one bid, so a bid
 change stays a `409`. The audience estimate
 refuses `adSets` with a 400: send one entry's `geoTargets` and `targeting`. Not verified against a live ad account.
+
+**Meta campaign budget** (`metaConfig.campaignBudget: true`, #1205). Meta calls it Advantage campaign budget. The campaign
+is created with `daily_budget` or `lifetime_budget` (as `lifetimeBudget` says) and `bid_strategy`, and its ad sets with
+neither. A bid cap, cost cap or minimum ROAS keeps its amount on each ad set, and so do the start and end times. It
+works with one ad set or with `adSets`, whose entries then carry no `budget`. The campaign's recorded budget is the one
+amount, and `Budget` of each of the result's `AdSets` is 0.
+
+A synchronous 400: a value that is not a boolean, no positive `budget`, a `budget` on an `adSets` entry, and `spendCap`,
+`adSchedule` or `frequencyCap` beside it, whose behaviour under a campaign budget Meta does not document. `costCap` and
+a manual bid are checked against the campaign's budget. The budget change writes the campaign and refuses `ad_set_id`
+(`409`). A campaign that no longer holds its own budget on Meta is a `409`. Ad sets deleted or archived on Meta are left out
+of the bid checks. The bid change of a campaign with one ad set reads the strategy and budget from the campaign, and a bid
+above a fifth of its daily budget is a `400`. The settings readback compares both of the campaign's budget fields and
+reports its bid strategy. For such a campaign this replaces what the `settings`, `budget` and `bid` rows above say about
+Meta, including the budget row's `409` for a budget held by the campaign: that still answers for one LFX did not create
+this way. Moving an existing campaign between the two kinds is done in Meta Ads Manager. Not verified against a live ad
+account.
 
 **Meta boost** (`metaConfig.format: "boost"` + `boostPost`, #1136). One campaign, one ad set and one
 ad, all PAUSED; the creative names the post (`object_story_id`) instead of new copy:
