@@ -1788,6 +1788,28 @@ type StartOptions struct {
 	// Labels is what a newly claimed campaign is labelled with (funnel stage, tactic). Written
 	// only on a row this request's claim INSERTS; an existing slot version keeps its labels.
 	Labels model.CampaignLabels
+	// RequireFresh is for a caller whose request is only satisfied by a campaign THIS job creates
+	// (staging an approved email configuration, #783). A plain create answers with the campaign the
+	// slot already holds, or skips while another request is creating one, and either way the job
+	// succeeds with none of this request's config applied. With RequireFresh both are failures, on
+	// every path (see requireFresh), and a retained partial of an earlier job is not resumed.
+	RequireFresh bool
+}
+
+// requireFresh turns a result whose campaign this job did not create into a failure, for a request
+// that set StartOptions.RequireFresh. It reads the finished result instead of guarding each reuse
+// and skip in dispatchPlatform, so a path added there later is covered too. A reuse keeps Reused and
+// the existing campaign's identity, so the caller can point at the campaign that got there first.
+func requireFresh(res platformResult) platformResult {
+	switch {
+	case res.Reused:
+		res.OK = false
+		res.Error = "another request already created this brief's campaign on this platform, so none of this request's settings were applied"
+	case res.Skipped:
+		res.Skipped = false
+		res.Error = "another request is creating this brief's campaign on this platform, so this request created nothing and none of its settings were applied"
+	}
+	return res
 }
 
 // Start is StartWithOptions with the zero StartOptions: a repeat create is a retry.
@@ -1933,6 +1955,9 @@ func (o *Orchestrator) run(ctx context.Context, jobID string, brief *model.Campa
 			// is what stops a panic raised AFTER this point (the recording call below)
 			// from turning a created-upstream campaign into a failed result.
 			done := o.dispatchPlatform(gctx, jobID, brief, p, config, by, opts)
+			if opts.RequireFresh {
+				done = requireFresh(done)
+			}
 			results[i] = done
 			// Set BEFORE the recording call: it is the only code that can panic after
 			// the result is stored, and the flag is what tells the recover arm not to
@@ -2380,8 +2405,9 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// A retained partial a dispatcher can finish (#898) is taken over at the same slot version,
 	// so the retry reaches the dispatcher holding the row's own claim. Anything else falls
 	// through to the answers below, exactly as before.
+	// Not for RequireFresh: that campaign was created from the earlier request's config.
 	reclaimed := false
-	if !claimed {
+	if !claimed && !opts.RequireFresh {
 		if row := o.reclaimRetainedPartial(ctx, jobID, d, config, slotVersion, existing, by); row != nil {
 			claimed, existing, reclaimed = true, row, true
 		}

@@ -396,7 +396,9 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	hc := createConfig["hubspotConfig"].(map[string]any)
 	hc["expectedAudienceId"], hc["expectedAudienceVersion"] = recorded.Audience.ID, recorded.Audience.Version
 
-	job, cerr := s.CreateCampaigns(ctx, &briefs.CreateCampaignsPayload{
+	// Fresh only: an ordinary create landing since the existing-draft check above would otherwise
+	// have its draft handed back as this job's success, with none of this configuration in it (#783).
+	job, cerr := s.createCampaigns(ctx, &briefs.CreateCampaignsPayload{
 		BearerToken: p.BearerToken,
 		ProjectID:   p.ProjectID,
 		BriefID:     p.BriefID,
@@ -404,7 +406,7 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 			Platforms: []string{string(model.ProviderHubSpot)},
 			Config:    createConfig,
 		},
-	})
+	}, true)
 	if cerr != nil {
 		return nil, release(cerr)
 	}
@@ -447,10 +449,10 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 }
 
 // emailConfigExistingDraft explains why a brief that already has a live HubSpot campaign cannot
-// be staged from a configuration: create-campaigns without new_version is idempotent per brief
-// and platform, so it would hand back that draft and apply none of this configuration -- a
-// success that changed nothing. Empty when the brief has no HubSpot campaign. A read failure is
-// reported as blocking too: guessing "none" would allow exactly that silent reuse.
+// be staged from a configuration: stage needs a draft of its own (StartOptions.RequireFresh), so
+// its job would fail on that one. Refusing here says so before the approval is claimed and the
+// audience is attached. Empty when the brief has no HubSpot campaign. A read failure is reported
+// as blocking too: guessing "none" would start a job that may only be able to fail.
 func emailConfigExistingDraft(ctx context.Context, campaigns domain.CampaignRepository, projectID, briefID string) string {
 	if campaigns == nil {
 		return ""
@@ -462,8 +464,8 @@ func emailConfigExistingDraft(ctx context.Context, campaigns domain.CampaignRepo
 	case err != nil:
 		return "Whether this brief already has a HubSpot draft could not be read; retry."
 	}
-	return fmt.Sprintf("This brief already has a HubSpot draft (email %s). Staging again would reuse that draft and apply none "+
-		"of this configuration; change the draft in HubSpot, or configure a new brief.", firstNonEmpty(camp.PlatformCampaignID, camp.ID))
+	return fmt.Sprintf("This brief already has a HubSpot draft (email %s), so this configuration cannot be "+
+		"staged; change the draft in HubSpot, or configure a new brief.", firstNonEmpty(camp.PlatformCampaignID, camp.ID))
 }
 
 // emailConfigMandatoryGap names the standard suppression lists HubSpot now has that the stored

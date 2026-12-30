@@ -243,6 +243,13 @@ partial leaves it absent (`TestOrchestrator_ARetainedPartialNamesItsUpstreamCamp
 `orchestrator_multi_campaign_test.go`, `create_multi_campaign_test.go` and, live,
 `TestLiveRepeatedNewVersionRequestsCreateExactlyOne`.
 
+`StartOptions.RequireFresh` (#783) is for a caller whose request only a campaign created by this job
+satisfies. A reuse or a skip otherwise ends in a succeeded job with none of the request's config
+applied; with it, `requireFresh` turns either finished result into a failure (a reuse keeps `reused`
+and the existing campaign's identity), and a retained partial is not resumed. It is not in the API:
+staging an email configuration sets it through `createCampaigns`, and `CreateCampaigns` never does.
+Pinned by `orchestrator_require_fresh_test.go`.
+
 Dispatch is durable (LFXV2-2665): single-flight per (brief, platform) is
 enforced by an atomic claim — `ClaimCampaignDispatch` does INSERT ... ON CONFLICT
 DO NOTHING of a `pending` campaign row, so exactly one worker across replicas
