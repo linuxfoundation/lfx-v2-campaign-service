@@ -1287,12 +1287,13 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			// goal_value routed by goal_type (reddit.AccountCampaignRow.TotalBudget's doc
 			// comment): a DAILY_SPEND campaign is paced as a daily budget, and an unknown
 			// goal_type sets neither, so the rule engine reports pacing as unknown.
-			BudgetDay:    r.DailyBudget,
-			TotalBudget:  r.TotalBudget,
-			StartDate:    r.StartDate,
-			EndDate:      r.EndDate,
-			FetchFailed:  r.FetchFailed,
-			FailureClass: r.FailureClass,
+			BudgetDay:     r.DailyBudget,
+			TotalBudget:   r.TotalBudget,
+			StartDate:     r.StartDate,
+			EndDate:       r.EndDate,
+			FlightLastDay: r.FlightLastDay,
+			FetchFailed:   r.FetchFailed,
+			FailureClass:  r.FailureClass,
 		})
 		applyRedditAdReview(&out[len(out)-1], review)
 	}

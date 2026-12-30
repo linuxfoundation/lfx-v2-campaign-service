@@ -306,8 +306,8 @@ func moneyRulesSkippedItem(currency, skipped string, rows []model.AccountMonitor
 
 // dailyActiveDays is how many days of window (both ends inclusive, as Google's segments.date
 // BETWEEN and Microsoft's report range) the campaign was running: the window clipped to
-// m.StartDate and m.EndDate, each only when set and parseable. Shared by the two daily-budget
-// engines, Google's and Microsoft's (#789, #1122). 0 when the clipped span is empty, and 0 when
+// m.StartDate and m.EndDate, each only when set and parseable. Shared by Google,
+// Microsoft, Meta and Reddit (#789, #1122, #1235). 0 when the clipped span is empty, and 0 when
 // the campaign started on the window's last day or the day before it. The window's days are UTC
 // and the campaign's are its own (Google's account zone, Microsoft's campaign zone), so the
 // window's last UTC day can be a day the campaign has not reached (every evening in the
@@ -326,4 +326,28 @@ func dailyActiveDays(m model.AccountCampaignMetrics, window model.MonitorWindow)
 		return 0
 	}
 	return int(to.Sub(from).Hours()/24) + 1
+}
+
+// monitorStatusPaused is the configured status Meta and Reddit both give a campaign someone
+// paused. Google's and Microsoft's literals live beside their engines.
+const monitorStatusPaused = "PAUSED"
+
+// lifetimeFlightDays is the length of m's flight in calendar days, both ends inclusive: the days a
+// lifetime budget is spread over. +Inf when either end is unknown or the end precedes the start,
+// so a budget divided by it is 0 and positiveOrUnknown reports it as not computable: an open-ended
+// lifetime budget has no daily plan.
+func lifetimeFlightDays(m model.AccountCampaignMetrics) float64 {
+	start, end := parseMonitorDate(m.StartDate), parseMonitorDate(m.EndDate)
+	if start.IsZero() || end.IsZero() || end.Before(start) {
+		return math.Inf(1)
+	}
+	return math.Round(end.Sub(start).Hours()/24) + 1
+}
+
+// positiveOrUnknown is an expected spend and whether it is one to pace against.
+func positiveOrUnknown(v float64) (float64, bool) {
+	if v > 0 {
+		return v, true
+	}
+	return 0, false
 }

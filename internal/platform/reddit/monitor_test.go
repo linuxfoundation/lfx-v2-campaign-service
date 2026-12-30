@@ -823,3 +823,26 @@ func TestNextPagePath(t *testing.T) {
 		})
 	}
 }
+
+// TestListAccountCampaigns_FlightLastDay: an end at 00:00 UTC, which the create path sends, means
+// the last delivering day is the one before it; EndDate stays the date itself. A later end on the
+// same day delivers on that day (#1235).
+func TestListAccountCampaigns_FlightLastDay(t *testing.T) {
+	for end, want := range map[string]string{
+		"2026-10-11T00:00:00Z":      "2026-10-10",
+		"2026-10-11T00:00:00+00:00": "2026-10-10",
+		"2026-10-11T06:59:00Z":      "2026-10-11",
+	} {
+		t.Run(end, func(t *testing.T) {
+			stub := &monitorStub{t: t, report: healthyReport,
+				listBody: `{"data":[{"id":"camp1","name":"c","configured_status":"ACTIVE","start_time":"2026-10-01T00:00:00Z","end_time":"` + end + `"}]}`}
+			rows, err := newMonitorClient(t, stub, fixedRedditClock()).ListAccountCampaigns(context.Background(), testAccount.AccountID, 7)
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("rows = %+v, err = %v", rows, err)
+			}
+			if rows[0].EndDate != "2026-10-11" || rows[0].FlightLastDay != want {
+				t.Errorf("EndDate, FlightLastDay = %q, %q; want 2026-10-11, %q", rows[0].EndDate, rows[0].FlightLastDay, want)
+			}
+		})
+	}
+}

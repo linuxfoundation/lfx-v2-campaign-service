@@ -1363,7 +1363,7 @@ func TestReddit_ListAccountCampaignMetrics_DailyBudgetMapsToBudgetDay(t *testing
 			_, _ = w.Write([]byte(`{"data":{"metrics":[{"campaign_id":"t2_c1","impressions":1000,"clicks":15,"spend":25000000}]}}`))
 		default:
 			_, _ = w.Write([]byte(`{"data":[{"id":"t2_c1","name":"c","configured_status":"ACTIVE",` +
-				`"goal_type":"DAILY_SPEND","goal_value":40000000}]}`))
+				`"goal_type":"DAILY_SPEND","goal_value":40000000,"end_time":"2026-10-11T00:00:00Z"}]}`))
 		}
 	}))
 	defer api.Close()
@@ -1385,6 +1385,9 @@ func TestReddit_ListAccountCampaignMetrics_DailyBudgetMapsToBudgetDay(t *testing
 	}
 	if rows[0].BudgetDay != 40 || rows[0].TotalBudget != 0 {
 		t.Errorf("BudgetDay, TotalBudget = %v, %v; want 40, 0 for a DAILY_SPEND campaign", rows[0].BudgetDay, rows[0].TotalBudget)
+	}
+	if rows[0].EndDate != "2026-10-11" || rows[0].FlightLastDay != "2026-10-10" {
+		t.Errorf("EndDate, FlightLastDay = %q, %q; want 2026-10-11, 2026-10-10 for an end at 00:00 UTC", rows[0].EndDate, rows[0].FlightLastDay)
 	}
 }
 

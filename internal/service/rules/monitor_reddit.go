@@ -50,11 +50,18 @@ func EvaluateRedditMonitor(rows []model.AccountCampaignMetrics, days int, now ti
 			continue
 		}
 
+		// A paused campaign is not evaluated (#1235), as on Google, Microsoft and Meta: it is
+		// paused on purpose, so its pacing reads unknown and it raises nothing.
+		if strings.EqualFold(m.Status, monitorStatusPaused) {
+			out = append(out, unknownPacingRow(m))
+			continue
+		}
+
 		// A Reddit campaign has a pacing percentage only when it has a budget this read can pace:
-		// a lifetime (LIFETIME_SPEND) budget with a parseable flight to prorate it against, or a
-		// daily (DAILY_SPEND) budget scheduled for some part of the window. Anything else — no
-		// budget, an unrecognised goal_type, a lifetime budget with no start date — and there is
-		// nothing to pace, so the row says so through unknownPacingRow rather than carrying
+		// a lifetime (LIFETIME_SPEND) budget with both flight dates, or a daily (DAILY_SPEND)
+		// budget, and in both cases a day of the window that dailyActiveDays counts. Anything else
+		// (no budget, an unrecognised goal_type, a campaign that started today or yesterday) and
+		// there is nothing to pace, so the row says so through unknownPacingRow rather than carrying
 		// redditPacingPct's 0 fallback into the ladder, where < 50 reads as "underspending" — a
 		// campaign reported as failing to spend a budget it does not have.
 		//
@@ -84,77 +91,39 @@ func EvaluateRedditMonitor(rows []model.AccountCampaignMetrics, days int, now ti
 }
 
 // redditPacingPct computes a Reddit campaign's pacing percentage from whichever budget its
-// goal_type gave it (internal/platform/reddit's AccountCampaignRow.TotalBudget doc comment):
+// goal_type gave it (internal/platform/reddit's AccountCampaignRow.TotalBudget doc comment).
 //
-//   - LIFETIME_SPEND (TotalBudget): the BFF's schedule-based branch, ported as it was — the
-//     total prorated across the flight, expected = TotalBudget / flightDays × elapsedDays.
-//     Needs a parseable start date; without one there is no flight to prorate against.
-//   - DAILY_SPEND (BudgetDay): expected = BudgetDay × the days of the report window the
-//     campaign was scheduled for — the window [today-(days-1), the midnight after today), clipped to the flight
-//     where Reddit reported one (end date inclusive). Whenever the flight covers the whole
-//     window this is Google/Meta's BudgetDay × days, and it matches this platform's own report
-//     window (which starts at today's midnight minus days-1). It is deliberately ONE DAY MORE
-//     than LinkedIn's daily branch (monitor_linkedin.go), which anchors its range at the current
-//     INSTANT minus days-1 and so counts days-1 full days for a whole-window flight.
-//     A flight that does not overlap the window at all has no expected spend, so pacing is
-//     not computable rather than measured against a day the campaign was not scheduled to
-//     run.
+// Spend covers only the report window, so the plan does too (#1235): both budgets count the days
+// of the window the campaign ran (dailyActiveDays), the window being the calendar days the report
+// covers, today included.
 //
-// The BFF had a dailyBudget × days branch too, but it was dead: reddit-ads.service.ts
-// hardcoded dailyBudget to 0 and read goal_value as a lifetime total whatever goal_type said,
-// so a DAILY_SPEND campaign's per-day cap was prorated across its whole flight as if it were
-// the lifetime budget and a campaign spending exactly its cap read as heavily overspending.
+//   - LIFETIME_SPEND (TotalBudget): the budget spread evenly over the flight, times those days. It
+//     used to be the plan since the flight STARTED, as in the BFF, so a campaign older than the
+//     window read as underspending while it was on plan. It needs both ends of the flight.
+//   - DAILY_SPEND (BudgetDay): the daily budget times those days. A campaign reporting no dates is
+//     paced over the whole window.
 //
-// The second return is whether the percentage means anything. It is false when the campaign has
-// no budget this read can pace (absent or unrecognised goal_type included), or a lifetime budget
-// with no parseable start date — see EvaluateRedditMonitor for what the caller does with that.
-// The BFF had no such signal and simply fell through to 0.
+// The flight's last day is FlightLastDay when the read gave one: LFX ends a Reddit campaign at
+// 00:00 UTC of its end date, so EndDate itself is a day on which nothing is delivered.
+//
+// The second return is whether the percentage means anything. It is false when the campaign has no
+// budget this read can pace (absent or unrecognised goal_type included), a lifetime budget without
+// both flight dates, or no full day of the window to pace, its first day included. See
+// EvaluateRedditMonitor for what the caller does with that.
 func redditPacingPct(m model.AccountCampaignMetrics, days int, now time.Time) (float64, bool) {
-	start := parseMonitorDate(m.StartDate)
-	end := parseMonitorDate(m.EndDate)
+	if m.FlightLastDay != "" {
+		m.EndDate = m.FlightLastDay
+	}
+	activeDays := float64(dailyActiveDays(m, model.NewMonitorWindow(now, days)))
+	plan := m.BudgetDay * activeDays
 	if m.TotalBudget > 0 {
-		if start.IsZero() {
-			return 0, false
-		}
-		flightEnd := now
-		if !end.IsZero() {
-			flightEnd = end
-		}
-		totalFlightDays := maxFloat(1, math.Ceil(flightEnd.Sub(start).Hours()/24))
-		elapsedDays := maxFloat(1, math.Ceil(now.Sub(start).Hours()/24))
-		expected := m.TotalBudget / totalFlightDays * math.Min(elapsedDays, totalFlightDays)
-		if expected > 0 {
-			return math.Round(m.Spend / expected * 100), true
-		}
+		plan = m.TotalBudget / lifetimeFlightDays(m) * activeDays
+	}
+	expected, ok := positiveOrUnknown(plan)
+	if !ok {
 		return 0, false
 	}
-	if m.BudgetDay > 0 {
-		utcNow := now.UTC()
-		windowStart := time.Date(utcNow.Year(), utcNow.Month(), utcNow.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
-		effectiveStart := windowStart
-		if start.After(effectiveStart) {
-			effectiveStart = start
-		}
-		// The window's end is the EXCLUSIVE midnight after today — the same calendar days the
-		// report covers (reportRange: today inclusive). Using `now` instead under-counted by a
-		// day at exactly midnight, so identical report bounds and spend read 105% at 00:00 and
-		// 90% later that day, and a flight starting today read as not computable.
-		effectiveEnd := windowStart.AddDate(0, 0, days)
-		// EndDate is a calendar day the flight still runs on, so the flight ends when that
-		// day does.
-		if !end.IsZero() && end.AddDate(0, 0, 1).Before(effectiveEnd) {
-			effectiveEnd = end.AddDate(0, 0, 1)
-		}
-		if !effectiveEnd.After(effectiveStart) {
-			return 0, false
-		}
-		scheduledDays := maxFloat(1, math.Ceil(effectiveEnd.Sub(effectiveStart).Hours()/24))
-		expected := m.BudgetDay * scheduledDays
-		if expected > 0 {
-			return math.Round(m.Spend / expected * 100), true
-		}
-	}
-	return 0, false
+	return math.Round(m.Spend / expected * 100), true
 }
 
 func redditActionItems(m model.AccountCampaignMetrics, pacingPct float64, label model.MonitorPacingLabel) []model.AccountMonitorActionItem {

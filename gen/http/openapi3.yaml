@@ -24523,7 +24523,7 @@ paths:
                                       pacing_pct: 80
                                       pacing_unknown: false
                                       platform_campaign_id: "2045000000000000002"
-                                      spend: 2800
+                                      spend: 2360
                                       start_date: "2026-09-01"
                                       status: ACTIVE
                                       total_budget: 5900
@@ -24533,7 +24533,7 @@ paths:
                                     campaign_count: 2
                                     clicks: 2128
                                     impressions: 274000
-                                    spend: 3400
+                                    spend: 2960
                                     unmeasured_campaigns: 0
                 "400":
                     description: 'BadRequest: Bad request'
@@ -33063,7 +33063,7 @@ components:
                     format: double
                 pacing_unknown:
                     type: boolean
-                    description: 'True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads, Microsoft Ads) it is paused or ran less than one full day of the window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
+                    description: 'True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads, Microsoft Ads, Meta, Reddit) it is paused, ran on no day of the window, or started on the window''s last day or the day before. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
                     example: false
                 platform_campaign_id:
                     type: string

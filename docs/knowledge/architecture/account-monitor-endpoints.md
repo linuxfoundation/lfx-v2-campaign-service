@@ -453,6 +453,11 @@ crossing UTC midnight put one day away from the spend. A row with no window is
 anything else — `"2026-10-01garbage"` included — is an unreadable date. See
 [2026-10-13-LFXV2-2665-meta-monitor-budget-currency.md](../log/2026-10-13-LFXV2-2665-meta-monitor-budget-currency.md).
 
+**Reddit's lifetime pacing paces the window too since #1235**, and Meta and Reddit now share
+Google's and Microsoft's two other rules: a PAUSED campaign reads `pacing_unknown` and raises no
+item, and so does the pacing of a campaign that started today or yesterday (UTC). See
+[Service Rules](../code/internal-service-rules.md).
+
 ## Correctness bugs found during local differential verification
 
 Local OLD-vs-NEW verification (Google only, so far) surfaced three real port
