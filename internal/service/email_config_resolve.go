@@ -650,30 +650,32 @@ func (r *emailConfigResolver) resolveSuppressions(ctx context.Context) error {
 	}
 	// The brand is passed so its own opt-out list is offered among the extra exclusions.
 	// The mandatory set comes from the strict read (a failed search is an error, never a missing
-	// list); the lenient read only supplies the optional brand and event lists offered as extras.
+	// list); the optional read supplies only the brand and event lists offered as extras.
 	standard, serr := r.explorer.StrictStandardSuppressions(ctx, r.projectID)
 	if serr != nil {
 		slog.WarnContext(ctx, "email configuration could not read the standard suppression lists", "error", safeErrSummary(serr))
 		return &briefs.ConnServiceUnavailableError{Code: "503",
 			Message: "the standard suppression lists could not all be read from HubSpot, so the configuration cannot be resolved; retry"}
 	}
-	rows, _, err := r.explorer.SuppressionLists(ctx, r.projectID, r.brand, eventName, "")
+	extras, err := r.explorer.OptionalSuppressionLists(ctx, r.projectID, r.brand, eventName)
 	if err != nil {
-		// Fatal, unlike the other reads: a configuration resolved without its mandatory
-		// suppressions must not be stored as if it were complete.
-		slog.WarnContext(ctx, "email configuration could not read the standard suppression lists", "error", safeErrSummary(err))
+		// Fatal: the lookup already absorbs an ordinary failed search, so an error here means the
+		// HubSpot connection itself was refused.
+		slog.WarnContext(ctx, "email configuration could not read the brand and event suppression lists", "error", safeErrSummary(err))
 		return &briefs.ConnServiceUnavailableError{Code: "503",
-			Message: "the standard suppression lists could not be read from HubSpot, so the configuration cannot be resolved; retry"}
+			Message: "the brand and event suppression lists could not be read from HubSpot, so the configuration cannot be resolved; retry"}
 	}
 	var optional []audience.SuppressionRow
-	for _, row := range append(append([]audience.SuppressionRow{}, standard...), nonStandard(rows)...) {
-		switch {
-		case row.Category == audience.SuppressionCategoryStandard && row.ListID != "":
-			a.MandatorySuppressionListIDs = append(a.MandatorySuppressionListIDs, row.ListID)
-			a.MandatorySuppressionListNames = append(a.MandatorySuppressionListNames, row.Name)
-		case row.Category == audience.SuppressionCategoryStandard:
+	for _, row := range standard {
+		if row.ListID == "" {
 			r.warn("The standard suppression list %q was not found in HubSpot, so it cannot be applied.", row.Label)
-		case row.ListID != "" && row.Category != audience.SuppressionCategoryCurrentRegistrants:
+			continue
+		}
+		a.MandatorySuppressionListIDs = append(a.MandatorySuppressionListIDs, row.ListID)
+		a.MandatorySuppressionListNames = append(a.MandatorySuppressionListNames, row.Name)
+	}
+	for _, row := range extras {
+		if row.ListID != "" {
 			optional = append(optional, row)
 		}
 	}
@@ -705,15 +707,15 @@ func (r *emailConfigResolver) resolveSuppressions(ctx context.Context) error {
 	// lists HubSpot suggested become one optional question, asked until answered.
 	a.ExtraExclusionsConfirmed = r.stated.ExtraExclusionsConfirmed
 	if len(r.stated.ExtraSuppressionListIDs) > 0 {
-		names, unknown := r.describe(ctx, r.stated.ExtraSuppressionListIDs)
+		names, unknown, notContacts := r.describe(ctx, r.stated.ExtraSuppressionListIDs)
 		for i, id := range r.stated.ExtraSuppressionListIDs {
-			if !slices.Contains(unknown, id) {
+			if !slices.Contains(unknown, id) && !slices.Contains(notContacts, id) {
 				a.ExtraSuppressionListIDs = append(a.ExtraSuppressionListIDs, id)
 				a.ExtraSuppressionListNames = append(a.ExtraSuppressionListNames, names[i])
 			}
 		}
-		if len(unknown) > 0 {
-			r.ask(fieldExtraExclusions, fmt.Sprintf("These exclusion list ids were not found in HubSpot: %s. Which lists did you mean?", strings.Join(unknown, ", ")), true)
+		if q := unusableListsQuestion("exclusion list", unknown, notContacts); q != "" {
+			r.ask(fieldExtraExclusions, q, true)
 		}
 		a.ExtraExclusionsConfirmed = true
 	} else if !a.ExtraExclusionsConfirmed {
@@ -796,38 +798,48 @@ func (r *emailConfigResolver) useStatedListIDs(ctx context.Context) bool {
 		return false
 	}
 	a := &r.body.Audience
-	names, unknown := r.describe(ctx, r.stated.IncludeListIDs)
+	names, unknown, notContacts := r.describe(ctx, r.stated.IncludeListIDs)
 	for i, id := range r.stated.IncludeListIDs {
-		if !slices.Contains(unknown, id) {
+		if !slices.Contains(unknown, id) && !slices.Contains(notContacts, id) {
 			a.IncludeListIDs = append(a.IncludeListIDs, id)
 			a.IncludeListNames = append(a.IncludeListNames, names[i])
 		}
 	}
-	if len(unknown) > 0 {
-		r.ask(fieldIncludeListIDs, fmt.Sprintf("These list ids were not found in HubSpot: %s. Which lists did you mean?", strings.Join(unknown, ", ")), true)
+	if q := unusableListsQuestion("list", unknown, notContacts); q != "" {
+		r.ask(fieldIncludeListIDs, q, true)
 	}
 	a.IncludeListIDs, a.IncludeListNames = dedupePaired(a.IncludeListIDs, a.IncludeListNames)
 	return true
 }
 
-// describe reads list ids back for their names. unknown are the ids HubSpot did not return.
-// names is index-aligned with ids ("" for an unknown id).
-func (r *emailConfigResolver) describe(ctx context.Context, ids []string) (names []string, unknown []string) {
+// describe reads list ids back for their names. unknown are the ids HubSpot did not return, and
+// notContacts the ones that are company, deal or other non-contact lists. names is index-aligned
+// with ids ("" for an id in either).
+func (r *emailConfigResolver) describe(ctx context.Context, ids []string) (names, unknown, notContacts []string) {
 	names = make([]string, len(ids))
 	descs, err := describeListsBatched(ctx, r.explorer, r.projectID, ids)
 	if err != nil {
 		slog.WarnContext(ctx, "email configuration could not read lists", "error", safeErrSummary(err))
 		r.warn("The named lists could not be read from HubSpot just now; validate checks them again.")
 		copy(names, ids)
-		return names, nil
+		return names, nil, nil
 	}
 	byID := map[string]string{}
+	other := map[string]bool{}
 	for _, d := range descs {
-		if listReadable(d) {
+		switch {
+		case !listReadable(d):
+		case d.NotContactList():
+			other[d.ListID] = true
+		default:
 			byID[d.ListID] = d.Name
 		}
 	}
 	for i, id := range ids {
+		if other[id] {
+			notContacts = append(notContacts, id)
+			continue
+		}
 		name, ok := byID[id]
 		if !ok {
 			unknown = append(unknown, id)
@@ -835,18 +847,23 @@ func (r *emailConfigResolver) describe(ctx context.Context, ids []string) (names
 		}
 		names[i] = firstNonEmpty(name, id)
 	}
-	return names, unknown
+	return names, unknown, notContacts
 }
 
-// nonStandard drops the lenient read's standard rows: the strict read supplies those.
-func nonStandard(rows []audience.SuppressionRow) []audience.SuppressionRow {
-	var out []audience.SuppressionRow
-	for _, row := range rows {
-		if row.Category != audience.SuppressionCategoryStandard {
-			out = append(out, row)
-		}
+// unusableListsQuestion asks which lists were meant when stated ids are missing from HubSpot or are
+// not contact lists. noun is what the ids were given as. Empty when every id can be used.
+func unusableListsQuestion(noun string, unknown, notContacts []string) string {
+	var parts []string
+	if len(unknown) > 0 {
+		parts = append(parts, fmt.Sprintf("These %s ids were not found in HubSpot: %s.", noun, strings.Join(unknown, ", ")))
 	}
-	return out
+	if len(notContacts) > 0 {
+		parts = append(parts, fmt.Sprintf("These %s ids are not contact lists, so an email cannot use them: %s.", noun, strings.Join(notContacts, ", ")))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(append(parts, "Which lists did you mean?"), " ")
 }
 
 // exactNameMatches returns every row whose name equals name, ignoring case and surrounding space.

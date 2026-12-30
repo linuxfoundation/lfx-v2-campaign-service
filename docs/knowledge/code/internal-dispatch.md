@@ -5770,7 +5770,11 @@ the name match is case-insensitive).
 yet: a read never creates) and reports the standing standard list when it already exists. Both
 lookups are lenient like the standard rows: a failed search is logged and leaves the registrants
 row with no list id and `WillCreate` unset, and the standing link omitted; only a permission
-rejection fails the picker.
+rejection fails the picker. Its brand and event rows come from `brandAndEventRows`, which
+`OptionalSuppressionLists` serves alone to the email configuration: that caller reads the standard
+set with `StrictStandardSuppressions` and would discard a second, lenient read of it.
+`DescribeLists` keeps each list's `ObjectTypeID`, so a caller can tell a company or deal list
+(`ListDescription.NotContactList`); the describe endpoint's response does not carry it.
 
 `LastSent` is ONE portal sweep, ranked by when each email WENT OUT. Every part of that sentence was
 once otherwise, and the endpoint returned no recent sends at all. The event name was searched as a
