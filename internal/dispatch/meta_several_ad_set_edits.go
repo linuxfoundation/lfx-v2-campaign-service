@@ -42,11 +42,19 @@ func metaAdSetForEdit(campaign *model.Campaign, requested, what string) (id, rea
 
 // checkMetaBudgetAgainstBid applies the create's per-ad-set bid rules to a new budget: above a cost cap,
 // and a daily one at least BidCapDailyBudgetMultiple times a link-click bid cap. The bid is the one Meta
-// reports for this ad set. Only a campaign with several ad sets is checked.
-func checkMetaBudgetAgainstBid(ctx context.Context, client *meta.Client, adSetID string, minor, offset int64, lifetime bool) error {
+// reports for this ad set. Only a campaign with several ad sets, or one that holds its budget (#1205), is
+// checked; campaignStrategy is the bid strategy of the latter, whose ad sets carry none, and "" otherwise.
+func checkMetaBudgetAgainstBid(ctx context.Context, client *meta.Client, adSetID, campaignStrategy string, minor, offset int64, lifetime bool) error {
 	bid, err := client.GetAdSetBid(ctx, adSetID)
 	if err != nil {
 		return fmt.Errorf("write meta campaign budget: %w", err)
+	}
+	if campaignStrategy != "" {
+		// A deleted ad set spends none of the campaign's budget. A named one is Meta's to refuse.
+		if metaGone(bid.Status) {
+			return nil
+		}
+		bid.BidStrategy = campaignStrategy
 	}
 	// A field Meta left out is not proof that no rule applies. The create always sends all three.
 	if bid.BidStrategy == "" || (!lifetime && bid.BidStrategy == meta.BidStrategyBidCap && (bid.BillingEvent == "" || bid.OptimizationGoal == "")) {

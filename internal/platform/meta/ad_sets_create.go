@@ -32,15 +32,16 @@ const (
 )
 
 // AdSetInput is one metaConfig.adSets entry. Budget is daily or lifetime as lifetimeBudget says;
-// GeoTargets and Targeting follow the rules of the campaign-level fields they replace.
+// GeoTargets and Targeting follow the rules of the campaign-level fields they replace. It is zero when the
+// campaign holds the budget (#1205).
 type AdSetInput struct {
 	Name       string             `json:"name"`
-	Budget     float64            `json:"budget"`
+	Budget     float64            `json:"budget,omitempty"`
 	GeoTargets []string           `json:"geoTargets,omitempty"`
 	Targeting  *AudienceTargeting `json:"targeting,omitempty"`
 }
 
-// AdSetResult is one ad set a create with several made.
+// AdSetResult is one ad set a create with several made. Budget is zero when the campaign holds the budget.
 type AdSetResult struct {
 	AdSetID string
 	Name    string
@@ -61,7 +62,7 @@ func NormalizeAdSets(in CampaignInput) ([]AdSetInput, error) {
 		set  bool
 		name string
 	}{
-		{in.Budget != 0, "budget"},
+		{in.Budget != 0 && !in.CampaignBudget, "budget"},
 		{len(in.GeoTargets) > 0, "geoTargets"},
 		{in.Targeting != nil, "targeting"},
 	} {
@@ -97,6 +98,12 @@ func NormalizeAdSets(in CampaignInput) ([]AdSetInput, error) {
 			return nil, AdSetEntryError(i+1, creativeOptionInvalid("name", "is the same as entry %d's; each ad set needs its own", first))
 		}
 		seen[key] = i + 1
+		if in.CampaignBudget {
+			if s.Budget != 0 {
+				return nil, AdSetEntryError(i+1, creativeOptionInvalid("budget", "cannot be combined with campaignBudget; the campaign holds one budget for all ad sets"))
+			}
+			continue
+		}
 		if math.IsNaN(s.Budget) || math.IsInf(s.Budget, 0) || s.Budget <= 0 {
 			return nil, AdSetEntryError(i+1, creativeOptionInvalid("budget", "must be a positive number"))
 		}
@@ -272,9 +279,9 @@ func (c *Client) createAdSet(ctx context.Context, accountID string, body map[str
 // before any ad, so no ad set runs without its siblings. A failed creative or ad is a Step, as with
 // one ad set.
 func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, accountID string, shared map[string]any, plans []adSetPlan, brandSafety, placements map[string]any, r *CampaignResult) error {
-	budgetField, budgetLabel := "daily_budget", "daily"
+	budgetLabel := "daily"
 	if in.LifetimeBudget {
-		budgetField, budgetLabel = "lifetime_budget", "lifetime"
+		budgetLabel = "lifetime"
 	}
 	for i := range plans {
 		p := &plans[i]
@@ -284,7 +291,11 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 		body := maps.Clone(shared)
 		body["name"] = p.name
 		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety, holdsUserOS(in.Objective, in.SpecialAdCategories))
-		body[budgetField] = p.budgetMinor
+		budget := "budget on the campaign"
+		if !in.CampaignBudget {
+			body[budgetField(in.LifetimeBudget)] = p.budgetMinor
+			budget = fmt.Sprintf("%.2f %s budget", p.budget, budgetLabel)
+		}
 		existing := fmt.Sprintf("campaign %s created, PAUSED", r.CampaignID)
 		if i > 0 {
 			ids := make([]string, len(r.AdSets))
@@ -298,8 +309,10 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 			return err
 		}
 		r.AdSets = append(r.AdSets, AdSetResult{AdSetID: id, Name: name, Budget: p.budget})
-		r.Steps = append(r.Steps, fmt.Sprintf("Ad set %d of %d created: %s (%q, %.2f %s budget, geo: %s)", p.entry, len(plans), id, name, p.budget, budgetLabel, geoSummary(p.geoCountries, p.audience)))
+		r.Steps = append(r.Steps, fmt.Sprintf("Ad set %d of %d created: %s (%q, %s, geo: %s)", p.entry, len(plans), id, name, budget, geoSummary(p.geoCountries, p.audience)))
 	}
+	state, stateSteps := c.advantageStateStep(ctx, in, r.CampaignID)
+	r.AdvantageState, r.Steps = state, append(r.Steps, stateSteps...)
 
 	uploads := newUploadCache()
 	videoIDs := map[string]string{}

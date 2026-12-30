@@ -35,7 +35,7 @@ type newsletterPortalCounts struct {
 
 // newsletterPortal is a fake portal holding one page of marketing emails. `detail` maps an
 // email id to the publishDate its per-email read answers (an id absent from it answers 500);
-// `draft` is the body the newest issue's draft read answers, or "" for an empty draft; each
+// `draft` is the body every issue's draft read answers, or "" for an empty draft; each
 // per-email read holds for `hold`, so overlapping reads can be observed.
 func newsletterPortal(t *testing.T, listBody string, detail map[string]string, draft string, hold time.Duration) (*AudienceExplorer, *newsletterPortalCounts) {
 	t.Helper()
@@ -80,13 +80,18 @@ func newsletterPortal(t *testing.T, listBody string, detail map[string]string, d
 	}))
 	t.Cleanup(srv.Close)
 
+	return newsletterExplorer(srv.URL), counts
+}
+
+// newsletterExplorer is an explorer whose project's portal is the fake at baseURL.
+func newsletterExplorer(baseURL string) *AudienceExplorer {
 	repo := &scopedConnReader{rows: map[string]*model.Connection{
 		"proj-1": activeHubSpotConn(goodHubSpotCreds),
 	}}
-	builder := NewAudienceBuilder(repo, identityEncryptor{}, nil, hubspot.WithBaseURL(srv.URL))
+	builder := NewAudienceBuilder(repo, identityEncryptor{}, nil, hubspot.WithBaseURL(baseURL))
 	x := NewAudienceExplorer(builder, nil, nil, nil)
 	x.now = func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
-	return x, counts
+	return x
 }
 
 // sentIssues renders n sent Acme issues, newest first by both edit and send date, as one list
@@ -176,9 +181,10 @@ func TestBrandNewsletters_ReadsSideBySide(t *testing.T) {
 		"more reads overlapped than the fan-out allows")
 }
 
-// TestBrandNewsletters_ReportsTheNewestIssuesHeader pins the one draft read: the newest issue's
-// draft gives both the brand's source site (its links) and the header the next issue keeps.
-func TestBrandNewsletters_ReportsTheNewestIssuesHeader(t *testing.T) {
+// TestBrandNewsletters_ReportsEveryIssuesImages pins one draft read per listed issue: each draft
+// gives the header and image slots an issue cloned from it keeps, and the newest one also the
+// brand's source site (its links).
+func TestBrandNewsletters_ReportsEveryIssuesImages(t *testing.T) {
 	list, detail := sentIssues(2, true)
 	draft := `{"id":"issue-00","content":{"widgets":{
 		"logo":{"body":{"img":{"src":"https://f.hubspot.example/acme-header.png","alt":"Acme"},"link":"https://www.acme.example"}},
@@ -192,18 +198,57 @@ func TestBrandNewsletters_ReportsTheNewestIssuesHeader(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 
-	assert.Equal(t, int64(1), counts.draftReads.Load(), "the newest issue's draft was read more than once")
+	assert.Equal(t, int64(2), counts.draftReads.Load(), "each listed issue's draft is read exactly once")
 	assert.Equal(t, "https://www.acme.example/blog", rows[0].SourceURL)
-	require.NotNil(t, rows[0].HeaderImage, "the header above the first text block was not reported")
-	assert.Equal(t, "https://f.hubspot.example/acme-header.png", rows[0].HeaderImage.Src)
-	assert.Equal(t, "Acme", rows[0].HeaderImage.Alt)
-	assert.Equal(t, "https://www.acme.example", rows[0].HeaderImage.Link)
-	assert.Nil(t, rows[1].HeaderImage, "only the newest issue carries the hints")
-	require.Len(t, rows[0].BodyImages, 1, "the image below the text block is the next issue's slot 1")
-	assert.Equal(t, "https://f.hubspot.example/october-meetup.png", rows[0].BodyImages[0].Src)
-	assert.Equal(t, "October meetup", rows[0].BodyImages[0].Alt)
-	assert.Equal(t, 1.0, rows[0].BodyImages[0].Position)
-	assert.Empty(t, rows[1].BodyImages)
+	assert.Empty(t, rows[1].SourceURL, "only the newest issue says where the brand publishes now")
+	for _, row := range rows {
+		require.NotNil(t, row.HeaderImage, "the header above the first text block was not reported")
+		assert.Equal(t, "https://f.hubspot.example/acme-header.png", row.HeaderImage.Src)
+		assert.Equal(t, "Acme", row.HeaderImage.Alt)
+		assert.Equal(t, "https://www.acme.example", row.HeaderImage.Link)
+		require.Len(t, row.BodyImages, 1, "the image below the text block is slot 1 of an issue cloned from this one")
+		assert.Equal(t, "https://f.hubspot.example/october-meetup.png", row.BodyImages[0].Src)
+		assert.Equal(t, "October meetup", row.BodyImages[0].Alt)
+		assert.Equal(t, 1.0, row.BodyImages[0].Position)
+	}
+}
+
+// TestBrandNewsletters_AnIssuesImagesStayOnItsOwnRow pins the pairing: each row carries its own
+// draft's images, and a draft that cannot be read costs that row its hints and nothing else.
+func TestBrandNewsletters_AnIssuesImagesStayOnItsOwnRow(t *testing.T) {
+	list, detail := sentIssues(3, true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		id := strings.TrimPrefix(r.URL.Path, "/marketing/v3/emails/")
+		switch {
+		case r.URL.Path == hubSpotTokenInfoPath:
+			_, _ = io.WriteString(w, `{"hubId":8112310}`)
+		case r.URL.Path == "/marketing/v3/emails":
+			_, _ = io.WriteString(w, list)
+		case id == "issue-01/draft":
+			w.WriteHeader(http.StatusNotFound)
+		case strings.HasSuffix(id, "/draft"):
+			_, _ = fmt.Fprintf(w, `{"content":{"widgets":{
+				"logo":{"body":{"img":{"src":"https://f.hubspot.example/%s.png"}}},
+				"body":{"body":{"html":"<p>News</p>"}}},
+				"flexAreas":{"main":{"sections":[{"columns":[{"widgets":["logo"]}]},{"columns":[{"widgets":["body"]}]}]}}}}`,
+				strings.TrimSuffix(id, "/draft"))
+		default:
+			_, _ = fmt.Fprintf(w, `{"id":%q,"publishDate":%q,"to":{}}`, id, detail[id])
+		}
+	}))
+	t.Cleanup(srv.Close)
+	x := newsletterExplorer(srv.URL)
+
+	rows, err := x.BrandNewsletters(context.Background(), "proj-1", "Acme", 3)
+	require.NoError(t, err)
+	require.Equal(t, []string{"issue-00", "issue-01", "issue-02"}, sentIDs(rows))
+	require.NotNil(t, rows[0].HeaderImage)
+	assert.Equal(t, "https://f.hubspot.example/issue-00.png", rows[0].HeaderImage.Src)
+	assert.Nil(t, rows[1].HeaderImage, "an unread draft has no hints")
+	assert.False(t, rows[1].ListsUnavailable, "an unread draft says nothing about the lists")
+	require.NotNil(t, rows[2].HeaderImage)
+	assert.Equal(t, "https://f.hubspot.example/issue-02.png", rows[2].HeaderImage.Src)
 }
 
 // TestBrandNewsletters_AFailedReadStillMarksTheRow pins that the fan-out kept the sequential

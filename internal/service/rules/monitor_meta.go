@@ -52,6 +52,14 @@ func EvaluateMetaMonitor(rows []model.AccountCampaignMetrics) ([]model.AccountMo
 			continue
 		}
 
+		// A paused campaign is not evaluated (#1235), as Google's (#789) and Microsoft's (#1122)
+		// are not: LFX creates campaigns paused on purpose, and what one did before the pause is
+		// not something to act on now.
+		if strings.EqualFold(m.Status, monitorStatusPaused) {
+			out = append(out, unknownPacingRow(m))
+			continue
+		}
+
 		// See monitor_google.go's budget-less branch for why this reports unknown rather than a
 		// computed 0. Meta had the guard below written already, but metaPacingPct returned false
 		// from every one of its four returns, so it was never taken: a budget-less Meta campaign
@@ -104,8 +112,12 @@ func metaPacingPct(m model.AccountCampaignMetrics) (float64, bool) {
 // EndDate is a day the flight still runs on, so it is counted inclusively: CreateCampaign writes
 // end_time as 23:59:59 of it, and the Meta read (meta.endDateOnly) maps a stop at exactly
 // midnight — which an externally managed campaign can carry — to the day before, the last day it
-// ran. Counting that midnight's own date added a flight day and a false overspend (PR #316 review). A window the flight does not overlap at all (not started, or
-// ended before the window) is not computable: a zero spend there is correct, not underspending.
+// ran. Counting that midnight's own date added a flight day and a false overspend (PR #316 review).
+//
+// The days are dailyActiveDays', as on Google and Microsoft (#1235). A window the flight does not
+// overlap at all (not started, or ended before the window) is not computable: a zero spend there
+// is correct, not underspending. Neither is a flight that started on the window's last day or the
+// day before it: it may have run less than one full day, and would read as underspending.
 //
 // The second return says whether the figure is COMPUTABLE. It used to be an `unknown` flag that
 // no return path ever set, so the caller's guard on it was dead and a campaign with neither
@@ -116,13 +128,7 @@ func metaExpectedSpend(m model.AccountCampaignMetrics) (float64, bool) {
 	if since.IsZero() || until.IsZero() || until.Before(since) {
 		return 0, false // no window the spend is known to cover
 	}
-	windowEnd := until.AddDate(0, 0, 1) // exclusive: the window's last day is in it
-	start := parseMonitorDate(m.StartDate)
-	end := parseMonitorDate(m.EndDate)
-	var flightEnd time.Time // exclusive
-	if !end.IsZero() {
-		flightEnd = end.AddDate(0, 0, 1)
-	}
+	activeDays := float64(dailyActiveDays(m, model.MonitorWindow{Start: since, End: until}))
 
 	// A row reporting both budgets has no single plan: Meta documents daily and lifetime budgets
 	// as mutually exclusive, the platform read already zeroes such a campaign's pair and refuses
@@ -133,56 +139,9 @@ func metaExpectedSpend(m model.AccountCampaignMetrics) (float64, bool) {
 		return 0, false
 	}
 	if m.TotalBudget > 0 {
-		if start.IsZero() || flightEnd.IsZero() || !flightEnd.After(start) {
-			return 0, false
-		}
-		flightDays := wholeDays(start, flightEnd)
-		windowDays := overlapDays(start, flightEnd, since, windowEnd)
-		if windowDays <= 0 {
-			return 0, false
-		}
-		return positiveOrUnknown(m.TotalBudget / flightDays * windowDays)
+		return positiveOrUnknown(m.TotalBudget / lifetimeFlightDays(m) * activeDays)
 	}
-	if m.BudgetDay > 0 {
-		if start.IsZero() {
-			start = since
-		}
-		if flightEnd.IsZero() {
-			flightEnd = windowEnd
-		}
-		windowDays := overlapDays(start, flightEnd, since, windowEnd)
-		if windowDays <= 0 {
-			return 0, false
-		}
-		return positiveOrUnknown(m.BudgetDay * windowDays)
-	}
-	return 0, false
-}
-
-// wholeDays is the number of calendar days in [from, to), both UTC midnights.
-func wholeDays(from, to time.Time) float64 { return math.Round(to.Sub(from).Hours() / 24) }
-
-// overlapDays is the number of calendar days [aStart, aEnd) and [bStart, bEnd) share, 0 when
-// they do not overlap.
-func overlapDays(aStart, aEnd, bStart, bEnd time.Time) float64 {
-	from, to := aStart, aEnd
-	if bStart.After(from) {
-		from = bStart
-	}
-	if bEnd.Before(to) {
-		to = bEnd
-	}
-	if !to.After(from) {
-		return 0
-	}
-	return wholeDays(from, to)
-}
-
-func positiveOrUnknown(v float64) (float64, bool) {
-	if v > 0 {
-		return v, true
-	}
-	return 0, false
+	return positiveOrUnknown(m.BudgetDay * activeDays)
 }
 
 // expected is metaExpectedSpend's figure for the window — the denominator the underspending text

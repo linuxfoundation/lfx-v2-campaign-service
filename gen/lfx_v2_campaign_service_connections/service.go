@@ -1652,9 +1652,9 @@ type AccountMonitorCampaign struct {
 	EndDate string
 	// True when pacing could not be computed at all: the flight dates needed for
 	// pacing_pct were unavailable, the campaign has no usable budget to pace
-	// against, or (Google Ads, Microsoft Ads) it is paused or ran less than one
-	// full day of the window. A renderer MUST NOT treat pacing_pct as meaningful
-	// when this is true.
+	// against, or (Google Ads, Microsoft Ads, Meta, Reddit) it is paused, ran on
+	// no day of the window, or started on the window's last day or the day before.
+	// A renderer MUST NOT treat pacing_pct as meaningful when this is true.
 	PacingUnknown bool
 	// Google Ads only: true when the campaign's advertising_channel_type is
 	// SEARCH. Always false for LinkedIn/Meta/Reddit rows.

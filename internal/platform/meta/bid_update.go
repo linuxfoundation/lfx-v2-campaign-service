@@ -211,6 +211,7 @@ func (c *Client) ResolveBidMinorUnits(ctx context.Context, amount float64) (int6
 type AdSetBid struct {
 	AdSetID          string
 	CampaignID       string
+	Status           string
 	BidStrategy      string
 	BillingEvent     string
 	OptimizationGoal string
@@ -267,12 +268,13 @@ func (c *Client) GetAdSetBid(ctx context.Context, adSetID string) (*AdSetBid, er
 	var resp struct {
 		ID               string          `json:"id"`
 		CampaignID       string          `json:"campaign_id"`
+		Status           string          `json:"status"`
 		BidStrategy      string          `json:"bid_strategy"`
 		BillingEvent     string          `json:"billing_event"`
 		OptimizationGoal string          `json:"optimization_goal"`
 		BidAmount        json.RawMessage `json:"bid_amount"`
 	}
-	const fields = "id,campaign_id,bid_strategy,billing_event,optimization_goal,bid_amount"
+	const fields = "id,campaign_id,status,bid_strategy,billing_event,optimization_goal,bid_amount"
 	if err := c.doRequest(ctx, http.MethodGet, "/"+adSetID+"?fields="+fields, nil, &resp); err != nil {
 		return nil, fmt.Errorf("meta: read ad set %s bid: %w", adSetID, err)
 	}
@@ -285,6 +287,7 @@ func (c *Client) GetAdSetBid(ctx context.Context, adSetID string) (*AdSetBid, er
 	out := &AdSetBid{
 		AdSetID:          adSetID,
 		CampaignID:       strings.TrimSpace(resp.CampaignID),
+		Status:           strings.TrimSpace(resp.Status),
 		BidStrategy:      strings.TrimSpace(resp.BidStrategy),
 		BillingEvent:     strings.TrimSpace(resp.BillingEvent),
 		OptimizationGoal: strings.TrimSpace(resp.OptimizationGoal),

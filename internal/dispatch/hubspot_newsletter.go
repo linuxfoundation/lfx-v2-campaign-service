@@ -55,6 +55,15 @@ const newsletterNoCopyWarning = "The draft still holds the previous issue's cont
 // are placed where the copy's slot lines say, and there is no copy to say it.
 const newsletterImagesWithoutCopyWarning = "The issue's own images were not added: they go where the copy's [Image N] lines place them, and no copy was supplied."
 
+// newsletterVariantWithoutCopyWarning is told when an A/B test was asked for on a newsletter staged
+// without copy: no variant is created, because the event-email writer would give it the standard
+// footer and write slot lines as text (#754).
+const newsletterVariantWithoutCopyWarning = "The A/B test variant was not created: the issue has no newsletter copy to test."
+
+// newsletterNoSlotImageWarning is told when the copy is slot lines alone and no slot has an image
+// (hubspot.NewsletterBodyPlaces): nothing is written, so the previous issue's content stays.
+const newsletterNoSlotImageWarning = "The draft still holds the previous issue's content: the newsletter copy has no text, and none of its image slots has an image."
+
 // abVariantUnconfirmedWarning is told when HubSpot's answer to an A/B variant creation was
 // ambiguous (hubspot.IsUnconfirmed: a timeout, a 5xx, a 2xx with no id): a variant may exist
 // that this result cannot name, and it must not be sent unreviewed.

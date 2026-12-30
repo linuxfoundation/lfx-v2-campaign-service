@@ -12,17 +12,17 @@ import (
 )
 
 // TestRedditPacingPct_ScheduleBranch pins the LIFETIME_SPEND branch of redditPacingPct: a
-// TotalBudget/StartDate schedule prorated across the flight, capped at the flight length.
+// TotalBudget spread over the flight, counted over the window's days of it.
 func TestRedditPacingPct_ScheduleBranch(t *testing.T) {
 	now := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
 	m := model.AccountCampaignMetrics{
 		TotalBudget: 100,
-		StartDate:   "2026-06-05", // 10 days elapsed
-		EndDate:     "2026-06-25", // 20-day flight
+		StartDate:   "2026-06-05",
+		EndDate:     "2026-06-24", // 20-day flight
 		Spend:       45,
 	}
 	pct, computable := redditPacingPct(m, 10, now)
-	// totalFlightDays=20, elapsedDays=10, expected = 100/20*10 = 50, spend/expected*100 = 90.
+	// Window 06-06..06-15 = 10 flight days, expected = 100/20*10 = 50, spend/expected*100 = 90.
 	if pct != 90 || !computable {
 		t.Errorf("pct, computable = %v, %v; want 90, true", pct, computable)
 	}
@@ -148,12 +148,11 @@ func TestRedditUnderspend_NotDuplicatedAtZeroDelivery(t *testing.T) {
 // decides both.
 func TestRedditUnderspend_AlertMatchesTheLabel(t *testing.T) {
 	now := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
-	// Pick a flight where TotalBudget/totalFlightDays == 1, so expected == elapsedDays and a
-	// 45% pacing reading is just Spend == 45 with a 100-day flight ending at `now`.
+	// A 100-day flight at 1 a day, all of it in the window, so 45% is just Spend == 45.
 	rows := []model.AccountCampaignMetrics{
 		{
 			PlatformCampaignID: "1", Name: "c", Status: "ACTIVE",
-			TotalBudget: 100, StartDate: "2026-03-07", EndDate: "2026-06-15", // exactly 100 days, now == end
+			TotalBudget: 100, StartDate: "2026-03-08", EndDate: "2026-06-15", // exactly 100 days, now == end
 			Spend: 45,
 			// Nonzero impressions/clicks (below every other rule's own floor) so this row
 			// exercises ONLY the underspend rule under test, not the separate
@@ -162,7 +161,7 @@ func TestRedditUnderspend_AlertMatchesTheLabel(t *testing.T) {
 			Clicks:      10,
 		},
 	}
-	out, items := EvaluateRedditMonitor(rows, 90, now)
+	out, items := EvaluateRedditMonitor(rows, 100, now)
 	if len(out) != 1 {
 		t.Fatalf("got %d rows, want 1", len(out))
 	}
@@ -337,8 +336,8 @@ func TestEvaluateRedditMonitor_EmptyStartDate_SetsPacingUnknown(t *testing.T) {
 }
 
 // At exactly UTC midnight the daily window still covers the same calendar days as the report
-// (today inclusive): identical bounds and spend must pace identically at 00:00 and at noon, and a
-// flight starting today is computable rather than empty.
+// (today inclusive): identical bounds and spend must pace identically at 00:00 and at noon, for a
+// flight starting inside the window too.
 func TestRedditPacingPct_DailyBudgetAtMidnight(t *testing.T) {
 	midnight := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
 	noon := midnight.Add(12 * time.Hour)
@@ -348,9 +347,9 @@ func TestRedditPacingPct_DailyBudgetAtMidnight(t *testing.T) {
 	if !ok1 || !ok2 || atMidnight != 90 || atNoon != 90 {
 		t.Errorf("whole window: midnight=%v(%v) noon=%v(%v), want 90 at both", atMidnight, ok1, atNoon, ok2)
 	}
-	today := model.AccountCampaignMetrics{BudgetDay: 10, Spend: 10, StartDate: "2026-06-15"}
-	if pct, ok := redditPacingPct(today, 7, midnight); !ok || pct != 100 {
-		t.Errorf("flight starting today at midnight = %v (computable=%v), want 100 computable", pct, ok)
+	recent := model.AccountCampaignMetrics{BudgetDay: 10, Spend: 30, StartDate: "2026-06-13"}
+	if pct, ok := redditPacingPct(recent, 7, midnight); !ok || pct != 100 {
+		t.Errorf("flight starting two days ago at midnight = %v (computable=%v), want 100 computable", pct, ok)
 	}
 }
 

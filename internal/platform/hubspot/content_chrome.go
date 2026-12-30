@@ -22,11 +22,11 @@ import (
 // applied falls back to RebuildEmailContent, which writes the standard footer.
 var ErrNoBrandChrome = errors.New("hubspot: the email has no footer modules to keep around new content")
 
-// ErrNoNewsletterContent reports a newsletter body with no content of its own: no visible text
-// and no [Image N] slot line (HasNewsletterContent). Nothing was written. Both newsletter writers
-// refuse it, ReplaceEmailBodyKeepingChrome and the slot-aware full rebuild, because staging it
-// would leave the previous issue's photos, or nothing, as the issue.
-var ErrNoNewsletterContent = errors.New("hubspot: the newsletter body has no text and no image slot")
+// ErrNoNewsletterContent reports a newsletter body with nothing to write: no visible text and
+// either no [Image N] slot line (HasNewsletterContent) or no image for any slot it names
+// (NewsletterBodyPlaces). Nothing is written, because the write would only delete the previous
+// issue's content.
+var ErrNoNewsletterContent = errors.New("hubspot: the newsletter body has no text and no image to place")
 
 // ReplaceEmailBodyInput is what ReplaceEmailBodyKeepingChrome writes between a draft's own header
 // and footer.
@@ -242,6 +242,11 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	// new text goes around them, or where the body's slot lines put them.
 	prevImages, textTotal := contentImagesOf(content, widgets)
 	chunks, items, dropped := planContentLayout(body, prevImages, textTotal, in.BodyImages)
+	if len(items) == 0 {
+		// Slot lines alone, and no slot has an image, this issue's or the previous one's. Written, it
+		// would delete the previous issue's content and put nothing in its place (#754).
+		return nil, kept, fmt.Errorf("%w: email %s", ErrNoNewsletterContent, id)
+	}
 	kept.BodyImagesDropped = dropped
 	// The module cap merges text only within a run between two images, so every image keeps its
 	// exact place among the text (capTextModules).

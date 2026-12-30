@@ -473,14 +473,11 @@ func (c *Client) UpdateAdSetBudget(ctx context.Context, adSetID string, budgetMi
 	if budgetMinor < 1 {
 		return fmt.Errorf("meta: budget %d minor units is not a valid amount; it must come from ResolveBudgetMinorUnits", budgetMinor)
 	}
-	budgetField := "daily_budget"
-	if lifetime {
-		budgetField = "lifetime_budget"
-	}
+	field := budgetField(lifetime)
 	// Sent as a STRING, the vocabulary Meta reports these fields in and accepts them in.
-	body := map[string]any{budgetField: strconv.FormatInt(budgetMinor, 10)}
+	body := map[string]any{field: strconv.FormatInt(budgetMinor, 10)}
 	if err := c.doRequest(ctx, http.MethodPost, "/"+adSetID, body, nil); err != nil {
-		return fmt.Errorf("meta: update ad set %s %s to %d: %w", adSetID, budgetField, budgetMinor, err)
+		return fmt.Errorf("meta: update ad set %s %s to %d: %w", adSetID, field, budgetMinor, err)
 	}
 	return nil
 }

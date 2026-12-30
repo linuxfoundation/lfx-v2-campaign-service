@@ -64,8 +64,8 @@ func draftHeaderImage(content map[string]json.RawMessage) (HeaderImage, bool) {
 	return *img, true
 }
 
-// NewestIssue is what one read of a brand's newest issue tells the newsletter surface.
-type NewestIssue struct {
+// NewsletterIssue is what one read of a brand's sent issue tells the newsletter surface.
+type NewsletterIssue struct {
 	// Blocks are the draft's rich-text blocks, for the source site their links name.
 	Blocks []EmailHTMLBlock
 	// Header is the leading header image, for the "keep last issue's header" default; HasHeader
@@ -78,27 +78,27 @@ type NewestIssue struct {
 	BodyImages []ContentImage
 }
 
-// NewestIssueHints reads an email draft ONCE and returns what the newsletter surface wants from
-// a brand's newest issue: its rich-text blocks, its leading header image and its body images.
+// NewsletterIssueHints reads an email draft ONCE and returns what the newsletter surface wants from
+// an issue the next one may be cloned from: its rich-text blocks, its leading header image and its body images.
 // Read-only.
 //
 // One GET instead of GetEmailHTMLWidgets plus LeadingHeaderImage: both decode the same draft,
 // and brand-newsletters sits on the user's critical path.
-func (c *Client) NewestIssueHints(ctx context.Context, id string) (NewestIssue, error) {
+func (c *Client) NewsletterIssueHints(ctx context.Context, id string) (NewsletterIssue, error) {
 	if id = strings.TrimSpace(id); id == "" {
-		return NewestIssue{}, fmt.Errorf("hubspot: NewestIssueHints requires a non-empty id")
+		return NewsletterIssue{}, fmt.Errorf("hubspot: NewsletterIssueHints requires a non-empty id")
 	}
 	raw, err := c.doRequest(ctx, http.MethodGet, emailsPath+"/"+url.PathEscape(id)+"/draft", nil, true)
 	if err != nil {
-		return NewestIssue{}, err
+		return NewsletterIssue{}, err
 	}
 	var ec emailContent
 	if uerr := json.Unmarshal(raw, &ec); uerr != nil {
-		return NewestIssue{}, fmt.Errorf("hubspot: decode email %s draft content: %w", id, uerr)
+		return NewsletterIssue{}, fmt.Errorf("hubspot: decode email %s draft content: %w", id, uerr)
 	}
 	var doc rawEmailContent
 	_ = json.Unmarshal(raw, &doc)
-	out := NewestIssue{Blocks: ec.htmlBlocks(), BodyImages: contentImageHints(doc.Content)}
+	out := NewsletterIssue{Blocks: ec.htmlBlocks(), BodyImages: contentImageHints(doc.Content)}
 	out.Header, out.HasHeader = draftHeaderImage(doc.Content)
 	return out, nil
 }

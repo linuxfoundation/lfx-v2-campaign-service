@@ -714,6 +714,12 @@ func (s *BriefService) deleteBrief(ctx context.Context, p *briefs.DeleteBriefPay
 // ─── Campaigns ───
 
 func (s *BriefService) CreateCampaigns(ctx context.Context, p *briefs.CreateCampaignsPayload) (*briefs.JobCreateResponse, error) {
+	return s.createCampaigns(ctx, p, false)
+}
+
+// createCampaigns is CreateCampaigns with StartOptions.RequireFresh, which is not in the API: only
+// staging an email configuration sets it.
+func (s *BriefService) createCampaigns(ctx context.Context, p *briefs.CreateCampaignsPayload, requireFresh bool) (*briefs.JobCreateResponse, error) {
 	briefRepo, _, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -833,6 +839,7 @@ func (s *BriefService) CreateCampaigns(ctx context.Context, p *briefs.CreateCamp
 	// twice, and Labels are what a newly claimed campaign is labelled with (cs-1).
 	jobID, err := orch.StartWithOptions(ctx, brief, brief.Version, platforms, config, StartOptions{
 		NewVersion: p.Input.NewVersion, ExpectedSlotVersions: expected, Labels: labels,
+		RequireFresh: requireFresh,
 	})
 	if err != nil {
 		return nil, mapBriefErr(err)

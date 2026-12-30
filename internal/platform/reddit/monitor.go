@@ -78,6 +78,10 @@ type AccountCampaignRow struct {
 	DailyBudget float64
 	StartDate   string
 	EndDate     string
+	// FlightLastDay is the last UTC day the campaign can deliver on: the day holding the instant
+	// just before end_time. The create path sends 00:00 UTC of the end date (toISOTimestamp), so for
+	// a campaign LFX made it is the day before EndDate. "" when Reddit reported no end.
+	FlightLastDay string
 	// FetchFailed is set when this campaign's own report read failed or could not be
 	// believed (a row attributed to another campaign, a missing field, a page walk past
 	// monitorMaxPages). DIVERGES from the BFF's own behavior on purpose: reddit-ads.service.ts
@@ -692,6 +696,7 @@ func (c *Client) listAccountCampaignsInWindow(ctx context.Context, accountID str
 			if strings.TrimSpace(e.EndTime) != "" {
 				if t, perr := time.Parse(time.RFC3339, e.EndTime); perr == nil {
 					row.EndDate = t.UTC().Format("2006-01-02")
+					row.FlightLastDay = t.UTC().Add(-time.Nanosecond).Format("2006-01-02")
 				}
 			}
 

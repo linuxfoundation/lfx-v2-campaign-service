@@ -75,8 +75,9 @@ func IsSentBrandIssue(email hubspot.Email, brand string, now time.Time) bool {
 }
 
 // BrandNewsletters reports the brand's most recently SENT newsletters, newest first, with the
-// lists each one targeted. The newest is the template a new issue clones; the rest are content
-// references, and their lists are the precedent for the new issue's audience.
+// lists each one targeted. The newest is the default template of a new issue, but the operator may
+// clone any of them, so each carries its own header and image slots. Their lists are
+// the precedent for the new issue's audience.
 //
 // It is LastSent's walk with a simpler rule: there is no event, so no tiers -- a row either is
 // this brand's newsletter or it is not. The send gates are LastSent's, for LastSent's reasons:
@@ -153,10 +154,12 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 		shortlisted = shortlisted[:limit]
 	}
 
-	// The rows' list names and the newest issue's draft are independent reads; they run side by
-	// side, each slot written by exactly one goroutine.
+	// The rows' list names and the issues' drafts are independent reads; they run side by side,
+	// each slot written by exactly one goroutine. Every listed issue's draft is read, not only
+	// the newest's: the operator may clone any of them, and its images are then the ones the new
+	// issue keeps or replaces (#750).
 	out := make([]audience.LastSentEmail, len(shortlisted))
-	var hints newestIssueHints
+	hints := make([]issueHints, len(shortlisted))
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(hubspotFanout)
 	for i, r := range shortlisted {
@@ -165,18 +168,21 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 			return nil
 		})
 	}
-	if len(shortlisted) > 0 {
-		newest := shortlisted[0].row.email.ID
+	for i, r := range shortlisted {
 		g.Go(func() error {
-			hints = x.readNewestIssueHints(gctx, client, projectID, newest)
+			hints[i] = x.readIssueHints(gctx, client, projectID, r.row.email.ID)
 			return nil
 		})
 	}
 	_ = g.Wait()
+	for i := range out {
+		out[i].HeaderImage = hints[i].header
+		out[i].BodyImages = hints[i].bodyImages
+	}
+	// The source site stays on the newest issue only: it says where the brand publishes NOW,
+	// which an older issue's links do not.
 	if len(out) > 0 {
-		out[0].SourceURL = hints.sourceURL
-		out[0].HeaderImage = hints.header
-		out[0].BodyImages = hints.bodyImages
+		out[0].SourceURL = hints[0].sourceURL
 	}
 	return out, nil
 }
@@ -245,24 +251,24 @@ func (x *AudienceExplorer) newsletterRow(ctx context.Context, client *hubspot.Cl
 	return row
 }
 
-// newestIssueHints is what one read of the newest issue's draft tells the next issue: where the
-// brand publishes (its links) and the header it opens with.
-type newestIssueHints struct {
+// issueHints is what one read of an issue's draft tells an issue cloned from it: where the brand
+// publishes (its links), the header it opens with and the images in its content.
+type issueHints struct {
 	sourceURL  string
 	header     *audience.HeaderImage
 	bodyImages []audience.ContentImage
 }
 
-// readNewestIssueHints reads the newest issue's draft once. Best-effort: a failure only loses the
-// hints, never the listing.
-func (x *AudienceExplorer) readNewestIssueHints(ctx context.Context, client *hubspot.Client, projectID, emailID string) newestIssueHints {
-	issue, err := client.NewestIssueHints(ctx, emailID)
+// readIssueHints reads one issue's draft once. Best-effort: a failure only loses that issue's
+// hints, never the listing or another issue's hints.
+func (x *AudienceExplorer) readIssueHints(ctx context.Context, client *hubspot.Client, projectID, emailID string) issueHints {
+	issue, err := client.NewsletterIssueHints(ctx, emailID)
 	if err != nil {
-		slog.DebugContext(ctx, "could not read the newest newsletter's draft for its source site, header and images",
+		slog.DebugContext(ctx, "could not read a newsletter's draft for its source site, header and images",
 			"project_id", projectID, "email_id", emailID, "error", err)
-		return newestIssueHints{}
+		return issueHints{}
 	}
-	hints := newestIssueHints{sourceURL: newsletterSourceURL(issue.Blocks)}
+	hints := issueHints{sourceURL: newsletterSourceURL(issue.Blocks)}
 	if issue.HasHeader {
 		hints.header = &audience.HeaderImage{Src: issue.Header.Src, Alt: issue.Header.Alt, Link: issue.Header.Link}
 	}

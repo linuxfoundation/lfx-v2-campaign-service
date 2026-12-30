@@ -82,6 +82,45 @@ func TestNewsletterBodyMatrix(t *testing.T) {
 	}
 }
 
+// TestNewsletterSlotLinesWithNoImageAreRefused: slot lines alone, none of them with an image, have
+// nothing to write, and writing nothing would delete the previous issue's content. Both writers
+// refuse before the PATCH. An image supplied for a slot no line names is still content on the
+// full rebuild, which places it after the content (#754).
+func TestNewsletterSlotLinesWithNoImageAreRefused(t *testing.T) {
+	for _, body := range []string{`<p>[Image 7]</p>`, `<p>[Image 7]</p><p> </p>`} {
+		for path, write := range map[string]func(*Client, []HeaderImage) error{
+			"kept chrome": func(c *Client, images []HeaderImage) error {
+				_, _, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{BodyHTML: body, BodyImages: images})
+				return err
+			},
+			"full rebuild": func(c *Client, images []HeaderImage) error {
+				_, err := c.RebuildEmailContent(context.Background(), "email-1", RebuildEmailContentInput{BodyHTML: body, ImageSlots: true, BodyImages: images})
+				return err
+			},
+		} {
+			t.Run(path+"/"+body, func(t *testing.T) {
+				c, patches := rebuildTestServer(t, newsletterDraft())
+				if places, err := c.NewsletterBodyPlaces(context.Background(), "email-1", body, nil); err != nil || places {
+					t.Errorf("NewsletterBodyPlaces = %v, %v; want false", places, err)
+				}
+				if err := write(c, nil); !errors.Is(err, ErrNoNewsletterContent) {
+					t.Errorf("err = %v, want ErrNoNewsletterContent", err)
+				}
+				if n := patches.Load(); n != 0 {
+					t.Errorf("a refused body was written (%d PATCHes)", n)
+				}
+				own := []HeaderImage{{Src: "https://f.example/hubfs/email-staging/own.png"}}
+				if places, err := c.NewsletterBodyPlaces(context.Background(), "email-1", body, own); err != nil || !places {
+					t.Errorf("NewsletterBodyPlaces with an image = %v, %v; want true", places, err)
+				}
+				if err := write(c, own); err != nil {
+					t.Errorf("an image for a slot no line names must stage: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // TestCapTextModules_KeepsEveryImageInPlace is a property test of the module cap. For random
 // layouts of text chunks and images, after capping: the text is the same text in the same order,
 // no text is moved across an image (the sequence of images relative to the text runs is

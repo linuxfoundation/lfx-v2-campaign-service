@@ -229,8 +229,8 @@ func metaAccountMonitorExample() map[string]any {
 }
 
 // Reddit: a daily budget is expected over the 30 report days its flight covers: 600/(50*30) =
-// 40% (underspending). A lifetime budget is prorated over the elapsed flight: 5900 over
-// Sep 1–Oct 30 is 100/day, 35 days elapsed, so 2800/3500 = 80% (normal). No conversions measured.
+// 40% (underspending). A lifetime budget is spread over its flight and counted over the
+// window's 30 days of it, as on Meta: 5900 over 60 days, so 2360/2950 = 80% (normal). No conversions measured.
 func redditAccountMonitorExample() map[string]any {
 	return accountMonitorExample("t2_gv9wtbfa", []map[string]any{
 		{
@@ -241,7 +241,7 @@ func redditAccountMonitorExample() map[string]any {
 		},
 		{
 			"platform_campaign_id": "2045000000000000002", "name": "KubeCon NA 2026 - r/devops", "status": "ACTIVE",
-			"spend": 2800.0, "impressions": 210000, "clicks": 1680,
+			"spend": 2360.0, "impressions": 210000, "clicks": 1680,
 			"budget_day": 0.0, "total_budget": 5900.0, "start_date": "2026-09-01", "end_date": "2026-10-30",
 			"pacing_pct": 80.0, "pacing_label": "normal",
 		},

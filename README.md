@@ -1065,6 +1065,22 @@ openssl rand -base64 32
   is refused with a 400 before any job exists. An entry's targeting also needs
   the flags of the fields it uses. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_CAMPAIGN_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.campaignBudget` (#1205): the campaign holds the budget and
+  bid strategy, and Meta shares the budget out across its ad sets. Only the
+  exact value `true` enables it; anything else fails closed, and a create with
+  `campaignBudget: true` is refused with a 400 before any job exists. It gates
+  create only. The chart sets it to `"false"`; enable it per-environment in
+  the ArgoCD overlay.
+- `META_ADVANTAGE_PLUS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.advantagePlus` (#1233): an Advantage+ sales or leads
+  campaign, refused unless its settings are the ones Meta counts as one, and
+  read back after the create. Only the exact value `true` enables it; anything
+  else fails closed, and a create with `advantagePlus: true` is refused with a
+  400 before any job exists. It also needs `META_CAMPAIGN_BUDGET_ENABLED`,
+  `META_ADVANTAGE_PLACEMENTS_ENABLED` and `META_AUDIENCE_TARGETING_ENABLED`.
+  The chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.frequencyCap` (#550): `maxImpressions` per person every
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as

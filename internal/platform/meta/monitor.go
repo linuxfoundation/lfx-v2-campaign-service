@@ -295,9 +295,9 @@ func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID s
 	}
 	published := monitorPublishableCurrency(ctx, insightsCurrency, currency)
 
-	// Ad-set budgets (LFXV2-2665): CreateCampaign puts the budget on the AD SET (ABO), so a
-	// campaign this service created reports no campaign-level budget at all, and pacing used
-	// to be unknown for every one of them. One account-level read covers every such campaign.
+	// Ad-set budgets (LFXV2-2665): CreateCampaign puts the budget on the AD SET (ABO) unless
+	// CampaignBudget is set (#1205), so a campaign with ad set budgets reports no
+	// campaign-level budget at all, and pacing used to be unknown for every one of them. One account-level read covers every such campaign.
 	if len(needAdSetBudget) == 0 {
 		return rows, published, totals, nil
 	}

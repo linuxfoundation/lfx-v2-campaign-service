@@ -493,7 +493,7 @@ this write accepts.
   `MaxExactMinorUnits` is refused "too large to represent exactly", so nothing near the int64
   range is ever converted; the bid encoded is the exact product, not a rounded float); refusals are `ErrBidAmountInvalid` with a sentence (`BidAmountReason`); an unknown
   currency wraps `ErrAccountCurrencyUnresolvable`.
-- `GetAdSetBid(ctx, adSetID)` — `GET /{id}?fields=id,campaign_id,bid_strategy,billing_event,optimization_goal,bid_amount`;
+- `GetAdSetBid(ctx, adSetID)` — `GET /{id}?fields=id,campaign_id,status,bid_strategy,billing_event,optimization_goal,bid_amount`;
   a pure read; an answer for another ad set is an error; a non-numeric id is `ErrInvalidAdSetID`
   before any request; a non-integer `bid_amount` sets `BidAmountUnparseable`.
 - `UpdateAdSetBid(ctx, adSetID, minor)` — `POST /{id}` with `{"bid_amount": minor}` ONLY (never
@@ -813,7 +813,7 @@ review): the monitor reads it as currency unknown — budgets unconverted, no ad
 published `currency` withheld by `monitorPublishableCurrency`, which compares the insights code
 against this same validated read — rather than converting a USD account's budgets at JPY's offset
 (100x off). The ad-set read (`ListCampaignAdSets`) fails on it, as it does on no currency.
-`CreateCampaign` puts the budget on the AD SET, so a campaign this service created reports no
+`CreateCampaign` puts the budget on the AD SET unless `CampaignBudget` is set (#1205), so a campaign with ad set budgets reports no
 campaign-level budget and used to be `PacingUnknown` forever. When any admitted, non-failed
 campaign has neither a positive `daily_budget` nor `lifetime_budget`, `fetchAccountAdSetBudgets`
 makes ONE account-level paged read, `GET /{act}/adsets?fields=id,campaign_id,daily_budget,lifetime_budget,effective_status,start_time,end_time,updated_time,created_time&limit=500`
@@ -1099,8 +1099,8 @@ optimize for `LINK_CLICKS` (`ManualBidSupported`: traffic, or leads, which runs 
 `CreateBidMinorUnits` encodes the amount at the account currency's offset with the same exact
 encoder as the lever's `bidToMinorUnits` (`minorUnitsExact`, PR #316), REFUSING an amount that is
 not a whole minor unit (`ErrBidAmountInvalid`).
-Campaign Budget Optimization is not used (`is_adset_budget_sharing_enabled: false`, budget on the
-ad set), so the strategy lives on the ad set, not the campaign.
+Without a campaign budget (`is_adset_budget_sharing_enabled: false`, budget on the ad set) the strategy lives on
+the ad set, not the campaign; see Campaign budget below for the other case.
 
 `CampaignResult.BidApplied` is true only when the run created the ad set; a reused ad set (reachable
 only with `ReconcileByName`) adds a "bid NOT applied to reused ad set" step. A daily budget under
@@ -1688,6 +1688,37 @@ none, then activates each ad set's ads and the ad set, the campaign last, leavin
 campaign first and tries every ad set.
 
 Without `AdSets` the requests and the stored result are unchanged. Not verified live.
+
+## Campaign budget (`campaign_budget.go`, #1205)
+
+`CampaignInput.CampaignBudget` (`metaConfig.campaignBudget`) puts `Budget` and the bid strategy on the campaign, which
+Meta calls Advantage campaign budget (formerly Campaign Budget Optimization). Meta's guide says to set them on the
+campaign and leave them off the ad sets. `bid_amount`, `bid_constraints`, `billing_event`, the goal and the flight stay
+on each ad set. `is_adset_budget_sharing_enabled` is sent only without a campaign budget.
+
+`budgetPlans` is what the budget checks loop over: the ad set plans, or one entry 0 for the campaign, so a refusal of the
+campaign's amount names no ad set. `createBidStrategy` picks the strategy for either level. `CheckCampaignBudget`
+refuses no positive budget, and `AdSchedule`, `FrequencyCap` and `SpendCap`, which Meta does not document beside a
+campaign budget. It also refuses `ReconcileByName`: a reused campaign keeps the budget it has.
+
+`CampaignResult.CampaignBudget` marks the campaign, on a partial result too. The dispatcher picks the level of the budget
+edit (`GetCampaignBudget`, `UpdateCampaignBudget`), of the checks before a bid edit, and of the settings readback (`CampaignSettings.Budget`) by it.
+From Meta's docs only, not verified live.
+
+## Advantage+ sales and leads (`advantage_plus.go`, #1233)
+
+Meta counts a campaign as Advantage+ because of its settings, not a type, and takes neither `advantage_state` nor
+`smart_promotion_type` on create. So `CampaignInput.AdvantagePlus` (`metaConfig.advantagePlus`) changes no request body.
+`CheckAdvantagePlus` refuses, before any request, a create without the conversions objective (or leads with a form or a
+website conversion), `CampaignBudget`, automatic placements, or an Advantage+ audience on at least one ad set. It also
+refuses a phone number, a special ad category, and device or operating system targeting, which limits placements.
+
+`GetAdvantageState` reads `advantage_state_info` after the last ad set is created, since the state covers the ad sets, and
+`CampaignResult.AdvantageState` records it. A state that is off, or a failed read, is a warning step and never an error:
+the campaign exists by then. The read, throttle retries included, stops after `advantageStateTimeout` (10 seconds), so it
+cannot use up the time the ads still need, and its step leaves out a body that is not Meta's own error. Brand safety controls are not refused: whether they turn the state off is not documented, and
+the readback says. The response shape was read from live campaigns on 2026-12-29 (v25.0 and v27.0), none of which counted.
+Not verified live: a create, the two Advantage+ values, and how soon after the create the state is right.
 
 ## Audience targeting (`targeting.go`, #550)
 

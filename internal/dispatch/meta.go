@@ -196,6 +196,13 @@ type metaConfig struct {
 	// is not "true" (decodeMetaAdSets, whose strict decode replaces this one). Its custom audiences need
 	// global_marketing_ops (service.MetaMarketingOpsInputs).
 	AdSets []meta.AdSetInput `json:"adSets,omitempty"`
+	// CampaignBudget makes Budget the campaign's, shared out by Meta across its ad sets (#1205), in place
+	// of a budget per ad set; AdSets entries then carry none. meta.CheckCampaignBudget's rules. Refused
+	// while META_CAMPAIGN_BUDGET_ENABLED is not "true" (checkMetaCampaignBudget).
+	CampaignBudget bool `json:"campaignBudget,omitempty"`
+	// AdvantagePlus asks for an Advantage+ sales or leads campaign (#1233). meta.CheckAdvantagePlus's rules.
+	// Refused while META_ADVANTAGE_PLUS_ENABLED is not "true" (checkMetaAdvantagePlus).
+	AdvantagePlus bool `json:"advantagePlus,omitempty"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -1345,9 +1352,13 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaCostCap(cfg, cfg.CostCap, cfg.AdSchedule, plan.manual()); err != nil {
 		return nil, notCreated(err)
 	}
+	// The campaign budget gate and its rules (#1205), before any Meta request.
+	if err := checkMetaCampaignBudget(cfg, cfg.AdSchedule, cfg.FrequencyCap, cfg.SpendCap); err != nil {
+		return nil, notCreated(err)
+	}
 	// The several ad sets gate, its rules and every check above on each entry (#1161), before any Meta
 	// request.
-	if cfg.AdSets, err = decodeMetaAdSets(config); err != nil {
+	if cfg.AdSets, err = decodeMetaAdSets(config, cfg.CampaignBudget); err != nil {
 		return nil, notCreated(err)
 	}
 	if err := checkMetaAdSets(cfg, metaAdSetChecks{
@@ -1378,6 +1389,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}
 	// The Advantage+ placements gate (#1037), before any Meta request.
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The Advantage+ campaign gate and its rules (#1233), before any Meta request.
+	if err := checkMetaAdvantagePlus(cfg, cfg.Targeting, cfg.SpecialAdCategories); err != nil {
 		return nil, notCreated(err)
 	}
 	// Recorded ONLY on a successful dispatch whose client confirms it created the entity that
@@ -1516,6 +1531,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		Targeting: cfg.Targeting,
 		// The several ad sets; the client checks them again (#1161). Gated above.
 		AdSets: cfg.AdSets,
+		// The budget on the campaign; the client checks it again (#1205). Gated above.
+		CampaignBudget: cfg.CampaignBudget,
+		// The Advantage+ request; the client checks it again and reads the state back (#1233). Gated above.
+		AdvantagePlus: cfg.AdvantagePlus,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-3): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
@@ -2581,9 +2600,13 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCostCap(cfg, costCap, sched, plan.manual()); err != nil {
 		return err
 	}
+	// The campaign budget (#1205), type-checked by checkMetaBoolFieldShape above, on the options decoded above.
+	if err := checkMetaCampaignBudget(cfg, sched, fc, spendCap); err != nil {
+		return err
+	}
 	// The several ad sets (#1161): decoded on their own for the same reason, then every check above on
 	// each entry.
-	if cfg.AdSets, err = decodeMetaAdSets(config); err != nil {
+	if cfg.AdSets, err = decodeMetaAdSets(config, cfg.CampaignBudget); err != nil {
 		return err
 	}
 	if err := checkMetaAdSets(cfg, metaAdSetChecks{
@@ -2621,6 +2644,11 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
 		return err
 	}
+	// The Advantage+ campaign (#1233), type-checked the same way, on the targeting, categories and ad sets
+	// decoded above.
+	if err := checkMetaAdvantagePlus(cfg, t, categories); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -2652,8 +2680,8 @@ func metaConfigFields(config json.RawMessage) (map[string]json.RawMessage, []str
 	return platformCfg, keys
 }
 
-// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831, #1037).
-var metaBoolConfigKeys = []string{"advantageCreative", "advantagePlacements"}
+// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831, #1037, #1205, #1233).
+var metaBoolConfigKeys = []string{"advantageCreative", "advantagePlacements", "campaignBudget", "advantagePlus"}
 
 // checkMetaBoolFieldShape refuses a metaBoolConfigKeys field (matched case-insensitively, as
 // encoding/json matches keys) whose raw JSON is neither a boolean nor null: the best-effort decode

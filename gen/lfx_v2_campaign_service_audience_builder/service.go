@@ -50,8 +50,9 @@ type Service interface {
 	// name must EQUAL the given brand, ignoring case. It is equality, not
 	// containment, so "LF" does not match an "LF Education" newsletter and
 	// "PyTorch" does not match a "PyTorch Foundation" one; pass a brand exactly as
-	// that listing returned it. The newest is the template a new issue clones; the
-	// rest are content references. Drafts and scheduled sends are never returned.
+	// that listing returned it. The newest is the default template of a new issue;
+	// any listed issue may be cloned instead, and each carries its own header and
+	// image slots. Drafts and scheduled sends are never returned.
 	GetAudienceBrandNewsletters(context.Context, *GetAudienceBrandNewslettersPayload) (res *GetAudienceBrandNewslettersResult, err error)
 	// Find master lists already composed for this event family, newest quarter
 	// first.
@@ -520,13 +521,13 @@ type AudienceLastSentEmail struct {
 	// brand-newsletters only, on the newest issue: the brand site or blog the
 	// issue links to, where the next issue's offers and news are found
 	SourceURL *string
-	// brand-newsletters only, on the newest issue: the image module above its
-	// first text block, which a new issue keeps as its header unless replaced.
-	// Absent when the issue opens with text or the draft could not be read.
+	// brand-newsletters only: the image module above the issue's first text block,
+	// which an issue cloned from it keeps as its header unless replaced. Absent
+	// when the issue opens with text or the draft could not be read.
 	HeaderImage *AudienceHeaderImage
-	// brand-newsletters only, on the newest issue: the image modules between its
-	// header and footer, in reading order. They are the next issue's image slots:
-	// a staged issue keeps each unless it supplies an image for that slot
+	// brand-newsletters only: the image modules between the issue's header and
+	// footer, in reading order. They are the image slots of an issue cloned from
+	// it: a staged issue keeps each unless it supplies an image for that slot
 	// (hubspotConfig.bodyImages). Absent when the issue carries none or the draft
 	// could not be read.
 	BodyImages []*AudienceContentImage

@@ -104,13 +104,9 @@ func (s *BriefService) ToggleRedditAdStatus(ctx context.Context, p *briefs.Toggl
 	return s.toggleRedditEntityStatus(ctx, model.RedditEntityAd, p.ProjectID, p.BriefID, p.CampaignID, p.AdID, p.Status, p.ExpectedStatus, p.IfMatch)
 }
 
-// toggleRedditEntityStatus is ToggleMetaAdStatus for one Reddit ad group or ad (cs#900): the same
-// If-Match, claim, cooldown and record contract, and the same record machinery
-// (writeMetaAdSetRecord and its helpers, driven by redditEntityPauseRecord). Every entity the lever
-// accepts is one the campaign cascade addresses, so every pause is recorded. The record is
-//   - SET (the id added) before the pause is sent, or after ALREADY_IN_STATE;
-//   - WITHDRAWN only when that write definitely changed nothing;
-//   - CLEARED (the id removed) only by a CONFIRMED resume here.
+// toggleRedditEntityStatus is ToggleMetaAdStatus for one Reddit ad group or ad (cs#900): runPauseLever's
+// contract, driven by redditEntityPauseRecord. Every entity the lever accepts is one the campaign cascade
+// addresses, so every pause is recorded.
 //
 // expectedStatus (#910, optional) is checked by the toggler against its pre-write read, before
 // beforeWrite: a mismatch is ErrRedditEntityStatusChanged with no record write and nothing sent.
@@ -140,159 +136,42 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 			return nil, &briefs.BadRequestError{Code: "400", Message: "expected_status must be 'ACTIVE' or 'PAUSED'"}
 		}
 	}
-	existing, gerr := campaignRepo.GetCampaign(ctx, projectID, briefID, campaignID)
-	if gerr != nil {
-		return nil, mapBriefErr(gerr)
+	existing, err := loadPauseLeverCampaign(ctx, campaignRepo, noun, projectID, briefID, campaignID, version, status,
+		orch.SupportsRedditEntityToggle, noun.one+" status changes are supported for Reddit campaigns only")
+	if err != nil {
+		return nil, err
 	}
-	if existing.Version != version {
-		return nil, &briefs.PreconditionFailedError{Code: "412", Message: "the supplied ETag does not match the current version"}
-	}
-	if !orch.SupportsRedditEntityToggle(existing.Platform) {
-		return nil, &briefs.BadRequestError{Code: "400", Message: noun.one + " status changes are supported for Reddit campaigns only"}
-	}
-	pauseDegraded := existing.Status == model.CampaignStatusCreatedDegraded && status == model.MetaAdSetStatusPaused
-	if !model.CampaignStatusToggleable(existing.Status) && !pauseDegraded {
-		msg := "campaign is not in a toggleable state (it is still provisioning or needs reconciliation); resolve its status before changing its " + noun.many
-		if existing.Status == model.CampaignStatusCreatedDegraded {
-			msg = "campaign still needs reconciliation, so its " + noun.many + " cannot be activated; they can be PAUSED to stop any spend"
-		}
-		return nil, &briefs.ConflictError{Code: "409", Message: msg}
-	}
-	if strings.TrimSpace(existing.PlatformCampaignID) == "" {
-		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so it has no " + noun.many + " to change"}
-	}
-
-	onRecord := model.RedditEntityHeldPaused(existing.Result, kind, entityID)
-	setRecord := status == model.MetaAdSetStatusPaused && !onRecord
-	clearRecord := status == model.MetaAdSetStatusActive && onRecord
-	setRec, clearRec := redditEntityPauseRecord(kind, entityID, true), redditEntityPauseRecord(kind, entityID, false)
-
-	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, projectID, briefID, campaignID, version)
-	if cerr != nil {
-		return nil, mapBriefErr(cerr)
-	}
-	releaseNow := true
-	defer func() {
-		if releaseNow {
-			_ = campaignRepo.ReleaseCampaignLock(ctx, lockToken)
-		}
-	}()
-
-	row, curVersion := existing, version
-	var intentErr error
-	intentRecorded, recordUnknown := false, false
-	var beforeWrite MetaAdSetBeforeWrite
-	if setRecord {
-		beforeWrite = func(hctx context.Context) error {
-			updated, perr := s.writeMetaAdSetRecord(hctx, campaignRepo, row, setRec, curVersion, &lockToken)
-			switch {
-			case perr == nil:
-				row, curVersion, intentRecorded = updated, updated.Version, true
-				return nil
-			case errors.Is(perr, errMetaAdSetClaimLost):
-				intentErr = perr
-				return perr
-			case errors.Is(perr, errMetaAdSetRecordUnknown):
-				// As on the Meta levers: the record may have landed, so the pause is sent anyway
-				// (pausing never spends) and the record is settled after Reddit answers.
-				slog.WarnContext(ctx, "reddit pause record write is unconfirmed; sending the pause anyway (fail-safe)",
-					"project_id", projectID, "campaign_id", campaignID, "entity", kind, "entity_id", entityID, "error", perr)
-				recordUnknown = true
-				return nil
-			default:
-				intentErr = perr
-				return perr
+	var previous string
+	row, outcome, err := s.runPauseLever(ctx, campaignRepo, pauseLever{
+		noun: noun, projectID: projectID, briefID: briefID, campaignID: campaignID, status: status,
+		entity: []any{"entity", kind, "entity_id", entityID, "expected_status", expected}, existing: existing, version: version,
+		tracked: true,
+		held:    model.RedditEntityHeldPaused(existing.Result, kind, entityID),
+		setRec:  redditEntityPauseRecord(kind, entityID, true), clearRec: redditEntityPauseRecord(kind, entityID, false),
+		toggle: func(beforeWrite MetaAdSetBeforeWrite) (string, error) {
+			res, terr := orch.ToggleRedditEntityStatus(ctx, projectID, existing.Platform, existing, kind, entityID, status, expected, beforeWrite)
+			if terr != nil {
+				return "", terr
 			}
-		}
-	}
-	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID,
-		"entity", kind, "entity_id", entityID, "requested_status", status, "expected_status", expected}
-
-	res, terr := orch.ToggleRedditEntityStatus(ctx, projectID, existing.Platform, existing, kind, entityID, status, expected, beforeWrite)
-	if terr != nil {
-		var unconfirmed interface{ Unconfirmed() bool }
-		if errors.As(terr, &unconfirmed) && unconfirmed.Unconfirmed() {
-			slog.WarnContext(ctx, "reddit entity status change is UNCONFIRMED (the platform may or may not reflect it)",
-				append(logFields, "pause_on_record", intentRecorded || onRecord, "error", safeErrSummary(terr))...)
-			return nil, s.answerUnconfirmedPauseWrite(ctx, noun, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
-		}
-		if errors.Is(intentErr, errMetaAdSetClaimLost) {
-			slog.ErrorContext(ctx, "reddit pause not sent: its record could not be reconciled and the campaign's claim was lost",
-				append(logFields, "error", intentErr)...)
-			return nil, noun.errClaimLost()
-		}
-		if intentErr != nil {
-			slog.ErrorContext(ctx, "reddit pause not sent: recording the deliberate pause on the campaign row failed",
-				append(logFields, "error", intentErr)...)
-			if errors.Is(intentErr, domain.ErrPreconditionFailed) || errors.Is(intentErr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was modified or deleted by another request, so the " + noun.one + "'s pause was not sent — nothing was changed on Reddit; read the campaign for a fresh ETag before retrying"}
-			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s pause could not be recorded on the campaign, so it was not sent — nothing was changed on Reddit"}
-		}
-		if intentRecorded || recordUnknown {
-			if werr := s.withdrawMetaAdSetRecord(ctx, campaignRepo, row, curVersion, &lockToken, recordUnknown, setRec, clearRec); werr != nil {
-				slog.ErrorContext(ctx, "reddit pause was not applied, and withdrawing its deliberate-pause record failed; the campaign may report it deliberately paused while it is active",
-					append(logFields, "error", werr, "platform_error", safeErrSummary(terr))...)
-				return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s pause was not applied on Reddit, but the pause recorded on the campaign could not be withdrawn: it may be held as deliberately paused while it is active — resume it here to clear the record"}
-			}
-		}
-		return nil, s.classifyRedditEntityError(ctx, noun, projectID, briefID, campaignID, existing.Platform, terr)
-	}
-	switch res.Outcome {
-	case model.MetaAdSetApplied, model.MetaAdSetAlreadyInState:
-	default:
-		slog.ErrorContext(ctx, "reddit entity toggle returned an unrecognised outcome; reporting it as UNCONFIRMED", logFields...)
-		return nil, s.answerUnconfirmedPauseWrite(ctx, noun, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
-	}
-	applied := res.Outcome == model.MetaAdSetApplied
-	switch {
-	case recordUnknown:
-		updated, perr := s.settleMetaAdSetRecord(ctx, campaignRepo, row, setRec, curVersion, &lockToken)
-		if perr != nil {
-			slog.ErrorContext(ctx, "reddit entity is paused on the platform but its deliberate-pause record could not be settled",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, pauseRecordErr(noun, perr, applied, "paused")
-		}
-		row, curVersion = updated, updated.Version
-	case setRecord && !intentRecorded:
-		pctx, cancel := persistCtxFor(ctx)
-		updated, perr := s.writeMetaAdSetRecord(pctx, campaignRepo, row, setRec, curVersion, &lockToken)
-		cancel()
-		if perr != nil {
-			slog.ErrorContext(ctx, "reddit entity is paused on the platform but recording the deliberate pause failed",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, pauseRecordErr(noun, perr, applied, "paused")
-		}
-		row, curVersion = updated, updated.Version
-	case clearRecord:
-		pctx, cancel := persistCtxFor(ctx)
-		updated, perr := s.writeMetaAdSetRecord(pctx, campaignRepo, row, clearRec, curVersion, &lockToken)
-		cancel()
-		if perr != nil {
-			slog.ErrorContext(ctx, "reddit entity is active on the platform but clearing its deliberate-pause record failed",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, pauseRecordErr(noun, perr, applied, "resumed")
-		}
-		row, curVersion = updated, updated.Version
-	case applied:
-		if _, verr := campaignRepo.VerifyClaimedVersion(ctx, projectID, briefID, campaignID, curVersion, lockToken); verr != nil {
-			slog.ErrorContext(ctx, "reddit entity status changed on the platform but the campaign row could not be verified at the claimed version",
-				append(logFields, "error", verr)...)
-			if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "the " + noun.one + "'s status was changed on Reddit, but this campaign was modified or deleted by another request meanwhile; " + noun.repeatAdvice()}
-			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s status was changed on Reddit, but verifying the campaign row failed; " + noun.repeatAdvice()}
-		}
+			previous = res.PreviousStatus
+			return res.Outcome, nil
+		},
+		classify: func(terr error) error {
+			return s.classifyRedditEntityError(ctx, noun, projectID, briefID, campaignID, existing.Platform, terr)
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
 	return &briefs.RedditEntityStatusChange{
 		CampaignID:         campaignID,
 		Entity:             kind,
 		EntityID:           entityID,
 		RequestedStatus:    status,
-		Outcome:            res.Outcome,
-		PreviousStatus:     optionalString(res.PreviousStatus),
+		Outcome:            outcome,
+		PreviousStatus:     optionalString(previous),
 		DeliberatelyPaused: model.RedditEntityHeldPaused(row.Result, kind, entityID),
-		Etag:               optStr(briefETag(curVersion)),
+		Etag:               optStr(briefETag(row.Version)),
 	}, nil
 }
 

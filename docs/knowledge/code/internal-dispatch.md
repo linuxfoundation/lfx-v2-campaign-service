@@ -1600,7 +1600,8 @@ when there is an amount; minor units are compared through the account's own offs
 recorded side encoded exactly as `budgetToMinorUnits` sends it (`meta.MinorUnitsExact`, exact
 decimal arithmetic), falling back to `round(amount × offset)` only for a fractional pre-#235 row,
 which is what that era's encoder sent; a
-CBO campaign's ad-set budget is `unknown`, not substituted with the shared campaign budget.
+CBO campaign's ad-set budget is `unknown`, not substituted with the shared campaign budget, unless the row was created with
+one (#1205), when the campaign's budget and bid strategy are the ones compared.
 Reddit: one campaign read (the create path puts goal, flight and bid strategy on the campaign,
 so no ad group is read); the budget is read only when `is_campaign_budget_optimization` is
 true, and that flag is reported upstream-only so an `unknown` budget is explained. X: campaign
@@ -1825,6 +1826,12 @@ campaign's **in ONE request** via field expansion, so a CBO budget appearing bet
 separate calls cannot slip past the guard that exists to catch it, and CBO is checked BEFORE
 pacing: an ad set under a CBO campaign has no budget fields of its own, so a pacing answer there
 would explain the wrong thing.
+
+The exception is a campaign created with `metaConfig.campaignBudget` (#1205, `meta_campaign_budget.go`), which its result
+marks. `writeMetaCampaignHeldBudget` applies the same guards to the campaign: reported under the creating account, one
+readable budget, paced as asked. It refuses an `ad_set_id` (`domain.ErrMetaBudgetOnCampaign`) and checks the amount
+against every recorded ad set's bid, reading the strategy from the campaign. An ad set Meta reports `DELETED` or
+`ARCHIVED` is skipped: it spends nothing, and its old bid would block the change.
 
 Amounts are handled throughout in the **account currency's minor units**, resolved by
 `resolveCurrencyOffset` — extracted from `CreateCampaign` with its rules and error texts intact,
@@ -2160,7 +2167,9 @@ classified. Nothing is written until every guard has passed.
   cap is per optimization event and, billed on impressions, per 1,000 impressions, so only that
   pairing is a max cost per click; `CLICKS` billing (any click) is refused too. **A Meta
   campaign created without manual bidding is `LOWEST_COST_WITHOUT_CAP`, `COST_CAP` or `LOWEST_COST_WITH_MIN_ROAS` billed on
-  `IMPRESSIONS`**, so this leg refuses it until an operator moves the ad set to a link-click bid cap. The amount is
+  `IMPRESSIONS`**, so this leg refuses it until an operator moves the ad set to a link-click bid cap. For a campaign
+  created with `campaignBudget` (#1205) `readMetaHeldBid` reads the strategy and budget from the campaign, and a bid above
+  a fifth of its daily budget is `ErrBidAmountRejected`; one moved to ad set budgets since is read as any other. The amount is
   encoded AFTER the read by `ResolveBidMinorUnits` against the account's own currency (an
   unknown currency → `ErrBidUnwritable`; under one minor unit or over 1,000,000 →
   `ErrBidAmountRejected`); a missing account selection is `ErrAccountNotSelected` before any
@@ -3788,15 +3797,17 @@ send-date read covers the `newsletterShortlist(candidates, limit)` candidates: t
 that read can move), taken as two groups and capped together at `maxSendDateReads`. One prefix of
 the projected order did not do it: undated rows sort last, so the cut kept the dated head and
 dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
-fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
-its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
-its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
-images between header and footer with their position among the text blocks: the next issue's
-image slots, `body_images` on the row), in the same group. The whole
+fifteen issues to return three. Each listed issue's draft is read ONCE
+(`readIssueHints`, `hubspot.Client.NewsletterIssueHints`), in the same group, for its `HeaderImage` (the image
+above its first text block, which an issue cloned from it keeps unless replaced) and its `BodyImages` (the images
+between header and footer with their position among the text blocks: the image slots of an issue cloned from it,
+`body_images` on the row). Every issue, not only the newest, because the operator may clone any of them (#750). The
+newest row alone also gets `SourceURL` (the brand's site or blog, from its links). An unread draft costs that row its
+hints and nothing else. The whole
 read runs under `brandNewslettersDeadline` (90 s) so a stuck portal fails before the BFF's 120 s
 cutoff. Tests: `audience_newsletters_walk_test.go` (one walk for brands then issues, the
-shortlist arithmetic on dated and undated portals, overlapping reads, the one draft read and its
-hints, a failed read still marking its row).
+shortlist arithmetic on dated and undated portals, overlapping reads, one draft read per issue and its
+hints on its own row, a failed read still marking its row).
 
 `DescribeLists` reports a connection error when NO list could be read and any failure was not a
 404. A missing list is an answer about that list, not proof the credential works: counted as one, a
@@ -5761,7 +5772,11 @@ the name match is case-insensitive).
 yet: a read never creates) and reports the standing standard list when it already exists. Both
 lookups are lenient like the standard rows: a failed search is logged and leaves the registrants
 row with no list id and `WillCreate` unset, and the standing link omitted; only a permission
-rejection fails the picker.
+rejection fails the picker. Its brand and event rows come from `brandAndEventRows`, which
+`OptionalSuppressionLists` serves alone to the email configuration: that caller reads the standard
+set with `StrictStandardSuppressions` and would discard a second, lenient read of it.
+`DescribeLists` keeps each list's `ObjectTypeID`, so a caller can tell a company or deal list
+(`ListDescription.NotContactList`); the describe endpoint's response does not carry it.
 
 `LastSent` is ONE portal sweep, ranked by when each email WENT OUT. Every part of that sentence was
 once otherwise, and the endpoint returned no recent sends at all. The event name was searched as a
@@ -6867,10 +6882,14 @@ to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `en
 **Meta several ad sets (#1161).** `meta_several_ad_sets.go`. `decodeMetaAdSets` decodes `metaConfig.adSets` strictly
 from its raw value, after the `META_AD_SETS_ENABLED` gate, and refuses campaign-level budget, geoTargets or targeting on
 their raw values. `checkMetaAdSets` runs the campaign-level checks on a view of the config per entry. PreflightCreate and
-Dispatch call both. The row's budget is the sum (`metaRowBudget`) and the ads asked for are variants times ad sets
+Dispatch call both. The row's budget is the sum, or the campaign's own with `campaignBudget` (`metaRowBudget`), and the ads asked for are variants times ad sets
 (`metaRequestedAds`). Such a row records no single ad set, so `metaAdSetID` is empty. `ToggleStatus` hands it to
 `toggleSeveralAdSets`. The levers on one ad set or ad ask `model.MetaAdSetRecorded`. The settings readback leaves the recorded
 regions and cities unknown, and the audience estimate refuses the field.
+
+**Meta Advantage+ (#1233).** `meta_advantage_plus.go`. `checkMetaAdvantagePlus` applies the `META_ADVANTAGE_PLUS_ENABLED`
+gate and `meta.CheckAdvantagePlus`, in PreflightCreate and Dispatch, last of the create checks: a setting's own gate or
+shape is refused first.
 
 **Editing one of several ad sets (#1163).** `meta_several_ad_set_edits.go`. `metaAdSetForEdit` picks the ad set of a budget,
 targeting or add-ad change: the id the request names when the row records it (`domain.ErrMetaAdSetNotRecorded`
@@ -7024,7 +7043,11 @@ one is not retried by the event path, which would make a second variant from the
 Whether a newsletter has copy is `hubspot.HasNewsletterContent`, the rule both writers refuse by:
 `writesSlots` is a newsletter whose `bodyHtml` has content; one without is left as the previous
 issue with `newsletterNoCopyWarning`, plus `newsletterImagesWithoutCopyWarning` when `bodyImages`
-were given (they are not resolved, uploaded or placed: only a slot line places them). Variant B's
+were given (they are not resolved, uploaded or placed: only a slot line places them). An A/B test
+asked for on such an issue creates no variant (`newsletterVariantWithoutCopyWarning`): the
+event-email writer would give B the standard footer and write its slot lines as text. Copy that is
+slot lines alone with no image for any of them (`hubspot.NewsletterBodyPlaces`, checked before the
+variant is created) is treated the same way, with `newsletterNoSlotImageWarning` (#754). Variant B's
 body is `newsletterVariantBody`: `bodyHtmlB` when it has content by the same rule, the issue's
 otherwise, on the kept-chrome write and the rebuild alike. Every warning a write's outcome
 (`hubspot.KeptChrome`) calls for comes from `newsletterWriteWarnings`, run on the issue's outcome

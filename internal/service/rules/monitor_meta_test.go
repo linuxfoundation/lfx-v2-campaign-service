@@ -209,14 +209,14 @@ func TestMetaPacingPct_DailyCountsOnlyTheFlightsDaysInTheWindow(t *testing.T) {
 // used to capture `now` before the read while the read took its own clock reading, so a request
 // crossing UTC midnight paced one day's plan against the next day's spend (PR #316 review).
 // Here the read ran just after midnight on 07-31: the window is 07-25..07-31 and the flight
-// started on 07-31, so exactly one flight day is in the window. A pre-midnight `now` (07-30)
-// would have put the flight wholly outside the window.
+// started on 07-29, so three flight days are in the window. A pre-midnight `now` (07-30) would have
+// made it the flight's second day, which is not paced at all.
 func TestEvaluateMetaMonitor_PacesTheReadsOwnWindow(t *testing.T) {
 	row := model.AccountCampaignMetrics{PlatformCampaignID: "1", Name: "c", Status: "ACTIVE", Impressions: 1000, Clicks: 10,
-		BudgetDay: 40, StartDate: "2026-07-31", Spend: 40, MetricsWindowStart: "2026-07-25", MetricsWindowEnd: "2026-07-31"}
+		BudgetDay: 40, StartDate: "2026-07-29", Spend: 120, MetricsWindowStart: "2026-07-25", MetricsWindowEnd: "2026-07-31"}
 	rows, _ := EvaluateMetaMonitor([]model.AccountCampaignMetrics{row})
 	if rows[0].Metrics.PacingUnknown || rows[0].PacingPct != 100 {
-		t.Errorf("row = %+v, want 100%%: 40 spent on the window's one flight day at 40/day", rows[0])
+		t.Errorf("row = %+v, want 100%%: 120 spent on the window's three flight days at 40/day", rows[0])
 	}
 
 	// A row with no window states no days its spend covers: pacing unknown, never a guess.

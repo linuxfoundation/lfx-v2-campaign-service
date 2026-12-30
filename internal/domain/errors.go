@@ -1028,6 +1028,10 @@ var (
 	// on a campaign created with several (#1161). Nothing was changed; mapped to 409.
 	ErrMetaSeveralAdSets = errors.New("the campaign has several ad sets")
 
+	// ErrMetaBudgetOnCampaign indicates a budget edit that names an ad set of a campaign created with its
+	// budget on the campaign (#1205). Nothing was changed; mapped to 409.
+	ErrMetaBudgetOnCampaign = errors.New("the budget is on the campaign, not on its ad sets")
+
 	// ErrMetaAdSetNotRecorded indicates an ACTIVATE or an edit (#1163) of an ad set other than the one this service
 	// created for the campaign (the row's recorded ad set): this service never verified that ad
 	// set's targeting, so it will not switch its delivery on. Pausing any of the campaign's ad
