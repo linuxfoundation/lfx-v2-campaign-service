@@ -741,7 +741,7 @@ func TestAdSetRecordErr_AdviceIsOperationSpecific(t *testing.T) {
 			"the ad set is already resumed on Meta (nothing was sent), but whether that was recorded on the campaign could not be confirmed: " + resumeAdvice},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := adSetRecordErr(fmt.Errorf("wrapped: %w", tc.err), tc.applied, tc.verb)
+			err := pauseRecordErr(adSetLeverNoun, fmt.Errorf("wrapped: %w", tc.err), tc.applied, tc.verb)
 			if got := errMessage(err); !isStatus(err, 503) || got != tc.want {
 				t.Fatalf("message =\n%q\nwant\n%q", got, tc.want)
 			}
@@ -761,7 +761,7 @@ func TestAdSetRecordErr_AdviceIsOperationSpecific(t *testing.T) {
 		{errors.New("db down"), "paused", "the ad set WAS paused on Meta, but recording it on the campaign failed: " + pauseAdvice, 503},
 		{errors.New("db down"), "resumed", "the ad set WAS resumed on Meta, but recording it on the campaign failed: " + resumeAdvice, 503},
 	} {
-		err := adSetRecordErr(tc.err, true, tc.verb)
+		err := pauseRecordErr(adSetLeverNoun, tc.err, true, tc.verb)
 		if got := errMessage(err); !isStatus(err, tc.code) || got != tc.want {
 			t.Fatalf("message =\n%q\nwant\n%q", got, tc.want)
 		}
@@ -770,7 +770,7 @@ func TestAdSetRecordErr_AdviceIsOperationSpecific(t *testing.T) {
 	// not shown, and the resume advice never says the ad set is still paused.
 	for _, e := range []error{errMetaAdSetClaimLost, errMetaAdSetRecordUnknown, errors.New("db down"), domain.ErrPreconditionFailed} {
 		for _, verb := range []string{"paused", "resumed"} {
-			msg := errMessage(adSetRecordErr(e, true, verb))
+			msg := errMessage(pauseRecordErr(adSetLeverNoun, e, true, verb))
 			if strings.Contains(msg, "absent") || strings.Contains(msg, "not shown") || strings.Contains(msg, "leaves this ad set paused") || !strings.Contains(msg, "fresh ETag") {
 				t.Fatalf("%s advice %q", verb, msg)
 			}
