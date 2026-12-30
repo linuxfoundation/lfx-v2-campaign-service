@@ -110,3 +110,15 @@ osv-scanner fails on the same runtime-scope rule. `github.com/gorilla/websocket`
 `v1.5.4-0.20240701034025-d67f41855da4` on 2026-12-03 for GO-2026-6278: no tagged release carries
 the fix, and that commit is the advisory's fixed version. Replace it with the first tagged release
 that includes it.
+
+`osv-scanner.toml` ignores one advisory, GHSA-fjhj-hvgg-j937, until 2027-01-31. It wrongly matches
+`go.opentelemetry.io/otel/exporters/otlp/otlptrace` v1.48.0: the advisory text limits that module to
+v1.2.0 and earlier, but its range has no end version. The ignore applies to every package, since the
+scanner cannot limit an ID to one, so do not move the other OpenTelemetry exporters below v1.48.0
+(v0.24.0 for logs) while it is in place. Remove it once the range is corrected. The expiry key is
+`ignoreUntil`: osv-scanner 2.3.8 does not read `effectiveUntil` on an `IgnoredVulns` entry.
+
+An ignore only works because `.mega-linter.yml` passes `--no-call-analysis=go`. osv-scanner starts its
+Go call analysis when any advisory matches, ignored or not. That analysis is built with Go 1.26, cannot
+load this Go 1.27 module, and its logged error makes the scanner exit 127 with no vulnerabilities left.
+Call analysis can only hide findings, so without it every match by version still fails the check.
