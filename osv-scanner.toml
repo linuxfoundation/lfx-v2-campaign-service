@@ -1,0 +1,20 @@
+# Copyright The Linux Foundation and each contributor to LFX.
+# SPDX-License-Identifier: MIT
+
+# osv-scanner configuration for the MegaLinter REPOSITORY_OSV_SCANNER scan.
+#
+# An entry ignores its advisory for every package in go.mod, because the scanner
+# cannot limit an ID to one package. Give each entry an expiry date and a reason.
+#
+# The bundled osv-scanner (2.3.8) reads the expiry date of an IgnoredVulns entry
+# from ignoreUntil. The upstream docs name effectiveUntil, which 2.3.8 does not
+# read here, so the entry would never expire. Recheck this when MegaLinter moves.
+
+# False match on go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0. The
+# advisory text limits that module to v1.0.0-RC1 through v1.2.0, but its range
+# has no end version. Every other affected module in go.mod is on its fixed
+# version. Remove this entry once the advisory's range is corrected.
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-01-31
+reason = "False match: otlptrace is affected only up to v1.2.0, but the advisory range has no end version"
