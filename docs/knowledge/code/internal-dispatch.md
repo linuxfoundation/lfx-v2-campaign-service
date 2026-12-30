@@ -3797,15 +3797,17 @@ send-date read covers the `newsletterShortlist(candidates, limit)` candidates: t
 that read can move), taken as two groups and capped together at `maxSendDateReads`. One prefix of
 the projected order did not do it: undated rows sort last, so the cut kept the dated head and
 dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
-fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
-its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
-its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
-images between header and footer with their position among the text blocks: the next issue's
-image slots, `body_images` on the row), in the same group. The whole
+fifteen issues to return three. Each listed issue's draft is read ONCE
+(`readIssueHints`, `hubspot.Client.NewsletterIssueHints`), in the same group, for its `HeaderImage` (the image
+above its first text block, which an issue cloned from it keeps unless replaced) and its `BodyImages` (the images
+between header and footer with their position among the text blocks: the image slots of an issue cloned from it,
+`body_images` on the row). Every issue, not only the newest, because the operator may clone any of them (#750). The
+newest row alone also gets `SourceURL` (the brand's site or blog, from its links). An unread draft costs that row its
+hints and nothing else. The whole
 read runs under `brandNewslettersDeadline` (90 s) so a stuck portal fails before the BFF's 120 s
 cutoff. Tests: `audience_newsletters_walk_test.go` (one walk for brands then issues, the
-shortlist arithmetic on dated and undated portals, overlapping reads, the one draft read and its
-hints, a failed read still marking its row).
+shortlist arithmetic on dated and undated portals, overlapping reads, one draft read per issue and its
+hints on its own row, a failed read still marking its row).
 
 `DescribeLists` reports a connection error when NO list could be read and any failure was not a
 404. A missing list is an answer about that list, not proof the credential works: counted as one, a

@@ -154,7 +154,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-audience-builder
             summary: get-audience-brand-newsletters lfx-v2-campaign-service-audience-builder
-            description: 'Find the brand''s most recently SENT HubSpot newsletters and report the lists each one targeted. A newsletter is a sent email whose NAME names the brand the way get-audience-newsletter-brands reads it: the brand parsed from the name must EQUAL the given brand, ignoring case. It is equality, not containment, so "LF" does not match an "LF Education" newsletter and "PyTorch" does not match a "PyTorch Foundation" one; pass a brand exactly as that listing returned it. The newest is the template a new issue clones; the rest are content references. Drafts and scheduled sends are never returned.'
+            description: 'Find the brand''s most recently SENT HubSpot newsletters and report the lists each one targeted. A newsletter is a sent email whose NAME names the brand the way get-audience-newsletter-brands reads it: the brand parsed from the name must EQUAL the given brand, ignoring case. It is equality, not containment, so "LF" does not match an "LF Education" newsletter and "PyTorch" does not match a "PyTorch Foundation" one; pass a brand exactly as that listing returned it. The newest is the default template of a new issue; any listed issue may be cloned instead, and each carries its own header and image slots. Drafts and scheduled sends are never returned.'
             operationId: lfx-v2-campaign-service-audience-builder#get-audience-brand-newsletters
             parameters:
                 - name: brand
@@ -35374,7 +35374,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/AudienceContentImage'
-                    description: 'brand-newsletters only, on the newest issue: the image modules between its header and footer, in reading order. They are the next issue''s image slots: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
+                    description: 'brand-newsletters only: the image modules between the issue''s header and footer, in reading order. They are the image slots of an issue cloned from it: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
                     example:
                         - alt: Attendees at the October meetup
                           link: https://www.acme.example/blog/october-meetup

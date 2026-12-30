@@ -157,13 +157,13 @@ func TestReplaceEmailBodyKeepingChrome_NoSlotLinesPlaceImagesWhereTheyWere(t *te
 	}
 }
 
-// TestNewestIssueHints_ReportsTheBodyImages: the newest issue's content images, with where each
+// TestNewsletterIssueHints_ReportsTheBodyImages: an issue's content images, with where each
 // sat among its text blocks, so the next issue can put its slots at the same places.
-func TestNewestIssueHints_ReportsTheBodyImages(t *testing.T) {
+func TestNewsletterIssueHints_ReportsTheBodyImages(t *testing.T) {
 	c, _ := rebuildTestServer(t, twoImageDraft())
-	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	issue, err := c.NewsletterIssueHints(context.Background(), "email-1")
 	if err != nil {
-		t.Fatalf("NewestIssueHints: %v", err)
+		t.Fatalf("NewsletterIssueHints: %v", err)
 	}
 	if !issue.HasHeader || issue.Header.Alt != "Acme Foundation" {
 		t.Errorf("header = %+v, %v", issue.Header, issue.HasHeader)
@@ -301,10 +301,10 @@ func headerlessDraft() map[string]any {
 	return draft
 }
 
-// TestNewestIssueHints_TopSlotImageIsNotTheHeader: the reader draws the header boundary the
+// TestNewsletterIssueHints_TopSlotImageIsNotTheHeader: the reader draws the header boundary the
 // writer does. A headerless issue that opens with a slot image this service placed reports no
 // header, so the picker never offers that photo as both "last issue's header" and slot 1.
-func TestNewestIssueHints_TopSlotImageIsNotTheHeader(t *testing.T) {
+func TestNewsletterIssueHints_TopSlotImageIsNotTheHeader(t *testing.T) {
 	draft := headerlessDraft()
 	widgets, _ := draft["widgets"].(map[string]any)
 	widgets["staging_image_1"] = map[string]any{"body": map[string]any{"module_id": 1367093, "img": map[string]any{"src": "https://f.example/nov-photo.png", "alt": "November photo"}}}
@@ -314,9 +314,9 @@ func TestNewestIssueHints_TopSlotImageIsNotTheHeader(t *testing.T) {
 	main["sections"] = append([]any{top}, sections...)
 	c, _ := rebuildTestServer(t, draft)
 
-	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	issue, err := c.NewsletterIssueHints(context.Background(), "email-1")
 	if err != nil {
-		t.Fatalf("NewestIssueHints: %v", err)
+		t.Fatalf("NewsletterIssueHints: %v", err)
 	}
 	if issue.HasHeader {
 		t.Errorf("header = %+v; a slot image above the text is content, not the header", issue.Header)
@@ -343,9 +343,9 @@ func TestReplaceEmailBodyKeepingChrome_KeptLegacyImageMovedToTheTopStaysASlot(t 
 		t.Fatalf("kept.BodyImages = %+v, want last issue's image kept under a slot key", kept.BodyImages)
 	}
 
-	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	issue, err := c.NewsletterIssueHints(context.Background(), "email-1")
 	if err != nil {
-		t.Fatalf("NewestIssueHints: %v", err)
+		t.Fatalf("NewsletterIssueHints: %v", err)
 	}
 	if issue.HasHeader || len(issue.BodyImages) != 1 || issue.BodyImages[0].Image.Src != "https://f.example/october.png" {
 		t.Fatalf("next issue reads header %v (%+v) and slots %+v; the moved image must stay slot 1", issue.HasHeader, issue.Header, issue.BodyImages)
@@ -405,9 +405,9 @@ func TestRebuildEmailContent_SlotImagesAreModulesTheNextIssueReads(t *testing.T)
 		}
 	}
 
-	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	issue, err := c.NewsletterIssueHints(context.Background(), "email-1")
 	if err != nil {
-		t.Fatalf("NewestIssueHints: %v", err)
+		t.Fatalf("NewsletterIssueHints: %v", err)
 	}
 	if len(issue.BodyImages) != 2 || issue.BodyImages[0].Image.Src != images[0].Src || issue.BodyImages[0].Image.Link != images[0].Link || issue.BodyImages[1].Image.Src != images[2].Src {
 		t.Errorf("next issue's slots = %+v, want the two rebuilt image modules in order", issue.BodyImages)
