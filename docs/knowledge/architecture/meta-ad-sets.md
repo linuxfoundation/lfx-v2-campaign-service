@@ -223,7 +223,7 @@ the trap `ReplaceCampaign`'s own connection reuse avoids. Each step is bounded b
    says the status is unconfirmed and nothing was sent.
 
    Every answer where the record could not be brought in line with Meta's confirmed outcome
-   (`adSetRecordErr`: lost claim, unknown write, failed write, row changed) ends with advice
+   (`pauseRecordErr`: lost claim, unknown write, failed write, row changed) ends with advice
    that depends on the OPERATION, because the flag means opposite things. After a pause, re-read
    `deliberately_paused` (always a boolean in the read, so a missing record reads `false`) and,
    if it is `false`, pause again, since a campaign resume would otherwise re-activate the ad set.

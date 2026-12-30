@@ -2656,10 +2656,17 @@ missing row is `domain.ErrConnectionAbsent` (no connection), never a bare `ErrNo
 [Meta Ad-Set Monitor and Pause/Resume](../architecture/meta-ad-sets.md).
 
 
+**One body for the per-entity levers (`pause_lever.go`, #907).** The Meta ad set and ad levers and the
+Reddit ad group and ad lever check their own flag and ids, then share `loadPauseLeverCampaign` (If-Match,
+platform, state rule) and `runPauseLever` (claim, single write, deliberate-pause record, unconfirmed
+cooldown, final version check). A `pauseLever` holds what differs: the noun, the record, the platform call
+and the error classifier. The LinkedIn creative lever and the Google ad and ad group levers still have
+their own copies.
+
 **Per-ad lever (`meta_ad_status.go`, #550 gap 14).** `ToggleMetaAdStatus` serves
 `toggle-meta-ad-status` through the optional `MetaAdStatusToggler` (`Orchestrator.ToggleMetaAdStatus`
 under `toggleCallTimeout`, upstream op `toggle_meta_ad_status`). It answers 400 first unless
-`META_AD_PAUSE_ENABLED` is exactly `"true"`, then follows `ToggleMetaAdSetStatus` step for step. Its
+`META_AD_PAUSE_ENABLED` is exactly `"true"`, then runs `runPauseLever` as `ToggleMetaAdSetStatus` does. Its
 record is `UserPausedAdIDs` (ads of the recorded ad set only), driven through the same
 `writeMetaAdSetRecord` / `settleMetaAdSetRecord` / `withdrawMetaAdSetRecord` reconciliation, which now
 takes a `metaPauseRecord` (`meta_pause_record.go`: `apply`, `holds`, `actor`) so both levers share it;
@@ -3160,7 +3167,7 @@ asked of the repository and the job result is byte for byte what it was. Pinned 
 `toggle-reddit-ad-status` through the optional `RedditEntityStatusToggler`
 (`Orchestrator.ToggleRedditEntityStatus` under `toggleCallTimeout`, upstream ops
 `toggle_reddit_ad_group_status` / `toggle_reddit_ad_status`). Both answer 400 first unless
-`REDDIT_ENTITY_STATUS_ENABLED` is exactly `"true"`, then follow `ToggleMetaAdStatus` step for step
+`REDDIT_ENTITY_STATUS_ENABLED` is exactly `"true"`, then run `runPauseLever` as `ToggleMetaAdStatus` does
 (If-Match, claim, cooldown after an UNCONFIRMED write). The record is the row's
 `userPausedAdGroupIds` / `userPausedAdIds` (`model.WithRedditUserPausedEntity`, sharing
 `withPausedIDList` with Meta's per-ad record), driven by `redditEntityPauseRecord` through the Meta

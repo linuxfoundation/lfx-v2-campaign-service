@@ -194,17 +194,10 @@ func (s *BriefService) ListMetaAdSets(ctx context.Context, p *briefs.ListMetaAdS
 	return out, nil
 }
 
-// ToggleMetaAdSetStatus pauses or resumes ONE ad set of a Meta campaign.
-//
-// It mirrors ToggleCampaignStatus's concurrency contract — If-Match checked against the loaded row
-// before anything else (412), validation before the claim, the campaign's write lock claimed at
-// the read version before the platform is contacted, and an UNCONFIRMED outcome holding that lock
-// for unconfirmedLockCooldown. The ad set's STATUS is not a column of the campaign row; what the
-// row does carry is the deliberate-pause record of the campaign's recorded ad set (see below).
-// When that record changes the row is written (version bumped, co-indexed) and the ETag is the new
-// version; otherwise nothing is persisted and the ETag comes back unchanged after
-// VerifyClaimedVersion has proved no other writer changed the row while Meta was being written —
-// the pause-of-a-degraded-campaign precedent.
+// ToggleMetaAdSetStatus pauses or resumes ONE ad set of a Meta campaign, under the per-entity levers'
+// If-Match, claim, cooldown and deliberate-pause record contract (runPauseLever). Only the campaign's
+// RECORDED ad set is tracked — the campaign ACTIVATE cascade touches no other — so an ADOPTED row (which
+// records none) and a hand-added ad set persist nothing.
 func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.ToggleMetaAdSetStatusPayload) (*briefs.MetaAdSetStatusChange, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
@@ -222,206 +215,40 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 	if !metaAdSetIDOK(p.AdSetID) {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "ad_set_id must be a Meta ad set id: 1-32 digits without a leading zero"}
 	}
-	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
-	if gerr != nil {
-		return nil, mapBriefErr(gerr)
+	existing, err := loadPauseLeverCampaign(ctx, campaignRepo, adSetLeverNoun, p.ProjectID, p.BriefID, p.CampaignID, version, p.Status,
+		orch.SupportsMetaAdSetToggle, "ad-set status changes are supported for Meta campaigns only")
+	if err != nil {
+		return nil, err
 	}
-	if existing.Version != version {
-		return nil, &briefs.PreconditionFailedError{Code: "412", Message: "the supplied ETag does not match the current version"}
-	}
-	if !orch.SupportsMetaAdSetToggle(existing.Platform) {
-		return nil, &briefs.BadRequestError{Code: "400", Message: "ad-set status changes are supported for Meta campaigns only"}
-	}
-	// The campaign toggle's state rule, applied to the campaign the ad set lives in: a campaign
-	// still provisioning or needing reconciliation must not have delivery switched ON beneath it;
-	// pausing one that definitely exists upstream (created_degraded) stays allowed.
-	pauseDegraded := existing.Status == model.CampaignStatusCreatedDegraded && p.Status == model.MetaAdSetStatusPaused
-	if !model.CampaignStatusToggleable(existing.Status) && !pauseDegraded {
-		msg := "campaign is not in a toggleable state (it is still provisioning or needs reconciliation); resolve its status before changing its ad sets"
-		if existing.Status == model.CampaignStatusCreatedDegraded {
-			msg = "campaign still needs reconciliation, so its ad sets cannot be activated; they can be PAUSED to stop any spend"
-		}
-		return nil, &briefs.ConflictError{Code: "409", Message: msg}
-	}
-	if strings.TrimSpace(existing.PlatformCampaignID) == "" {
-		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so it has no ad sets to change"}
-	}
-
-	// The deliberate-pause record (LFXV2-2665, product decision 2026-10-13): a pause of the
-	// campaign's RECORDED ad set made here must survive a campaign pause/resume, so it is kept in
-	// the row's Result blob (model.WithMetaAdSetPause), which the campaign toggle reads. Only a
-	// recorded ad set is tracked — the campaign ACTIVATE cascade touches no other —
-	// so an ADOPTED row (which records none) and a hand-added ad set persist nothing, exactly as
-	// before. The record is
-	//   - SET before the write is sent (the beforeWrite hook), or after ALREADY_IN_STATE, so a
-	//     pause whose outcome is UNCONFIRMED is ON RECORD: unknown is treated as paused, and a
-	//     later campaign ACTIVATE never silently re-activates an ad set a user may have paused;
-	//   - REMOVED again only when that write definitely changed nothing;
-	//   - CLEARED only by a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE). An UNCONFIRMED
-	//     resume leaves it set — the fail-safe direction: the ad set may stay paused, never spend
-	//     unasked.
-	//
-	// Every record write goes through writeMetaAdSetRecord, which RECONCILES a commit whose
-	// outcome is unknown (domain.ErrWriteOutcomeUnknown) instead of reading it as "not written".
-	// The one state this must never produce is a pause on record over an ad set that was never
-	// paused — list-meta-ad-sets would report it deliberately paused while it serves — so once a
-	// pause record MAY have landed, the pause is always sent.
-	onRecord := model.MetaAdSetPauseRecorded(existing.Result, p.AdSetID)
-	tracked := model.MetaAdSetRecorded(existing.Result, p.AdSetID)
-	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && !onRecord
-	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord
-	setRec, clearRec := adSetPauseRecord(p.AdSetID, true), adSetPauseRecord(p.AdSetID, false)
-
-	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
-	if cerr != nil {
-		return nil, mapBriefErr(cerr)
-	}
-	releaseNow := true
-	defer func() {
-		if releaseNow {
-			_ = campaignRepo.ReleaseCampaignLock(ctx, lockToken)
-		}
-	}()
-
-	// row/curVersion track the row as this call last wrote it (the claim does not bump it).
-	row, curVersion := existing, version
-	var intentErr error
-	// intentRecorded: the pause is on record at curVersion. recordUnknown: the pause record's
-	// write could not be reconciled, so it may or may not be on record (version unknown).
-	intentRecorded, recordUnknown := false, false
-	var beforeWrite MetaAdSetBeforeWrite
-	if setRecord {
-		beforeWrite = func(hctx context.Context) error {
-			updated, perr := s.writeMetaAdSetRecord(hctx, campaignRepo, row, setRec, curVersion, &lockToken)
-			switch {
-			case perr == nil:
-				row, curVersion, intentRecorded = updated, updated.Version, true
-				return nil
-			case errors.Is(perr, errMetaAdSetClaimLost):
-				// The record's outcome is unknown and the claim is gone: nothing is sent.
-				intentErr = perr
-				return perr
-			case errors.Is(perr, errMetaAdSetRecordUnknown):
-				// The record may have landed. Suppressing the pause now could leave it on record
-				// over a live ad set, so the pause is SENT — pausing never spends — and the record
-				// is settled after Meta answers.
-				slog.WarnContext(ctx, "meta ad set pause record write is unconfirmed; sending the pause anyway (fail-safe)",
-					"campaign_id", p.CampaignID, "ad_set_id", p.AdSetID, "error", perr)
-				recordUnknown = true
-				return nil
-			default:
-				// A definite rollback: nothing is on record, so nothing is sent.
-				intentErr = perr
-				return perr
+	var previous string
+	row, outcome, err := s.runPauseLever(ctx, campaignRepo, pauseLever{
+		noun: adSetLeverNoun, projectID: p.ProjectID, briefID: p.BriefID, campaignID: p.CampaignID, status: p.Status,
+		entity: []any{"ad_set_id", p.AdSetID}, existing: existing, version: version,
+		tracked: model.MetaAdSetRecorded(existing.Result, p.AdSetID),
+		held:    model.MetaAdSetPauseRecorded(existing.Result, p.AdSetID),
+		setRec:  adSetPauseRecord(p.AdSetID, true), clearRec: adSetPauseRecord(p.AdSetID, false),
+		toggle: func(beforeWrite MetaAdSetBeforeWrite) (string, error) {
+			res, terr := orch.ToggleMetaAdSetStatus(ctx, p.ProjectID, existing.Platform, existing, p.AdSetID, p.Status, beforeWrite)
+			if terr != nil {
+				return "", terr
 			}
-		}
-	}
-	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
-		"ad_set_id", p.AdSetID, "requested_status", p.Status}
-
-	res, terr := orch.ToggleMetaAdSetStatus(ctx, p.ProjectID, existing.Platform, existing, p.AdSetID, p.Status, beforeWrite)
-	if terr != nil {
-		var unconfirmed interface{ Unconfirmed() bool }
-		if errors.As(terr, &unconfirmed) && unconfirmed.Unconfirmed() {
-			// The single write was SENT and its outcome is unknown. Answered exactly as every
-			// other money lever answers it (toggle-campaign-status, budget, keyword actions): a
-			// 503 that says so — never success, never "nothing changed" — with the lock held
-			// for the cooldown so a second caller cannot pile another write onto it. A pause's
-			// record stays set and a resume's stays uncleared: unknown is treated as paused.
-			slog.WarnContext(ctx, "meta ad set status change is UNCONFIRMED (the platform may or may not reflect it)",
-				append(logFields, "pause_on_record", tracked && (intentRecorded || onRecord), "error", safeErrSummary(terr))...)
-			return nil, s.answerUnconfirmedAdSetWrite(ctx, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
-		}
-		if errors.Is(intentErr, errMetaAdSetClaimLost) {
-			slog.ErrorContext(ctx, "meta ad set pause not sent: its record could not be reconciled and the campaign's claim was lost",
-				append(logFields, "error", intentErr)...)
-			return nil, errAdSetClaimLost()
-		}
-		if intentErr != nil {
-			// Recording the pause failed, so the write was never sent.
-			slog.ErrorContext(ctx, "meta ad set pause not sent: recording the deliberate pause on the campaign row failed",
-				append(logFields, "error", intentErr)...)
-			if errors.Is(intentErr, domain.ErrPreconditionFailed) || errors.Is(intentErr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was modified or deleted by another request, so the ad set's pause was not sent — nothing was changed on Meta; read the campaign before retrying"}
-			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the ad set's pause could not be recorded on the campaign, so it was not sent — nothing was changed on Meta"}
-		}
-		if intentRecorded || recordUnknown {
-			// The write definitely changed nothing, so the pause it recorded (or may have
-			// recorded) is withdrawn. If that cannot be established, the record may now claim a
-			// pause over an ad set that is still active, and the answer says so instead of
-			// "nothing was changed".
-			if werr := s.withdrawMetaAdSetRecord(ctx, campaignRepo, row, curVersion, &lockToken, recordUnknown, setRec, clearRec); werr != nil {
-				slog.ErrorContext(ctx, "meta ad set pause was not applied, and withdrawing its deliberate-pause record failed; the campaign may report the ad set deliberately paused while it is active",
-					append(logFields, "error", werr, "platform_error", safeErrSummary(terr))...)
-				return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the ad set's pause was not applied on Meta, but the pause recorded on the campaign could not be withdrawn: it may be shown as deliberately paused while it is active — resume it here to clear the record"}
-			}
-		}
-		return nil, s.classifyMetaAdSetError(ctx, "toggle", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, terr)
-	}
-	switch res.Outcome {
-	case model.MetaAdSetApplied, model.MetaAdSetAlreadyInState:
-	default:
-		// An outcome the adapter did not name is not evidence of success.
-		slog.ErrorContext(ctx, "meta ad set toggle returned an unrecognised outcome; reporting it as UNCONFIRMED", logFields...)
-		return nil, s.answerUnconfirmedAdSetWrite(ctx, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
-	}
-	applied := res.Outcome == model.MetaAdSetApplied
-	switch {
-	case recordUnknown:
-		// The pause reached Meta (or was already there) but whether the record landed is
-		// unknown: settle it from a fresh read — the ad set is paused, so either answer is safe.
-		updated, perr := s.settleMetaAdSetRecord(ctx, campaignRepo, row, setRec, curVersion, &lockToken)
-		if perr != nil {
-			slog.ErrorContext(ctx, "meta ad set is paused on the platform but its deliberate-pause record could not be settled",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, adSetRecordErr(perr, applied, "paused")
-		}
-		row, curVersion = updated, updated.Version
-	case setRecord && !intentRecorded:
-		// ALREADY_IN_STATE: nothing was sent, and the pause is recorded now. (APPLIED without the
-		// hook having run would be an adapter defect; recording is still the safe answer.)
-		pctx, cancel := persistCtxFor(ctx)
-		updated, perr := s.writeMetaAdSetRecord(pctx, campaignRepo, row, setRec, curVersion, &lockToken)
-		cancel()
-		if perr != nil {
-			slog.ErrorContext(ctx, "meta ad set is paused on the platform but recording the deliberate pause failed",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, adSetRecordErr(perr, applied, "paused")
-		}
-		row, curVersion = updated, updated.Version
-	case clearRecord:
-		// A CONFIRMED resume clears the record. ReplaceCampaign's compare-and-swap at the claimed
-		// version is itself the proof that no other writer changed the row meanwhile.
-		pctx, cancel := persistCtxFor(ctx)
-		updated, perr := s.writeMetaAdSetRecord(pctx, campaignRepo, row, clearRec, curVersion, &lockToken)
-		cancel()
-		if perr != nil {
-			slog.ErrorContext(ctx, "meta ad set is active on the platform but clearing its deliberate-pause record failed",
-				append(logFields, "outcome", res.Outcome, "error", perr)...)
-			return nil, adSetRecordErr(perr, applied, "resumed")
-		}
-		row, curVersion = updated, updated.Version
-	case applied:
-		// The platform changed and the row was not written after it; prove the row did not
-		// change under the claim before handing the caller an ETag, exactly as the
-		// degraded-pause path does.
-		if _, verr := campaignRepo.VerifyClaimedVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, curVersion, lockToken); verr != nil {
-			slog.ErrorContext(ctx, "meta ad set status changed on the platform but the campaign row could not be verified at the claimed version",
-				append(logFields, "error", verr)...)
-			if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "the ad set's status was changed on Meta, but this campaign was modified or deleted by another request meanwhile; read the ad sets before retrying"}
-			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the ad set's status was changed on Meta, but verifying the campaign row failed; read the ad sets before retrying"}
-		}
+			previous = res.PreviousStatus
+			return res.Outcome, nil
+		},
+		classify: func(terr error) error {
+			return s.classifyMetaAdSetError(ctx, "toggle", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, terr)
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
 	return &briefs.MetaAdSetStatusChange{
 		CampaignID:      p.CampaignID,
 		AdSetID:         p.AdSetID,
 		RequestedStatus: p.Status,
-		Outcome:         res.Outcome,
-		PreviousStatus:  optionalString(res.PreviousStatus),
-		Etag:            optStr(briefETag(curVersion)),
+		Outcome:         outcome,
+		PreviousStatus:  optionalString(previous),
+		Etag:            optStr(briefETag(row.Version)),
 	}, nil
 }
 
@@ -617,13 +444,8 @@ func (s *BriefService) withdrawMetaAdSetRecord(ctx context.Context, repo domain.
 	return err
 }
 
-// adSetRecordErr answers a failed record write made AFTER Meta's definite outcome. applied says
-// whether Meta's status changed in this call; verb is "paused" or "resumed".
-func adSetRecordErr(err error, applied bool, verb string) error {
-	return pauseRecordErr(adSetLeverNoun, err, applied, verb)
-}
-
-// pauseRecordErr is adSetRecordErr for either lever (n names its object).
+// pauseRecordErr answers a failed record write made AFTER the platform's definite outcome. applied says
+// whether the platform's status changed in this call; verb is "paused" or "resumed".
 func pauseRecordErr(n metaLeverNoun, err error, applied bool, verb string) error {
 	what := "the " + n.one + " is already " + verb + " on " + n.platform + " (nothing was sent)"
 	if applied {
@@ -675,18 +497,13 @@ func (n metaLeverNoun) recordAdvice(verb string) string {
 	return "re-read the " + n.many + " — if deliberately_paused is false, pause the " + n.one + " here again; until it is recorded, a campaign resume would re-activate it. Re-read the campaign for a fresh ETag before retrying"
 }
 
-// answerUnconfirmedAdSetWrite answers a Meta write whose outcome is unknown: the fixed 503, with
+// answerUnconfirmedPauseWrite answers a platform write whose outcome is unknown: the fixed 503, with
 // the claim held for the cooldown. When the pause's record could not be confirmed before the
 // write (recordUnknown), it is SETTLED first: an unconfirmed pause counts as paused, so the
 // record must be on the row — otherwise a later campaign resume, finding none, would re-activate
-// an ad set Meta may well have paused. The settlement runs before the cooldown starts, so the
+// an entity the platform may well have paused. The settlement runs before the cooldown starts, so the
 // cooldown holds whichever claim it leaves (it may have re-taken it). If the record cannot be
 // confirmed either, the 503 says so.
-func (s *BriefService) answerUnconfirmedAdSetWrite(ctx context.Context, repo domain.CampaignRepository, row *model.Campaign, rec metaPauseRecord, base int64, lockToken *domain.CampaignLockToken, recordUnknown bool, releaseNow *bool, logFields []any) error {
-	return s.answerUnconfirmedPauseWrite(ctx, adSetLeverNoun, repo, row, rec, base, lockToken, recordUnknown, releaseNow, logFields)
-}
-
-// answerUnconfirmedPauseWrite is answerUnconfirmedAdSetWrite for either lever.
 func (s *BriefService) answerUnconfirmedPauseWrite(ctx context.Context, n metaLeverNoun, repo domain.CampaignRepository, row *model.Campaign, rec metaPauseRecord, base int64, lockToken *domain.CampaignLockToken, recordUnknown bool, releaseNow *bool, logFields []any) error {
 	var settleErr error
 	if recordUnknown {
@@ -706,10 +523,8 @@ func (s *BriefService) answerUnconfirmedPauseWrite(ctx context.Context, n metaLe
 	return n.errUnconfirmed()
 }
 
-// errAdSetClaimLost answers a request that lost the campaign's claim while reconciling the pause
-// record: nothing further was sent to Meta by it, but the record may or may not be on the row.
-func errAdSetClaimLost() error { return adSetLeverNoun.errClaimLost() }
-
+// errClaimLost answers a request that lost the campaign's claim while reconciling the pause record:
+// nothing further was sent to the platform by it, but the record may or may not be on the row.
 func (n metaLeverNoun) errClaimLost() error {
 	if n.noListRead {
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign's write lock was lost while recording the " + n.one + "'s pause, so nothing further was sent to " + n.platform + "; whether the pause is recorded on the campaign, and the " + n.one + "'s status, are unconfirmed — " + n.repeatAdvice()}
