@@ -47,6 +47,12 @@ func (c *fixedClock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
+func (c *fixedClock) set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = t
+}
+
 func newClock() *fixedClock {
 	return &fixedClock{t: time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)}
 }
@@ -175,6 +181,30 @@ func TestUpcoming_NilClientIsUnavailable(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnavailable)
 	_, ok := none.Match("https://events.example.org/synthetic-summit-japan/")
 	require.False(t, ok)
+}
+
+func TestUpcoming_KeepsAnEventUntilItsLastDayHasEndedEverywhere(t *testing.T) {
+	srv := newListingServer(t, sampleListing)
+	clock := newClock()
+	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(clock.now))
+
+	names := func() []string {
+		events, _, err := c.Upcoming(context.Background())
+		require.NoError(t, err)
+		out := make([]string, 0, len(events))
+		for _, e := range events {
+			out = append(out, e.Name)
+		}
+		return out
+	}
+
+	// Build & Ship Day's last day is 2027-01-20. At 11:59 UTC on the 21st that day is still
+	// running twelve hours behind UTC, so the event stays listed; a minute later it is over
+	// everywhere and goes.
+	clock.set(time.Date(2027, 1, 21, 11, 59, 0, 0, time.UTC))
+	require.Contains(t, names(), "Build & Ship Day")
+	clock.set(time.Date(2027, 1, 21, 12, 0, 0, 0, time.UTC))
+	require.NotContains(t, names(), "Build & Ship Day")
 }
 
 func TestUpcoming_DropsEventsThatHaveEndedSinceTheRead(t *testing.T) {

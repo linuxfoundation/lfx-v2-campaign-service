@@ -245,8 +245,11 @@ func (c *Catalogue) upcomingLocked() []Event {
 	return out
 }
 
-// today is the catalogue clock's date as YYYY-MM-DD, in UTC.
-func (c *Catalogue) today() string { return c.now().UTC().Format("2006-01-02") }
+// today is the date "ended" is judged against, as YYYY-MM-DD: the calendar date twelve hours
+// behind UTC, the last place on Earth still in a given day. An event's dates are local calendar
+// days with no zone, so its last day is over only once it has ended everywhere; judged in UTC,
+// an event in the Americas was dropped from the picker in the afternoon of its last day.
+func (c *Catalogue) today() string { return c.now().UTC().Add(-12 * time.Hour).Format("2006-01-02") }
 
 // endedBefore reports whether the event's last day (its end date, else its start date) is
 // before today, a YYYY-MM-DD date. An undated event has not ended.

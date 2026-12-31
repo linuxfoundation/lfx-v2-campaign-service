@@ -23,6 +23,10 @@ page address is dropped. The listing carries no brand or project, so none is exp
 ## Cache and failure
 
 - One read is served for an hour (`cacheTTL`); the site's CDN caches the listing for five.
+- `Upcoming` re-judges "ended" on every read, against the calendar date twelve hours behind UTC,
+  the last place still in a given day: an event's dates are local days with no zone, so its last
+  day is dropped only once it has ended everywhere, not at midnight UTC (which fell in the
+  afternoon of an event's last day in the Americas).
 - Concurrent callers share one read. The read belongs to the catalogue, not to the caller that
   started it: it runs detached from that caller's cancellation, bounded by `fetchTimeout`, and
   every caller, the first included, waits on the shared outcome under its own context. A caller
