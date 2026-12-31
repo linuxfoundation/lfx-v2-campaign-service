@@ -268,8 +268,8 @@ func StandingFilterIsUnion(filter json.RawMessage) bool {
 
 // CurrentRegistrantsFilter selects everyone who completed the registration event for
 // editionName. It uses the custom builder's live-verified shape (eventWith): the event_name
-// filters sit directly on the UNIFIED_EVENTS node. registeredForEvent's nested AND branch under
-// that node is refused by HubSpot's list API.
+// filters sit directly on the UNIFIED_EVENTS node, as registeredForEvent's does; an AND branch
+// nested under that node is refused by HubSpot's list API.
 //
 // The match is two CONTAINS conditions, the edition's name and its year, not an equality on
 // the whole. Registrations record co-located events under ONE event_name ("Open Source Summit

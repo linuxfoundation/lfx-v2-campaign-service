@@ -167,33 +167,15 @@ func EducationEnrolledFilter(country string) (json.RawMessage, error) {
 }
 
 // registeredForEvent is the UNIFIED_EVENTS qualifier for "has registered for this exact past
-// edition". The event name is matched INSIDE the UNIFIED_EVENTS node's filterBranches — a
-// sibling property filter would test a contact property called event_name, which does not
-// exist, and silently match nobody.
+// edition". The event name is a filter ON the UNIFIED_EVENTS node itself, the shape the custom
+// builder verified against the live list API (eventWith): a sibling property filter would test a
+// contact property called event_name, which does not exist, and silently match nobody, and an
+// AND branch nested under the node, the shape this first used, is refused by the list API.
 //
 // name is used VERBATIM and must come from snowflake.ResolvePastEventNames: a guessed or
 // remembered name matches nothing, which is indistinguishable from "no such audience exists".
 func registeredForEvent(name string) filterBranch {
-	return filterBranch{
-		FilterBranchType: "UNIFIED_EVENTS",
-		Operator:         "HAS_COMPLETED",
-		EventTypeID:      registrationEventTypeID,
-		FilterBranches: []filterBranch{{
-			FilterBranchType: "AND",
-			FilterBranches:   []filterBranch{},
-			Filters: []filter{{
-				FilterType: "PROPERTY",
-				Property:   "event_name",
-				Operation: operation{
-					Operator:                     "IS_EQUAL_TO",
-					IncludeObjectsWithNoValueSet: false,
-					Values:                       []string{name},
-					OperationType:                "MULTISTRING",
-				},
-			}},
-		}},
-		Filters: []filter{},
-	}
+	return eventWith(registrationEventTypeID, valueFilterOp("event_name", "IS_EQUAL_TO", []string{name}, "MULTISTRING"))
 }
 
 // EventRegisteredFilter builds group 5: contacts in `country` who registered for any of the

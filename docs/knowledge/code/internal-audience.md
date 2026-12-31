@@ -32,8 +32,11 @@ plausible-looking wrong audience is worse than an absent one: it sends real emai
 None of these fail loudly. HubSpot accepts the request and builds a list matching nobody, which
 is indistinguishable from a correct empty audience:
 
-- **Event names are matched INSIDE the `UNIFIED_EVENTS` node**, not as sibling property filters.
-  A sibling filter tests a *contact* property named `event_name`, which does not exist.
+- **Event names are matched ON the `UNIFIED_EVENTS` node**, as filters of the node itself, not as
+  sibling property filters and not in a branch nested under the node. A sibling filter tests a
+  *contact* property named `event_name`, which does not exist; a nested branch is refused by the
+  list API. `registeredForEvent` (groups 5 and 7) and `CurrentRegistrantsFilter` share the shape
+  the custom builder verified live (`eventWith`).
 - **`eventTypeId` values are portal-wide constants** (`6-58204655` education, `6-48984571`
   registration). The runbook is explicit that looking them up per event returns per-event ids
   that match nothing.

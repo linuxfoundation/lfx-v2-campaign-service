@@ -65,11 +65,13 @@ func TestEducationEnrolledFilter_MatchesRunbookShape(t *testing.T) {
 	}
 }
 
-// TestEventRegisteredFilter_NestsNameInsideUnifiedEvents pins the correction that matters most
-// in group 5: the event name is matched INSIDE the UNIFIED_EVENTS node, not as a sibling
-// property filter. A sibling filter would test a CONTACT property named event_name — which
-// does not exist — so HubSpot would build a list matching nobody without erroring.
-func TestEventRegisteredFilter_NestsNameInsideUnifiedEvents(t *testing.T) {
+// TestEventRegisteredFilter_PutsNameOnTheUnifiedEventsNode pins the correction that matters most
+// in group 5: the event name is matched ON the UNIFIED_EVENTS node, the shape the custom builder
+// verified against the live list API (eventWith). A sibling property filter would test a CONTACT
+// property named event_name — which does not exist — so HubSpot would build a list matching
+// nobody without erroring; an AND branch nested under the node, the shape this filter first
+// used, is refused by the list API outright.
+func TestEventRegisteredFilter_PutsNameOnTheUnifiedEventsNode(t *testing.T) {
 	raw, err := EventRegisteredFilter("Korea", []string{"KubeCon + CloudNativeCon Korea 2025"})
 	require.NoError(t, err)
 	root := decode(t, raw)
@@ -86,19 +88,20 @@ func TestEventRegisteredFilter_NestsNameInsideUnifiedEvents(t *testing.T) {
 
 	ue := andBranches[0].(map[string]any)["filterBranches"].([]any)[0].(map[string]any)
 	assert.Equal(t, "UNIFIED_EVENTS", ue["filterBranchType"])
+	assert.Equal(t, "HAS_COMPLETED", ue["operator"])
 	assert.Equal(t, registrationEventTypeID, ue["eventTypeId"])
 
-	// The name lives one level deeper, inside the UNIFIED_EVENTS node.
-	nameBranch := ue["filterBranches"].([]any)
-	require.Len(t, nameBranch, 1, "the event-name filter must be INSIDE the UNIFIED_EVENTS node")
-	nf := nameBranch[0].(map[string]any)["filters"].([]any)[0].(map[string]any)
+	// The name is a filter of the UNIFIED_EVENTS node itself, with nothing nested under it.
+	assert.Empty(t, ue["filterBranches"], "a branch nested under the UNIFIED_EVENTS node is refused by HubSpot")
+	filters := ue["filters"].([]any)
+	require.Len(t, filters, 1, "the event-name filter must sit ON the UNIFIED_EVENTS node")
+	nf := filters[0].(map[string]any)
+	assert.Equal(t, "PROPERTY", nf["filterType"])
 	assert.Equal(t, "event_name", nf["property"])
 	op := nf["operation"].(map[string]any)
 	assert.Equal(t, "IS_EQUAL_TO", op["operator"], "an exact match; CONTAINS would pull in unrelated editions")
+	assert.Equal(t, "MULTISTRING", op["operationType"])
 	assert.Equal(t, []any{"KubeCon + CloudNativeCon Korea 2025"}, op["values"])
-
-	// The UNIFIED_EVENTS node itself carries no direct filters — they are all nested.
-	assert.Empty(t, ue["filters"])
 }
 
 // TestEventRegisteredFilter_OneBranchPerEdition pins that multiple past editions each get their
