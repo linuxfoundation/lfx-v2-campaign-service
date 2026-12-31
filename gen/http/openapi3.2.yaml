@@ -27073,7 +27073,8 @@ paths:
                                 error: Minima possimus sit.
                                 job_id: Quos et repellat debitis.
                                 result:
-                                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                                    - ab_test_variant_id: Fuga eveniet.
+                                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                                       campaign_row_id: Qui eum aut.
                                       error: Eaque omnis quo fugit eum.
                                       funnel_stage: top
@@ -27131,7 +27132,8 @@ paths:
                                         - Ducimus aut laudantium.
                                         - Et consequatur blanditiis eaque.
                                         - A sint dolorum consequatur at et.
-                                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                                    - ab_test_variant_id: Fuga eveniet.
+                                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                                       campaign_row_id: Qui eum aut.
                                       error: Eaque omnis quo fugit eum.
                                       funnel_stage: top
@@ -27189,7 +27191,8 @@ paths:
                                         - Ducimus aut laudantium.
                                         - Et consequatur blanditiis eaque.
                                         - A sint dolorum consequatur at et.
-                                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                                    - ab_test_variant_id: Fuga eveniet.
+                                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                                       campaign_row_id: Qui eum aut.
                                       error: Eaque omnis quo fugit eum.
                                       funnel_stage: top
@@ -45913,7 +45916,8 @@ components:
                         $ref: '#/components/schemas/PlatformResult'
                     description: Per-platform results, written once when the job reaches a terminal state
                     example:
-                        - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                        - ab_test_variant_id: Fuga eveniet.
+                          campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                           campaign_row_id: Qui eum aut.
                           error: Eaque omnis quo fugit eum.
                           funnel_stage: top
@@ -45971,7 +45975,8 @@ components:
                             - Ducimus aut laudantium.
                             - Et consequatur blanditiis eaque.
                             - A sint dolorum consequatur at et.
-                        - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                        - ab_test_variant_id: Fuga eveniet.
+                          campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                           campaign_row_id: Qui eum aut.
                           error: Eaque omnis quo fugit eum.
                           funnel_stage: top
@@ -46029,7 +46034,8 @@ components:
                             - Ducimus aut laudantium.
                             - Et consequatur blanditiis eaque.
                             - A sint dolorum consequatur at et.
-                        - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                        - ab_test_variant_id: Fuga eveniet.
+                          campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                           campaign_row_id: Qui eum aut.
                           error: Eaque omnis quo fugit eum.
                           funnel_stage: top
@@ -46101,7 +46107,8 @@ components:
                 error: Minima possimus sit.
                 job_id: Quos et repellat debitis.
                 result:
-                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                    - ab_test_variant_id: Fuga eveniet.
+                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                       campaign_row_id: Qui eum aut.
                       error: Eaque omnis quo fugit eum.
                       funnel_stage: top
@@ -46159,7 +46166,8 @@ components:
                         - Ducimus aut laudantium.
                         - Et consequatur blanditiis eaque.
                         - A sint dolorum consequatur at et.
-                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                    - ab_test_variant_id: Fuga eveniet.
+                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                       campaign_row_id: Qui eum aut.
                       error: Eaque omnis quo fugit eum.
                       funnel_stage: top
@@ -46217,7 +46225,8 @@ components:
                         - Ducimus aut laudantium.
                         - Et consequatur blanditiis eaque.
                         - A sint dolorum consequatur at et.
-                    - campaign_id: Expedita id soluta minus quaerat ullam voluptas.
+                    - ab_test_variant_id: Fuga eveniet.
+                      campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                       campaign_row_id: Qui eum aut.
                       error: Eaque omnis quo fugit eum.
                       funnel_stage: top
@@ -53235,6 +53244,10 @@ components:
         PlatformResult:
             type: object
             properties:
+                ab_test_variant_id:
+                    type: string
+                    description: HubSpot id of the A/B test's variant B. Present only for the email (HubSpot) channel, when the brief asked for an A/B test and the dispatch created the variant beside the draft. Absent when no test was asked for, and when the variant could not be created or confirmed, which a warning then reports.
+                    example: Fuga eveniet.
                 campaign_id:
                     type: string
                     description: Upstream platform campaign id. Present when ok; also set on a failure whenever the upstream campaign is known to exist — a later setup step failed after the campaign was created (e.g. a Google Ads `campaign_created_setup_incomplete`), or recording it failed — so the operator can find the campaign to verify or clean up. Absent when the failure created no campaign or its id was never captured.
@@ -53352,6 +53365,7 @@ components:
                         - A sint dolorum consequatur at et.
                     maxItems: 10
             example:
+                ab_test_variant_id: Fuga eveniet.
                 campaign_id: Expedita id soluta minus quaerat ullam voluptas.
                 campaign_row_id: Qui eum aut.
                 error: Eaque omnis quo fugit eum.

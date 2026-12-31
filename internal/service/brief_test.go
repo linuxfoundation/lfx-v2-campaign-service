@@ -1221,6 +1221,67 @@ func TestBriefService_GetJob_HubspotURL(t *testing.T) {
 	}
 }
 
+// TestBriefService_GetJob_ABTestVariantID guards the ab_test_variant_id seam the same way: a
+// stored hubspot result's variant id decodes into PlatformResult.AbTestVariantID as a non-nil
+// pointer, and a result that stored none leaves it nil.
+func TestBriefService_GetJob_ABTestVariantID(t *testing.T) {
+	resultJSON, err := json.Marshal([]platformResult{
+		{Platform: "hubspot", OK: true, CampaignID: "999", ABTestVariantID: "1000"},
+		{Platform: "google-ads", OK: true, CampaignID: "pc-1"},
+	})
+	if err != nil {
+		t.Fatalf("marshal platformResult fixture: %v", err)
+	}
+	s := getJobTestService(&model.CampaignJob{
+		ID: "j1", BriefID: "b1", Status: model.JobSucceeded,
+		Result: resultJSON,
+	})
+	resp, err := s.GetJob(context.Background(), &briefs.GetJobPayload{ProjectID: "cncf", JobID: "j1"})
+	if err != nil {
+		t.Fatalf("GetJob: %v", err)
+	}
+
+	var hs, ga *briefs.PlatformResult
+	for _, r := range resp.Result {
+		switch r.Platform {
+		case "hubspot":
+			hs = r
+		case "google-ads":
+			ga = r
+		}
+	}
+	if hs == nil {
+		t.Fatal("hubspot result missing")
+	}
+	if hs.AbTestVariantID == nil || *hs.AbTestVariantID != "1000" {
+		t.Errorf("hubspot result AbTestVariantID = %v, want a pointer to the stored ab_test_variant_id", hs.AbTestVariantID)
+	}
+	if ga == nil {
+		t.Fatal("google-ads result missing")
+	}
+	if ga.AbTestVariantID != nil {
+		t.Errorf("google-ads result AbTestVariantID = %q, want nil (none was stored for this platform)", *ga.AbTestVariantID)
+	}
+}
+
+// TestABTestVariantIDFromResult pins the probe of the dispatch's Result blob: only a present
+// abTestVariant object with an id yields one, and a blob that is empty, malformed or without
+// the key yields "", so a draft staged without a test never reports a variant.
+func TestABTestVariantIDFromResult(t *testing.T) {
+	cases := []struct{ blob, want string }{
+		{``, ``},
+		{`{"id":"999","hubspotUrl":"https://app.hubspot.com/email/8112310/edit/999/settings"}`, ``},
+		{`{"id":"999","abTestVariant":{"id":"1000","name":"Issue (Variation B)"}}`, `1000`},
+		{`{"id":"999","abTestVariant":null}`, ``},
+		{`not json`, ``},
+	}
+	for _, tc := range cases {
+		if got := abTestVariantIDFromResult(json.RawMessage(tc.blob)); got != tc.want {
+			t.Errorf("abTestVariantIDFromResult(%s) = %q, want %q", tc.blob, got, tc.want)
+		}
+	}
+}
+
 // TestBriefService_GetJob_Warnings guards the last hop of the warnings seam: a stored
 // per-platform result's warnings decode into PlatformResult.Warnings, and a platform that stored
 // none leaves it nil. Built from the real platformResult so a rename of its warnings tag breaks

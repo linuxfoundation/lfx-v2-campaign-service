@@ -19276,6 +19276,7 @@ func marshalLfxv2campaignservicebriefsPlatformResultToPlatformResultResponseBody
 		CampaignID:         v.CampaignID,
 		Error:              v.Error,
 		HubspotURL:         v.HubspotURL,
+		AbTestVariantID:    v.AbTestVariantID,
 		ReconcileTruncated: v.ReconcileTruncated,
 		CampaignRowID:      v.CampaignRowID,
 		SlotVersion:        v.SlotVersion,

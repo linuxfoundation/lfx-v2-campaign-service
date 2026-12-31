@@ -12760,6 +12760,11 @@ type PlatformResultResponseBody struct {
 	// the email (HubSpot) channel, and only once the portal that created it is
 	// known.
 	HubspotURL *string `form:"hubspot_url,omitempty" json:"hubspot_url,omitempty" xml:"hubspot_url,omitempty"`
+	// HubSpot id of the A/B test's variant B. Present only for the email (HubSpot)
+	// channel, when the brief asked for an A/B test and the dispatch created the
+	// variant beside the draft. Absent when no test was asked for, and when the
+	// variant could not be created or confirmed, which a warning then reports.
+	AbTestVariantID *string `form:"ab_test_variant_id,omitempty" json:"ab_test_variant_id,omitempty" xml:"ab_test_variant_id,omitempty"`
 	// Warnings about a successful create, in operator-readable sentences. For the
 	// email channel this reports a requested hero image that could not be added;
 	// the draft exists, and its banner needs checking in the HubSpot editor (it

@@ -1167,6 +1167,11 @@ Each outcome below is distinguished deliberately, because collapsing them misdir
   `hubspot.Email.AppURL` — tagged `json:"-"` on the embedded type — under a real JSON key so it
   survives the round trip). Every other platform's `Result` blob has no `hubspotUrl` key, so
   `hubspotURLFromResult` decodes to `""` for them and the field is omitted from the response.
+  `ABTestVariantID` (`ab_test_variant_id`) is read the same way by `abTestVariantIDFromResult`,
+  from the `abTestVariant.id` the email dispatch stashed when it created variant B of an A/B
+  test; `""`, and omitted, when no test was asked for or the variant was not created or
+  confirmed, which the dispatch reports as a warning instead. LFX One shows the operator which
+  of the two it was after staging.
   `validatedLoginCustomerID` in `internal/dispatch/googleads.go` tags the dashed `login_customer_id`,
   and it is now called by all three readers (toggle resolver, discovery resolver, and create dispatcher).
   Neither the cause NOR its text leaves the dispatch layer — not in the response and not in

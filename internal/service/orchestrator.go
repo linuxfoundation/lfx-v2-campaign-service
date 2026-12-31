@@ -1651,6 +1651,11 @@ type platformResult struct {
 	// campaign's own persisted Result blob (see hubspotURLFromResult) — nothing
 	// upstream of the campaign row carries it.
 	HubspotURL string `json:"hubspot_url,omitempty"`
+	// ABTestVariantID is the HubSpot id of the A/B test's variant B, set only for the email
+	// channel when the dispatch created one beside the draft (abTestVariantIDFromResult). Empty
+	// when no test was asked for, and when the variant was not created or confirmed, which the
+	// dispatch reports as a warning.
+	ABTestVariantID string `json:"ab_test_variant_id,omitempty"`
 	// Warnings lists operator warnings of a SUCCESSFUL dispatch: for the email channel, a hero
 	// image that could not be re-hosted; for Google Ads, a Display or Demand Gen campaign with no
 	// location targeting, or a Display one bidding toward the shared account's conversion goals
@@ -1682,6 +1687,24 @@ func hubspotURLFromResult(result json.RawMessage) string {
 		return ""
 	}
 	return probe.HubspotURL
+}
+
+// abTestVariantIDFromResult reads the id of variant B that a HubSpot dispatch stashed in the
+// campaign's persisted Result blob under abTestVariant (campaignFromHubSpot): "" when the blob
+// has none, because no A/B test was asked for or the variant was not created.
+func abTestVariantIDFromResult(result json.RawMessage) string {
+	if len(result) == 0 {
+		return ""
+	}
+	var probe struct {
+		ABTestVariant *struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(result, &probe); err != nil || probe.ABTestVariant == nil {
+		return ""
+	}
+	return probe.ABTestVariant.ID
 }
 
 // reusedCampaignFacts is what a platform reported about a campaign it found by name and reused
@@ -2864,6 +2887,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	res.OK = true
 	res.CampaignID = campaign.PlatformCampaignID
 	res.HubspotURL = hubspotURLFromResult(campaign.Result)
+	res.ABTestVariantID = abTestVariantIDFromResult(campaign.Result)
 	res.Warnings = platformWarningsFromResult(campaign.Result)
 	// The platform may have found a campaign of this name and kept it rather than create one (#722,
 	// LinkedIn): this request did not create it, so the result says reused, as the row reuse does,
@@ -3193,6 +3217,7 @@ func reuseResult(res *platformResult, c *model.Campaign) {
 	res.Reused = true
 	res.CampaignID = c.PlatformCampaignID
 	res.HubspotURL = hubspotURLFromResult(c.Result)
+	res.ABTestVariantID = abTestVariantIDFromResult(c.Result)
 	res.Warnings = platformWarningsFromResult(c.Result)
 	// A row whose own dispatch found the platform campaign by name (#722) still describes this
 	// service's record, not that older campaign, so a repeat create keeps returning the facts the
