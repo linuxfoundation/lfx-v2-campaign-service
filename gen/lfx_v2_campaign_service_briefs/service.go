@@ -1059,9 +1059,9 @@ type Service interface {
 	// written to the row. Requires global_marketing_ops on the project (403
 	// otherwise, 503 when the role cannot be checked) on every row except a Reddit
 	// one, checked after the row is loaded and before any platform is read.
-	// LinkedIn and Reddit only: a campaign on any other platform is refused with
-	// 400. The location clause becomes geo_targets and location_facet; every other
-	// include clause, in LinkedIn's order, becomes targeting.include (an
+	// LinkedIn, Reddit and Meta only: a campaign on any other platform is refused
+	// with 400. The location clause becomes geo_targets and location_facet; every
+	// other include clause, in LinkedIn's order, becomes targeting.include (an
 	// interfaceLocales clause included, and its values listed in
 	// interface_locales); exclude.or becomes targeting.exclude, without the staff
 	// employer_exclusions the row recorded, which every update merges back.
@@ -1105,7 +1105,24 @@ type Service interface {
 	// or credentials cannot be decrypted. 503 when Reddit could not be read. A
 	// campaign whose status is anything but exactly ACTIVE or PAUSED (ARCHIVED,
 	// DELETED, omitted, blank or unrecognised) is answered with every member not
-	// editable.
+	// editable. META (#1248): a Meta row answers meta_targeting instead: for each
+	// ad set the create recorded, the members update-campaign-targeting's
+	// meta_targeting writes, as Meta holds them, with Meta's names, and
+	// not_editable_reasons for each member that update would refuse to change
+	// (narrowed detailed targeting, postal codes, a radius or excluded places when
+	// it is a location, a phone call campaign's locations, what a special ad
+	// category does not allow, a member whose create flag is off, or an ad set or
+	// campaign deleted or archived or with no reported status). editable is true
+	// when at least one member can be changed. Behind
+	// META_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off,
+	// before Meta is contacted. 409: not provisioned; the row records no ad
+	// account or no ad set (adopted), or an id that cannot address a Meta request;
+	// another ad account than the connection's; no ad account selected or the
+	// connection not usable; an ad set reported under another campaign, or with a
+	// targeting that cannot be read. 404 when the project has no Meta connection.
+	// 500 as for Reddit. 503 when Meta could not be read, a campaign Meta says
+	// does not exist included, since it cannot tell a deleted one from one it may
+	// not show.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20; #903, Reddit; #925, Google Ads; #979, Meta), then record it
@@ -7375,7 +7392,7 @@ type LinkedinCampaignTargeting struct {
 	// Campaign UUID
 	CampaignID string
 	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
-	// Reddit campaign id the row records.
+	// Reddit or Meta campaign id the row records.
 	PlatformCampaignID string
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version int64
@@ -7403,8 +7420,8 @@ type LinkedinCampaignTargeting struct {
 	EmployerExclusions []string
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it. On a Reddit row:
-	// whether at least one reddit_targeting member is editable.
+	// and campaign state, and the targeting rules all allow it. On a Reddit or
+	// Meta row: whether at least one member can be changed.
 	Editable bool
 	// Why it would not, when editable is false.
 	NotEditableReason *string
@@ -7414,6 +7431,10 @@ type LinkedinCampaignTargeting struct {
 	// interface_locales, campaign_locale or employer_exclusions; absent on a
 	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
 	RedditTargeting *RedditTargetingRead
+	// META ONLY (#1248): the audience of each ad set this service created for the
+	// campaign, in update-campaign-targeting's meta_targeting members. Present on
+	// a Meta row, which carries none of the LinkedIn or Reddit members.
+	MetaTargeting *MetaTargetingRead
 }
 
 // LinkedinCreativeAdd is the result type of the lfx-v2-campaign-service-briefs
@@ -7889,6 +7910,47 @@ type MetaAdSetStatusChange struct {
 	Etag *string
 }
 
+type MetaAdSetTargetingRead struct {
+	// The ad set: send it as meta_targeting.ad_set_id when the campaign has
+	// several.
+	AdSetID string
+	// The name the create gave one of several ad sets. Absent for a campaign's
+	// only one.
+	Name *string
+	// Lowest age targeted; 18 when Meta reports none.
+	AgeMin int
+	// Highest age targeted; 65, meaning 65 and over, when Meta reports none.
+	AgeMax int
+	// Genders targeted: male or female. Empty is everyone.
+	Genders []string
+	// Custom audiences included.
+	CustomAudiences []*MetaTargetingRef
+	// Custom audiences excluded.
+	ExcludedCustomAudiences []*MetaTargetingRef
+	// Whether Advantage+ audience is on. Absent when the ad set does not say.
+	AdvantageAudience *bool
+	// Meta language keys. Empty is every language.
+	Locales []int
+	// Interests. When not_editable_reasons says the detailed targeting is
+	// narrowed, the interests of every group together.
+	Interests []*MetaTargetingRef
+	// Behaviors, as for interests.
+	Behaviors []*MetaTargetingRef
+	// Work positions, as for interests.
+	WorkPositions []*MetaTargetingRef
+	// Countries targeted, ISO 3166-1 alpha-2.
+	Countries []string
+	// Regions targeted.
+	Regions []*MetaTargetingRef
+	// Cities targeted. A radius around one is not reported.
+	Cities []*MetaTargetingRef
+	// For each member update-campaign-targeting would refuse to change whatever
+	// its new value, keyed by its name, why. A member Meta reports in an unknown
+	// shape is listed here and left empty above. Absent when every member can be
+	// changed.
+	NotEditableReasons map[string]string
+}
+
 // MetaAdSets is the result type of the lfx-v2-campaign-service-briefs service
 // list-meta-ad-sets method.
 type MetaAdSets struct {
@@ -8104,6 +8166,19 @@ type MetaRules struct {
 	// The rules limited to this campaign, in Meta's order. Empty when there is
 	// none.
 	Rules []*MetaRule
+}
+
+type MetaTargetingRead struct {
+	// The ad sets this service created for the campaign, in create order: one, or
+	// up to 5.
+	AdSets []*MetaAdSetTargetingRead
+}
+
+type MetaTargetingRef struct {
+	// The id (for a region or city, the key) update-campaign-targeting takes.
+	ID string
+	// Meta's name for it. Absent when Meta reports none.
+	Name *string
 }
 
 type MetaTargetingUpdate struct {

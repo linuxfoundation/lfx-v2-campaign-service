@@ -671,12 +671,52 @@ var RedditTargetingRead = Type("reddit-targeting-read", func() {
 		"communities_editable", "interests_editable", "geolocations_editable", "excluded_geolocations_editable")
 })
 
+// MetaTargetingRef is one id a Meta targeting names, with Meta's name for it (#1248).
+var MetaTargetingRef = Type("meta-targeting-ref", func() {
+	Attribute("id", String, "The id (for a region or city, the key) update-campaign-targeting takes.", func() { Example("6003107902433") })
+	Attribute("name", String, "Meta's name for it. Absent when Meta reports none.", func() { Example("Kubernetes") })
+	Required("id")
+})
+
+// MetaAdSetTargetingRead is one ad set of get-campaign-targeting's meta_targeting (#1248): the members
+// update-campaign-targeting's meta_targeting writes, as Meta holds them. No request bounds, because an
+// edit in Ads Manager may have put a list outside them.
+var MetaAdSetTargetingRead = Type("meta-ad-set-targeting-read", func() {
+	Attribute("ad_set_id", String, "The ad set: send it as meta_targeting.ad_set_id when the campaign has several.", func() { Example("120210000000000888") })
+	Attribute("name", String, "The name the create gave one of several ad sets. Absent for a campaign's only one.", func() { Example("Europe") })
+	Attribute("age_min", Int, "Lowest age targeted; 18 when Meta reports none.", func() { Example(25) })
+	Attribute("age_max", Int, "Highest age targeted; 65, meaning 65 and over, when Meta reports none.", func() { Example(65) })
+	Attribute("genders", ArrayOf(String), "Genders targeted: male or female. Empty is everyone.", func() { Example([]string{"female"}) })
+	Attribute("custom_audiences", ArrayOf(MetaTargetingRef), "Custom audiences included.")
+	Attribute("excluded_custom_audiences", ArrayOf(MetaTargetingRef), "Custom audiences excluded.")
+	Attribute("advantage_audience", Boolean, "Whether Advantage+ audience is on. Absent when the ad set does not say.")
+	Attribute("locales", ArrayOf(Int), "Meta language keys. Empty is every language.", func() { Example([]int{6}) })
+	Attribute("interests", ArrayOf(MetaTargetingRef), "Interests. When not_editable_reasons says the detailed targeting is narrowed, the interests of every group together.")
+	Attribute("behaviors", ArrayOf(MetaTargetingRef), "Behaviors, as for interests.")
+	Attribute("work_positions", ArrayOf(MetaTargetingRef), "Work positions, as for interests.")
+	Attribute("countries", ArrayOf(String), "Countries targeted, ISO 3166-1 alpha-2.", func() { Example([]string{"US", "CA"}) })
+	Attribute("regions", ArrayOf(MetaTargetingRef), "Regions targeted.")
+	Attribute("cities", ArrayOf(MetaTargetingRef), "Cities targeted. A radius around one is not reported.")
+	Attribute("not_editable_reasons", MapOf(String, String), "For each member update-campaign-targeting would refuse to change whatever its new value, keyed by its name, why. A member Meta reports in an unknown shape is listed here and left empty above. Absent when every member can be changed.", func() {
+		Example(map[string]string{"cities": "meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not \"true\")"})
+	})
+	Required("ad_set_id", "age_min", "age_max", "genders", "custom_audiences", "excluded_custom_audiences", "locales", "interests", "behaviors",
+		"work_positions", "countries", "regions", "cities")
+})
+
+// MetaTargetingRead is get-campaign-targeting's meta_targeting (#1248).
+var MetaTargetingRead = Type("meta-targeting-read", func() {
+	Attribute("ad_sets", ArrayOf(MetaAdSetTargetingRead), "The ad sets this service created for the campaign, in create order: one, or up to 5.")
+	Required("ad_sets")
+})
+
 // LinkedInCampaignTargeting is get-campaign-targeting's result (#851). The type keeps its name;
-// a Reddit row (#912) fills reddit_targeting instead of the LinkedIn members, which is why those
+// a Reddit row (#912) fills reddit_targeting, and a Meta row (#1248) meta_targeting, instead of the
+// LinkedIn members, which is why those
 // are optional (every LinkedIn readback still carries them).
 var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
-	Attribute("platform_campaign_id", String, "The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit campaign id the row records.", func() { Example("777") })
+	Attribute("platform_campaign_id", String, "The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit or Meta campaign id the row records.", func() { Example("777") })
 	Attribute("version", Int64, "The campaign row's version: send it as If-Match on update-campaign-targeting.", func() { Example(3) })
 	Attribute("etag", String, "ETag header value (mirrors version)")
 	Attribute("geo_targets", ArrayOf(String), "The location clause's urn:li:geo:<id> URNs, in LinkedIn's order: update-campaign-targeting's geo_targets.", func() {
@@ -694,8 +734,9 @@ var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
 	Attribute("employer_exclusions", ArrayOf(String), "The staff employer exclusions the create recorded. Every update merges them into exclude.employers, so they are reported here and left out of targeting.exclude. Absent when the row records none (an update then answers 409).", func() {
 		Example([]string{"urn:li:organization:208777"})
 	})
-	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit row: whether at least one reddit_targeting member is editable.")
+	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit or Meta row: whether at least one member can be changed.")
 	Attribute("not_editable_reason", String, "Why it would not, when editable is false.")
 	Attribute("reddit_targeting", RedditTargetingRead, "REDDIT ONLY (#912): the Reddit campaign's audience members in update-campaign-targeting's reddit_targeting shape. Present on a Reddit row, which carries none of geo_targets, location_facet, targeting, interface_locales, campaign_locale or employer_exclusions; absent on a LinkedIn row, which always carries geo_targets, location_facet and targeting.")
+	Attribute("meta_targeting", MetaTargetingRead, "META ONLY (#1248): the audience of each ad set this service created for the campaign, in update-campaign-targeting's meta_targeting members. Present on a Meta row, which carries none of the LinkedIn or Reddit members.")
 	Required("campaign_id", "platform_campaign_id", "version", "editable")
 })

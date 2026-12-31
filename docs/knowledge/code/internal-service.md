@@ -3081,6 +3081,8 @@ global_marketing_ops check, because `UpdateCampaignTargeting` applies none to `r
 checks are over LinkedIn's `targeting` and Meta's custom audience lists).
 `geo_targets`, `location_facet` and `targeting` are optional in the schema since then, and a LinkedIn
 response is byte-identical (`TestGetCampaignTargeting_LinkedInResponseBytesUnchanged`).
+Since #1248 a readback with `Meta` set renders through `metaTargetingReadbackResult` (`meta_targeting`, one entry per
+ad set). A Meta row keeps the `global_marketing_ops` check, because its targeting names custom audiences.
 `targetingReadError` maps an adapter refusal carrying `TargetingRejectedReason` to 400 and
 `TargetingUnwritableReason` to 409 in the adapter's words, and a Reddit read failure to a 503 naming
 Reddit; LinkedIn's arms are unchanged.

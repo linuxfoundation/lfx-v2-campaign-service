@@ -14923,7 +14923,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-campaign-targeting lfx-v2-campaign-service-briefs
-            description: 'READ a LinkedIn campaign''s CURRENT audience targeting from LinkedIn (#851), in update-campaign-targeting''s request shape, so an editor opens on what LinkedIn serves and sends it back with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) on every row except a Reddit one, checked after the row is loaded and before any platform is read. LinkedIn and Reddit only: a campaign on any other platform is refused with 400. The location clause becomes geo_targets and location_facet; every other include clause, in LinkedIn''s order, becomes targeting.include (an interfaceLocales clause included, and its values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff employer_exclusions the row recorded, which every update merges back. `editable` says whether the update would accept the result sent back unchanged; when false, not_editable_reason says why (the update''s deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting the campaign terminal, an upstream location facet other than the one an update would send, or a facet or combination the update''s rules refuse). **409** when the campaign is not provisioned, does not record its ad account, belongs to another ad account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent (not the and/or nesting, no location clause or more than one, a location facet beside another facet). **404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read. REDDIT (#912): a Reddit row answers reddit_targeting instead of geo_targets, location_facet and targeting (everything above this sentence is LinkedIn''s): the communities, interests, geolocations and excluded_geolocations update-campaign-targeting''s reddit_targeting writes, in the form it accepts, read with one GET /ad_groups/{id} per ad group the create recorded (and one GET of the campaign). communities and interests come from the subreddit ad group of a split create, or the single ad group; geolocations and excluded_geolocations from every recorded ad group, as their union, with geolocations_differ and excluded_geolocations_differ true when the ad groups disagree. Each member''s *_editable says whether the update would accept it sent back unchanged (not_editable_reasons says why not); editable is true when at least one is. Nothing is written. No global_marketing_ops check: update-campaign-targeting applies none to reddit_targeting. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update''s gate: 400 while it is off, before Reddit is read. 409: the campaign has no platform campaign id yet (not provisioned); the row does not record the ad account it was created under, records no ad group (adopted) or a campaign or ad group id that cannot address a Reddit request; another ad account than the connection''s; an ad group gone, reported under another campaign or account, or with a targeting that cannot be read; the connection has no ad account selected or is not usable. 404 when Reddit holds no such campaign, or the project has no Reddit connection. 500 when the LF system connection is missing or unusable or credentials cannot be decrypted. 503 when Reddit could not be read. A campaign whose status is anything but exactly ACTIVE or PAUSED (ARCHIVED, DELETED, omitted, blank or unrecognised) is answered with every member not editable.'
+            description: 'READ a LinkedIn campaign''s CURRENT audience targeting from LinkedIn (#851), in update-campaign-targeting''s request shape, so an editor opens on what LinkedIn serves and sends it back with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) on every row except a Reddit one, checked after the row is loaded and before any platform is read. LinkedIn, Reddit and Meta only: a campaign on any other platform is refused with 400. The location clause becomes geo_targets and location_facet; every other include clause, in LinkedIn''s order, becomes targeting.include (an interfaceLocales clause included, and its values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff employer_exclusions the row recorded, which every update merges back. `editable` says whether the update would accept the result sent back unchanged; when false, not_editable_reason says why (the update''s deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting the campaign terminal, an upstream location facet other than the one an update would send, or a facet or combination the update''s rules refuse). **409** when the campaign is not provisioned, does not record its ad account, belongs to another ad account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent (not the and/or nesting, no location clause or more than one, a location facet beside another facet). **404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read. REDDIT (#912): a Reddit row answers reddit_targeting instead of geo_targets, location_facet and targeting (everything above this sentence is LinkedIn''s): the communities, interests, geolocations and excluded_geolocations update-campaign-targeting''s reddit_targeting writes, in the form it accepts, read with one GET /ad_groups/{id} per ad group the create recorded (and one GET of the campaign). communities and interests come from the subreddit ad group of a split create, or the single ad group; geolocations and excluded_geolocations from every recorded ad group, as their union, with geolocations_differ and excluded_geolocations_differ true when the ad groups disagree. Each member''s *_editable says whether the update would accept it sent back unchanged (not_editable_reasons says why not); editable is true when at least one is. Nothing is written. No global_marketing_ops check: update-campaign-targeting applies none to reddit_targeting. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update''s gate: 400 while it is off, before Reddit is read. 409: the campaign has no platform campaign id yet (not provisioned); the row does not record the ad account it was created under, records no ad group (adopted) or a campaign or ad group id that cannot address a Reddit request; another ad account than the connection''s; an ad group gone, reported under another campaign or account, or with a targeting that cannot be read; the connection has no ad account selected or is not usable. 404 when Reddit holds no such campaign, or the project has no Reddit connection. 500 when the LF system connection is missing or unusable or credentials cannot be decrypted. 503 when Reddit could not be read. A campaign whose status is anything but exactly ACTIVE or PAUSED (ARCHIVED, DELETED, omitted, blank or unrecognised) is answered with every member not editable. META (#1248): a Meta row answers meta_targeting instead: for each ad set the create recorded, the members update-campaign-targeting''s meta_targeting writes, as Meta holds them, with Meta''s names, and not_editable_reasons for each member that update would refuse to change (narrowed detailed targeting, postal codes, a radius or excluded places when it is a location, a phone call campaign''s locations, what a special ad category does not allow, a member whose create flag is off, or an ad set or campaign deleted or archived or with no reported status). editable is true when at least one member can be changed. Behind META_TARGETING_UPDATE_ENABLED, the update''s gate: 400 while it is off, before Meta is contacted. 409: not provisioned; the row records no ad account or no ad set (adopted), or an id that cannot address a Meta request; another ad account than the connection''s; no ad account selected or the connection not usable; an ad set reported under another campaign, or with a targeting that cannot be read. 404 when the project has no Meta connection. 500 as for Reddit. 503 when Meta could not be read, a campaign Meta says does not exist included, since it cannot tell a deleted one from one it may not show.'
             operationId: lfx-v2-campaign-service-briefs#get-campaign-targeting
             parameters:
                 - name: project_id
@@ -14983,6 +14983,126 @@ paths:
                                 interface_locales:
                                     - urn:li:locale:en_US
                                 location_facet: locations
+                                meta_targeting:
+                                    ad_sets:
+                                        - ad_set_id: "120210000000000888"
+                                          advantage_audience: true
+                                          age_max: 65
+                                          age_min: 25
+                                          behaviors:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          cities:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          countries:
+                                            - US
+                                            - CA
+                                          custom_audiences:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          excluded_custom_audiences:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          genders:
+                                            - female
+                                          interests:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          locales:
+                                            - 6
+                                          name: Europe
+                                          not_editable_reasons:
+                                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                                          regions:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          work_positions:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                        - ad_set_id: "120210000000000888"
+                                          advantage_audience: true
+                                          age_max: 65
+                                          age_min: 25
+                                          behaviors:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          cities:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          countries:
+                                            - US
+                                            - CA
+                                          custom_audiences:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          excluded_custom_audiences:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          genders:
+                                            - female
+                                          interests:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          locales:
+                                            - 6
+                                          name: Europe
+                                          not_editable_reasons:
+                                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                                          regions:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                          work_positions:
+                                            - id: "6003107902433"
+                                              name: Kubernetes
+                                            - id: "6003107902433"
+                                              name: Kubernetes
                                 not_editable_reason: Voluptas iusto recusandae vero iste.
                                 platform_campaign_id: "777"
                                 reddit_targeting:
@@ -48137,7 +48257,7 @@ components:
                     example: en_US
                 editable:
                     type: boolean
-                    description: 'Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit row: whether at least one reddit_targeting member is editable.'
+                    description: 'Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit or Meta row: whether at least one member can be changed.'
                     example: false
                 employer_exclusions:
                     type: array
@@ -48170,13 +48290,15 @@ components:
                     enum:
                         - locations
                         - profileLocations
+                meta_targeting:
+                    $ref: '#/components/schemas/MetaTargetingRead'
                 not_editable_reason:
                     type: string
                     description: Why it would not, when editable is false.
                     example: Voluptas iusto recusandae vero iste.
                 platform_campaign_id:
                     type: string
-                    description: 'The platform''s campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit campaign id the row records.'
+                    description: 'The platform''s campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit or Meta campaign id the row records.'
                     example: "777"
                 reddit_targeting:
                     $ref: '#/components/schemas/RedditTargetingRead'
@@ -48198,6 +48320,126 @@ components:
                 interface_locales:
                     - urn:li:locale:en_US
                 location_facet: locations
+                meta_targeting:
+                    ad_sets:
+                        - ad_set_id: "120210000000000888"
+                          advantage_audience: true
+                          age_max: 65
+                          age_min: 25
+                          behaviors:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          cities:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          countries:
+                            - US
+                            - CA
+                          custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          excluded_custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          genders:
+                            - female
+                          interests:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          locales:
+                            - 6
+                          name: Europe
+                          not_editable_reasons:
+                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                          regions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          work_positions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                        - ad_set_id: "120210000000000888"
+                          advantage_audience: true
+                          age_max: 65
+                          age_min: 25
+                          behaviors:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          cities:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          countries:
+                            - US
+                            - CA
+                          custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          excluded_custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          genders:
+                            - female
+                          interests:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          locales:
+                            - 6
+                          name: Europe
+                          not_editable_reasons:
+                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                          regions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          work_positions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
                 not_editable_reason: Voluptas iusto recusandae vero iste.
                 platform_campaign_id: "777"
                 reddit_targeting:
@@ -49589,6 +49831,219 @@ components:
                 - ad_set_id
                 - requested_status
                 - outcome
+        MetaAdSetTargetingRead:
+            type: object
+            properties:
+                ad_set_id:
+                    type: string
+                    description: 'The ad set: send it as meta_targeting.ad_set_id when the campaign has several.'
+                    example: "120210000000000888"
+                advantage_audience:
+                    type: boolean
+                    description: Whether Advantage+ audience is on. Absent when the ad set does not say.
+                    example: true
+                age_max:
+                    type: integer
+                    description: Highest age targeted; 65, meaning 65 and over, when Meta reports none.
+                    example: 65
+                    format: int64
+                age_min:
+                    type: integer
+                    description: Lowest age targeted; 18 when Meta reports none.
+                    example: 25
+                    format: int64
+                behaviors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Behaviors, as for interests.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                cities:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Cities targeted. A radius around one is not reported.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                countries:
+                    type: array
+                    items:
+                        type: string
+                        example: Accusantium et animi fugit quia voluptate veniam.
+                    description: Countries targeted, ISO 3166-1 alpha-2.
+                    example:
+                        - US
+                        - CA
+                custom_audiences:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Custom audiences included.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                excluded_custom_audiences:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Custom audiences excluded.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                genders:
+                    type: array
+                    items:
+                        type: string
+                        example: Rem voluptatibus labore ut rerum quas.
+                    description: 'Genders targeted: male or female. Empty is everyone.'
+                    example:
+                        - female
+                interests:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Interests. When not_editable_reasons says the detailed targeting is narrowed, the interests of every group together.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                locales:
+                    type: array
+                    items:
+                        type: integer
+                        example: 5449286362616427151
+                        format: int64
+                    description: Meta language keys. Empty is every language.
+                    example:
+                        - 6
+                name:
+                    type: string
+                    description: The name the create gave one of several ad sets. Absent for a campaign's only one.
+                    example: Europe
+                not_editable_reasons:
+                    type: object
+                    description: For each member update-campaign-targeting would refuse to change whatever its new value, keyed by its name, why. A member Meta reports in an unknown shape is listed here and left empty above. Absent when every member can be changed.
+                    example:
+                        cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                    additionalProperties:
+                        type: string
+                        example: Voluptatibus ut non facere modi.
+                regions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Regions targeted.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                work_positions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaTargetingRef'
+                    description: Work positions, as for interests.
+                    example:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+            example:
+                ad_set_id: "120210000000000888"
+                advantage_audience: true
+                age_max: 65
+                age_min: 25
+                behaviors:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                cities:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                countries:
+                    - US
+                    - CA
+                custom_audiences:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                excluded_custom_audiences:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                genders:
+                    - female
+                interests:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                locales:
+                    - 6
+                name: Europe
+                not_editable_reasons:
+                    cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                regions:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+                work_positions:
+                    - id: "6003107902433"
+                      name: Kubernetes
+                    - id: "6003107902433"
+                      name: Kubernetes
+            required:
+                - ad_set_id
+                - age_min
+                - age_max
+                - genders
+                - custom_audiences
+                - excluded_custom_audiences
+                - locales
+                - interests
+                - behaviors
+                - work_positions
+                - countries
+                - regions
+                - cities
         MetaAdSets:
             type: object
             properties:
@@ -52216,6 +52671,271 @@ components:
                 - type
                 - options
                 - option_count
+        MetaTargetingRead:
+            type: object
+            properties:
+                ad_sets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaAdSetTargetingRead'
+                    description: 'The ad sets this service created for the campaign, in create order: one, or up to 5.'
+                    example:
+                        - ad_set_id: "120210000000000888"
+                          advantage_audience: true
+                          age_max: 65
+                          age_min: 25
+                          behaviors:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          cities:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          countries:
+                            - US
+                            - CA
+                          custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          excluded_custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          genders:
+                            - female
+                          interests:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          locales:
+                            - 6
+                          name: Europe
+                          not_editable_reasons:
+                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                          regions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          work_positions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                        - ad_set_id: "120210000000000888"
+                          advantage_audience: true
+                          age_max: 65
+                          age_min: 25
+                          behaviors:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          cities:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          countries:
+                            - US
+                            - CA
+                          custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          excluded_custom_audiences:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          genders:
+                            - female
+                          interests:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          locales:
+                            - 6
+                          name: Europe
+                          not_editable_reasons:
+                            cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                          regions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+                          work_positions:
+                            - id: "6003107902433"
+                              name: Kubernetes
+                            - id: "6003107902433"
+                              name: Kubernetes
+            example:
+                ad_sets:
+                    - ad_set_id: "120210000000000888"
+                      advantage_audience: true
+                      age_max: 65
+                      age_min: 25
+                      behaviors:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      cities:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      countries:
+                        - US
+                        - CA
+                      custom_audiences:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      excluded_custom_audiences:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      genders:
+                        - female
+                      interests:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      locales:
+                        - 6
+                      name: Europe
+                      not_editable_reasons:
+                        cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                      regions:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      work_positions:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                    - ad_set_id: "120210000000000888"
+                      advantage_audience: true
+                      age_max: 65
+                      age_min: 25
+                      behaviors:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      cities:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      countries:
+                        - US
+                        - CA
+                      custom_audiences:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      excluded_custom_audiences:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      genders:
+                        - female
+                      interests:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      locales:
+                        - 6
+                      name: Europe
+                      not_editable_reasons:
+                        cities: meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not "true")
+                      regions:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+                      work_positions:
+                        - id: "6003107902433"
+                          name: Kubernetes
+                        - id: "6003107902433"
+                          name: Kubernetes
+            required:
+                - ad_sets
+        MetaTargetingRef:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: The id (for a region or city, the key) update-campaign-targeting takes.
+                    example: "6003107902433"
+                name:
+                    type: string
+                    description: Meta's name for it. Absent when Meta reports none.
+                    example: Kubernetes
+            example:
+                id: "6003107902433"
+                name: Kubernetes
+            required:
+                - id
         MetaTargetingUpdate:
             type: object
             properties:

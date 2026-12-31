@@ -1950,7 +1950,7 @@ type GetCampaignTargetingResponseBody struct {
 	// Campaign UUID
 	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
 	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
-	// Reddit campaign id the row records.
+	// Reddit or Meta campaign id the row records.
 	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
@@ -1976,8 +1976,8 @@ type GetCampaignTargetingResponseBody struct {
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it. On a Reddit row:
-	// whether at least one reddit_targeting member is editable.
+	// and campaign state, and the targeting rules all allow it. On a Reddit or
+	// Meta row: whether at least one member can be changed.
 	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
 	// Why it would not, when editable is false.
 	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
@@ -1987,6 +1987,10 @@ type GetCampaignTargetingResponseBody struct {
 	// interface_locales, campaign_locale or employer_exclusions; absent on a
 	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
 	RedditTargeting *RedditTargetingReadResponseBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
+	// META ONLY (#1248): the audience of each ad set this service created for the
+	// campaign, in update-campaign-targeting's meta_targeting members. Present on
+	// a Meta row, which carries none of the LinkedIn or Reddit members.
+	MetaTargeting *MetaTargetingReadResponseBody `form:"meta_targeting,omitempty" json:"meta_targeting,omitempty" xml:"meta_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleResponseBody is the type of the
@@ -12267,6 +12271,65 @@ type RedditTargetingReadResponseBody struct {
 	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
 }
 
+// MetaTargetingReadResponseBody is used to define fields on response body
+// types.
+type MetaTargetingReadResponseBody struct {
+	// The ad sets this service created for the campaign, in create order: one, or
+	// up to 5.
+	AdSets []*MetaAdSetTargetingReadResponseBody `form:"ad_sets,omitempty" json:"ad_sets,omitempty" xml:"ad_sets,omitempty"`
+}
+
+// MetaAdSetTargetingReadResponseBody is used to define fields on response body
+// types.
+type MetaAdSetTargetingReadResponseBody struct {
+	// The ad set: send it as meta_targeting.ad_set_id when the campaign has
+	// several.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// The name the create gave one of several ad sets. Absent for a campaign's
+	// only one.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Lowest age targeted; 18 when Meta reports none.
+	AgeMin *int `form:"age_min,omitempty" json:"age_min,omitempty" xml:"age_min,omitempty"`
+	// Highest age targeted; 65, meaning 65 and over, when Meta reports none.
+	AgeMax *int `form:"age_max,omitempty" json:"age_max,omitempty" xml:"age_max,omitempty"`
+	// Genders targeted: male or female. Empty is everyone.
+	Genders []string `form:"genders,omitempty" json:"genders,omitempty" xml:"genders,omitempty"`
+	// Custom audiences included.
+	CustomAudiences []*MetaTargetingRefResponseBody `form:"custom_audiences,omitempty" json:"custom_audiences,omitempty" xml:"custom_audiences,omitempty"`
+	// Custom audiences excluded.
+	ExcludedCustomAudiences []*MetaTargetingRefResponseBody `form:"excluded_custom_audiences,omitempty" json:"excluded_custom_audiences,omitempty" xml:"excluded_custom_audiences,omitempty"`
+	// Whether Advantage+ audience is on. Absent when the ad set does not say.
+	AdvantageAudience *bool `form:"advantage_audience,omitempty" json:"advantage_audience,omitempty" xml:"advantage_audience,omitempty"`
+	// Meta language keys. Empty is every language.
+	Locales []int `form:"locales,omitempty" json:"locales,omitempty" xml:"locales,omitempty"`
+	// Interests. When not_editable_reasons says the detailed targeting is
+	// narrowed, the interests of every group together.
+	Interests []*MetaTargetingRefResponseBody `form:"interests,omitempty" json:"interests,omitempty" xml:"interests,omitempty"`
+	// Behaviors, as for interests.
+	Behaviors []*MetaTargetingRefResponseBody `form:"behaviors,omitempty" json:"behaviors,omitempty" xml:"behaviors,omitempty"`
+	// Work positions, as for interests.
+	WorkPositions []*MetaTargetingRefResponseBody `form:"work_positions,omitempty" json:"work_positions,omitempty" xml:"work_positions,omitempty"`
+	// Countries targeted, ISO 3166-1 alpha-2.
+	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
+	// Regions targeted.
+	Regions []*MetaTargetingRefResponseBody `form:"regions,omitempty" json:"regions,omitempty" xml:"regions,omitempty"`
+	// Cities targeted. A radius around one is not reported.
+	Cities []*MetaTargetingRefResponseBody `form:"cities,omitempty" json:"cities,omitempty" xml:"cities,omitempty"`
+	// For each member update-campaign-targeting would refuse to change whatever
+	// its new value, keyed by its name, why. A member Meta reports in an unknown
+	// shape is listed here and left empty above. Absent when every member can be
+	// changed.
+	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
+}
+
+// MetaTargetingRefResponseBody is used to define fields on response body types.
+type MetaTargetingRefResponseBody struct {
+	// The id (for a region or city, the key) update-campaign-targeting takes.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Meta's name for it. Absent when Meta reports none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
 // KeywordActionResultResponseBody is used to define fields on response body
 // types.
 type KeywordActionResultResponseBody struct {
@@ -18846,6 +18909,9 @@ func NewGetCampaignTargetingLinkedinCampaignTargetingOK(body *GetCampaignTargeti
 	}
 	if body.RedditTargeting != nil {
 		v.RedditTargeting = unmarshalRedditTargetingReadResponseBodyToLfxv2campaignservicebriefsRedditTargetingRead(body.RedditTargeting)
+	}
+	if body.MetaTargeting != nil {
+		v.MetaTargeting = unmarshalMetaTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaTargetingRead(body.MetaTargeting)
 	}
 	v.Etag = etag
 
@@ -28108,6 +28174,11 @@ func ValidateGetCampaignTargetingResponseBody(body *GetCampaignTargetingResponse
 	}
 	if body.RedditTargeting != nil {
 		if err2 := validateRedditTargetingReadResponseBody(body.RedditTargeting, "body.reddit_targeting"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.MetaTargeting != nil {
+		if err2 := validateMetaTargetingReadResponseBody(body.MetaTargeting, "body.meta_targeting"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -41215,6 +41286,244 @@ func validateRedditTargetingReadResponseBody(body *RedditTargetingReadResponseBo
 	}
 	if body.ExcludedGeolocationsEditable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations_editable", path))
+	}
+	return
+}
+
+// ValidateMetaTargetingReadResponseBody runs the validations defined on
+// meta-targeting-read
+func ValidateMetaTargetingReadResponseBody(body *MetaTargetingReadResponseBody) (err error) {
+	if body.AdSets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_sets", "body"))
+	}
+	for _, e := range body.AdSets {
+		if e != nil {
+			if err2 := validateMetaAdSetTargetingReadResponseBody(e, "body.ad_sets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateMetaTargetingReadResponseBody checks meta-targeting-read and reports
+// errors using the path supplied by its caller
+func validateMetaTargetingReadResponseBody(body *MetaTargetingReadResponseBody, path string) (err error) {
+	if body.AdSets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_sets", path))
+	}
+	for _, e := range body.AdSets {
+		if e != nil {
+			if err2 := validateMetaAdSetTargetingReadResponseBody(e, path+".ad_sets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaAdSetTargetingReadResponseBody runs the validations defined on
+// meta-ad-set-targeting-read
+func ValidateMetaAdSetTargetingReadResponseBody(body *MetaAdSetTargetingReadResponseBody) (err error) {
+	if body.AdSetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_set_id", "body"))
+	}
+	if body.AgeMin == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("age_min", "body"))
+	}
+	if body.AgeMax == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("age_max", "body"))
+	}
+	if body.Genders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("genders", "body"))
+	}
+	if body.CustomAudiences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("custom_audiences", "body"))
+	}
+	if body.ExcludedCustomAudiences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_custom_audiences", "body"))
+	}
+	if body.Locales == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locales", "body"))
+	}
+	if body.Interests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests", "body"))
+	}
+	if body.Behaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("behaviors", "body"))
+	}
+	if body.WorkPositions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work_positions", "body"))
+	}
+	if body.Countries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("countries", "body"))
+	}
+	if body.Regions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regions", "body"))
+	}
+	if body.Cities == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cities", "body"))
+	}
+	for _, e := range body.CustomAudiences {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.custom_audiences[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ExcludedCustomAudiences {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.excluded_custom_audiences[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Interests {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.interests[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Behaviors {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.behaviors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.WorkPositions {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.work_positions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Regions {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.regions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Cities {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, "body.cities[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateMetaAdSetTargetingReadResponseBody checks meta-ad-set-targeting-read
+// and reports errors using the path supplied by its caller
+func validateMetaAdSetTargetingReadResponseBody(body *MetaAdSetTargetingReadResponseBody, path string) (err error) {
+	if body.AdSetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_set_id", path))
+	}
+	if body.AgeMin == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("age_min", path))
+	}
+	if body.AgeMax == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("age_max", path))
+	}
+	if body.Genders == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("genders", path))
+	}
+	if body.CustomAudiences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("custom_audiences", path))
+	}
+	if body.ExcludedCustomAudiences == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_custom_audiences", path))
+	}
+	if body.Locales == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("locales", path))
+	}
+	if body.Interests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests", path))
+	}
+	if body.Behaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("behaviors", path))
+	}
+	if body.WorkPositions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work_positions", path))
+	}
+	if body.Countries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("countries", path))
+	}
+	if body.Regions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("regions", path))
+	}
+	if body.Cities == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cities", path))
+	}
+	for _, e := range body.CustomAudiences {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".custom_audiences[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ExcludedCustomAudiences {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".excluded_custom_audiences[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Interests {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".interests[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Behaviors {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".behaviors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.WorkPositions {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".work_positions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Regions {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".regions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Cities {
+		if e != nil {
+			if err2 := validateMetaTargetingRefResponseBody(e, path+".cities[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaTargetingRefResponseBody runs the validations defined on
+// meta-targeting-ref
+func ValidateMetaTargetingRefResponseBody(body *MetaTargetingRefResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	return
+}
+
+// validateMetaTargetingRefResponseBody checks meta-targeting-ref and reports
+// errors using the path supplied by its caller
+func validateMetaTargetingRefResponseBody(body *MetaTargetingRefResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
 	}
 	return
 }
