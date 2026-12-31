@@ -1409,7 +1409,7 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/send-workflows", true},
 		// --- accepted: audience builder (LFXV2-2770) ---
 		// Another sibling of /briefs that inherits nothing, and unlike fetch-event-url it is
-		// a family of seventeen leaves rather than one path. Each leaf is enumerated on BOTH
+		// a family of nineteen leaves rather than one path. Each leaf is enumerated on BOTH
 		// sides deliberately (no free ** or (/.*)? tail) because compose-master and
 		// custom/create create real contact lists in a production portal and are not
 		// idempotent. Six of them are two segments deep, which the rows below pin explicitly.
@@ -1431,6 +1431,11 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/audience-builder/custom/interpret", true},
 		{"/projects/p1/audience-builder/custom/preview", true},
 		{"/projects/p1/audience-builder/custom/create", true},
+		// The brand master list leaves: a read of the portal's masters, the plan of a brand's
+		// own, and its create. The plan row is what fails if the two-segment leaf is on one
+		// side only.
+		{"/projects/p1/audience-builder/master-lists", true},
+		{"/projects/p1/audience-builder/master-lists/plan", true},
 
 		// --- rejected: another service's project subpaths (project-service owns these) ---
 		{"/projects/p1", false},
@@ -1483,6 +1488,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/audience-builder/custom/create/anything", false},
 		{"/projects/p1/audience-builder/lists", false},
 		{"/projects/p1/audience-builder/lists/describe/anything", false},
+		{"/projects/p1/audience-builder/master-lists/anything", false},
+		{"/projects/p1/audience-builder/master-lists/plan/anything", false},
 		// --- rejected: missing projectId segment / not project-nested ---
 		{"/projects//briefs", false},
 		{"/briefs/b-1", false},

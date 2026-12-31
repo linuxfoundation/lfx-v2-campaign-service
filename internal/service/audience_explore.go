@@ -75,6 +75,13 @@ type AudienceExplorer interface {
 	// CreateCustom CREATES one list and is not idempotent; an unconfirmed create is a
 	// *audience.ComposePartialError carrying the name.
 	CreateCustom(ctx context.Context, projectID string, criteria audience.CustomCriteria, name string) (*audience.ComposedList, error)
+	// MasterLists lists the portal's standing brand master lists; it creates nothing.
+	MasterLists(ctx context.Context, projectID string) ([]audience.ListRow, error)
+	// PlanBrandMaster finds what a brand's master would be built from; it creates nothing.
+	PlanBrandMaster(ctx context.Context, projectID, brand string) (*audience.BrandMasterPlan, error)
+	// CreateBrandMaster CREATES the brand's master unless one exists; an unconfirmed
+	// create is a *audience.ComposePartialError carrying the name.
+	CreateBrandMaster(ctx context.Context, projectID, brand string) (*audience.BrandMasterOutcome, error)
 }
 
 // EventCatalogue lists the Linux Foundation's upcoming events for the event picker. A

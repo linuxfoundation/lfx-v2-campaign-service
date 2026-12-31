@@ -101,6 +101,16 @@ type Service interface {
 	// Create one custom contact list in the project's HubSpot portal from reviewed
 	// criteria. NOT idempotent.
 	CreateCustomAudience(context.Context, *CreateCustomAudiencePayload) (res *AudienceComposedList, err error)
+	// The portal's standing brand master lists, newest quarter first: the choices
+	// for a custom audience's mailability gate when the brand's own was not found.
+	ListAudienceMasterLists(context.Context, *ListAudienceMasterListsPayload) (res *ListAudienceMasterListsResult, err error)
+	// What a brand's standing master list would be built from: its opt-in list,
+	// the education enrollees and every event registration. Creates nothing.
+	PlanAudienceBrandMaster(context.Context, *PlanAudienceBrandMasterPayload) (res *AudienceBrandMasterPlan, err error)
+	// Create a brand's standing master list in the project's HubSpot portal from
+	// its member lists. A master the brand already has is returned as it is;
+	// otherwise NOT idempotent.
+	CreateAudienceBrandMaster(context.Context, *CreateAudienceBrandMasterPayload) (res *AudienceBrandMasterResult, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -123,7 +133,7 @@ const ServiceName = "lfx-v2-campaign-service-audience-builder"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [17]string{"get-audience-builder-capabilities", "list-audience-upcoming-events", "discover-audience-lists", "search-audience-lists", "get-audience-suppression-lists", "get-audience-last-sent", "get-audience-newsletter-brands", "get-audience-brand-newsletters", "get-existing-audience-master-lists", "preview-audience-count", "describe-audience-lists", "compose-audience-master", "attach-existing-audience", "run-audience-qa", "interpret-custom-audience", "preview-custom-audience", "create-custom-audience"}
+var MethodNames = [20]string{"get-audience-builder-capabilities", "list-audience-upcoming-events", "discover-audience-lists", "search-audience-lists", "get-audience-suppression-lists", "get-audience-last-sent", "get-audience-newsletter-brands", "get-audience-brand-newsletters", "get-existing-audience-master-lists", "preview-audience-count", "describe-audience-lists", "compose-audience-master", "attach-existing-audience", "run-audience-qa", "interpret-custom-audience", "preview-custom-audience", "create-custom-audience", "list-audience-master-lists", "plan-audience-brand-master", "create-audience-brand-master"}
 
 // AttachExistingAudiencePayload is the payload type of the
 // lfx-v2-campaign-service-audience-builder service attach-existing-audience
@@ -181,6 +191,46 @@ type AudienceAttachExistingResult struct {
 	IncludeListIds []string
 	// The audience row recorded for brief_id
 	Audience *AudienceComposeRecordedAudience
+}
+
+type AudienceBrandMasterComponent struct {
+	// What the member list contributes
+	Role string
+	// Whether the master cannot be built without it
+	Required bool
+	// The name the portal was searched for; the name to create the list under when
+	// it is missing
+	Probe string
+	// The member list found; absent when the portal has none
+	List *AudienceListSearchResult
+}
+
+// AudienceBrandMasterPlan is the result type of the
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// method.
+type AudienceBrandMasterPlan struct {
+	// The brand, as given
+	Brand string
+	// The name the master would be created under
+	Name string
+	// The brand's master that already exists; nothing is created while it does
+	Existing *AudienceListSearchResult
+	// The member lists, in filter order
+	Components []*AudienceBrandMasterComponent
+	// Whether it can be created: no master yet, every required member list found
+	Ready bool
+}
+
+// AudienceBrandMasterResult is the result type of the
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master method.
+type AudienceBrandMasterResult struct {
+	// The brand's master: created now, or the one that already existed
+	List *AudienceListSearchResult
+	// Whether this call created it
+	Created bool
+	// What it was built from
+	Plan *AudienceBrandMasterPlan
 }
 
 // AudienceBuilderCapabilities is the result type of the
@@ -804,6 +854,18 @@ type ConnServiceUnavailableError struct {
 	Message string
 }
 
+// CreateAudienceBrandMasterPayload is the payload type of the
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master method.
+type CreateAudienceBrandMasterPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The brand the master is for
+	Brand string
+}
+
 // CreateCustomAudiencePayload is the payload type of the
 // lfx-v2-campaign-service-audience-builder service create-custom-audience
 // method.
@@ -994,6 +1056,24 @@ type InterpretCustomAudiencePayload struct {
 	EventURL *string
 }
 
+// ListAudienceMasterListsPayload is the payload type of the
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// method.
+type ListAudienceMasterListsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListAudienceMasterListsResult is the result type of the
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// method.
+type ListAudienceMasterListsResult struct {
+	// Standing master lists
+	Lists []*AudienceListSearchResult
+}
+
 // ListAudienceUpcomingEventsPayload is the payload type of the
 // lfx-v2-campaign-service-audience-builder service
 // list-audience-upcoming-events method.
@@ -1027,6 +1107,18 @@ type PayloadTooLargeError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+// PlanAudienceBrandMasterPayload is the payload type of the
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// method.
+type PlanAudienceBrandMasterPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The brand the master is for
+	Brand string
 }
 
 // PreviewAudienceCountPayload is the payload type of the

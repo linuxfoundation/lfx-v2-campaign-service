@@ -29,7 +29,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"lfx-v2-campaign-service-audiences (create-audience|get-audience|list-audiences|update-audience|build-audience)",
-		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|list-audience-upcoming-events|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience)",
+		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|list-audience-upcoming-events|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience|list-audience-master-lists|plan-audience-brand-master|create-audience-brand-master)",
 		"lfx-v2-campaign-service-svc (readyz|livez)",
 		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|get-campaign-targeting|update-campaign-schedule|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|get-campaign-ad-strength|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|get-meta-ad-preview|preview-meta-ad-draft|toggle-meta-ad-set-status|toggle-meta-ad-status|add-meta-ad|list-meta-rules|create-meta-rule|set-meta-rule-status|delete-meta-rule|list-meta-leads|list-reddit-campaign-entities|toggle-reddit-ad-group-status|toggle-reddit-ad-status|toggle-linkedin-creative-status|add-linkedin-creative|archive-linkedin-campaign|change-reddit-ad-creative|delete-campaign|abandon-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session|get-email-configuration|resolve-email-configuration|validate-email-configuration|approve-email-configuration|stage-email-configuration|get-campaign-creative-performance|get-campaign-search-terms|get-campaign-conversion-performance|get-campaign-daily-performance|get-google-bid-strategy|update-google-bid-strategy|list-google-ads|toggle-google-ad-status|toggle-google-ad-group-status|add-google-ad-group|get-google-locations|update-google-locations|get-google-campaign-assets|update-google-campaign-assets|get-google-search-themes|update-google-search-themes|get-google-ad-schedules|update-google-ad-schedules|get-google-ad-text|update-google-ad-text|get-campaign-conversions-by-action|get-campaign-results-by-channel|get-campaign-asset-results|get-campaign-placements|get-campaign-recommendations|change-google-recommendation|get-google-campaign-negatives|remove-google-negative-keywords|change-google-shared-negative-lists)",
 		"lfx-v2-campaign-service-signed-assets get-signed-creative-asset",
@@ -197,6 +197,20 @@ func ParseEndpoint(
 		lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBodyFlag        = new(cliStringFlag)
 		lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsFlags           = flag.NewFlagSet("list-audience-master-lists", flag.ExitOnError)
+		lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags           = flag.NewFlagSet("plan-audience-brand-master", flag.ExitOnError)
+		lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrandFlag       = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags           = flag.NewFlagSet("create-audience-brand-master", flag.ExitOnError)
+		lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBodyFlag        = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceSvcFlags = flag.NewFlagSet("lfx-v2-campaign-service-svc", flag.ContinueOnError)
 
@@ -1524,6 +1538,14 @@ func ParseEndpoint(
 	lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBodyFlag, "body", "")
 	lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsFlags.Var(lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsFlags.Var(lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrandFlag, "brand", "")
+	lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBodyFlag, "body", "")
+	lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags.Var(lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceBriefsCreateBriefFlags.Var(lfxV2CampaignServiceBriefsCreateBriefBodyFlag, "body", "")
 	lfxV2CampaignServiceBriefsCreateBriefFlags.Var(lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsCreateBriefFlags.Var(lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag, "bearer-token", "")
@@ -2357,6 +2379,9 @@ func ParseEndpoint(
 	lfxV2CampaignServiceAudienceBuilderInterpretCustomAudienceFlags.Usage = lfxV2CampaignServiceAudienceBuilderInterpretCustomAudienceUsage
 	lfxV2CampaignServiceAudienceBuilderPreviewCustomAudienceFlags.Usage = lfxV2CampaignServiceAudienceBuilderPreviewCustomAudienceUsage
 	lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceFlags.Usage = lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceUsage
+	lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsFlags.Usage = lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsUsage
+	lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags.Usage = lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterUsage
+	lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags.Usage = lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterUsage
 
 	lfxV2CampaignServiceSvcFlags.Usage = lfxV2CampaignServiceSvcUsage
 	lfxV2CampaignServiceSvcReadyzFlags.Usage = lfxV2CampaignServiceSvcReadyzUsage
@@ -2691,6 +2716,15 @@ func ParseEndpoint(
 
 			case "create-custom-audience":
 				epf = lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceFlags
+
+			case "list-audience-master-lists":
+				epf = lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsFlags
+
+			case "plan-audience-brand-master":
+				epf = lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterFlags
+
+			case "create-audience-brand-master":
+				epf = lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterFlags
 
 			}
 
@@ -3439,6 +3473,15 @@ func ParseEndpoint(
 			case "create-custom-audience":
 				endpoint = c.CreateCustomAudience()
 				data, err = lfxv2campaignserviceaudiencebuilderc.BuildCreateCustomAudiencePayload(lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBodyFlag.value, lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceBearerTokenFlag.value)
+			case "list-audience-master-lists":
+				endpoint = c.ListAudienceMasterLists()
+				data, err = lfxv2campaignserviceaudiencebuilderc.BuildListAudienceMasterListsPayload(lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerTokenFlag.value)
+			case "plan-audience-brand-master":
+				endpoint = c.PlanAudienceBrandMaster()
+				data, err = lfxv2campaignserviceaudiencebuilderc.BuildPlanAudienceBrandMasterPayload(lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrandFlag.value, lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerTokenFlag.value)
+			case "create-audience-brand-master":
+				endpoint = c.CreateAudienceBrandMaster()
+				data, err = lfxv2campaignserviceaudiencebuilderc.BuildCreateAudienceBrandMasterPayload(lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBodyFlag.value, lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerTokenFlag.value)
 			}
 		case "lfx-v2-campaign-service-svc":
 			c := lfxv2campaignservicesvcc.NewClient(scheme, host, doer, enc, dec, restore)
@@ -4257,6 +4300,9 @@ func lfxV2CampaignServiceAudienceBuilderUsage() {
 	fmt.Fprintln(os.Stderr, `    interpret-custom-audience: Interpret a free-text audience request into draft criteria and blocking questions. Uses a model; creates nothing.`)
 	fmt.Fprintln(os.Stderr, `    preview-custom-audience: Validate custom criteria against the portal and return the list that would be created. Creates nothing.`)
 	fmt.Fprintln(os.Stderr, `    create-custom-audience: Create one custom contact list in the project's HubSpot portal from reviewed criteria. NOT idempotent.`)
+	fmt.Fprintln(os.Stderr, `    list-audience-master-lists: The portal's standing brand master lists, newest quarter first: the choices for a custom audience's mailability gate when the brand's own was not found.`)
+	fmt.Fprintln(os.Stderr, `    plan-audience-brand-master: What a brand's standing master list would be built from: its opt-in list, the education enrollees and every event registration. Creates nothing.`)
+	fmt.Fprintln(os.Stderr, `    create-audience-brand-master: Create a brand's standing master list in the project's HubSpot portal from its member lists. A master the brand already has is returned as it is; otherwise NOT idempotent.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s lfx-v2-campaign-service-audience-builder COMMAND --help\n", os.Args[0])
@@ -4639,6 +4685,70 @@ func lfxV2CampaignServiceAudienceBuilderCreateCustomAudienceUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder create-custom-audience --body '{\n      \"custom\": {\n         \"criteria\": {\n            \"cities\": [\n               \"Seoul\"\n            ],\n            \"contact_location\": true,\n            \"countries\": [\n               \"South Korea\"\n            ],\n            \"gate_list_id\": \"26716\",\n            \"label\": \"OSS Korea\"\n         }\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-audience-builder list-audience-master-lists", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `The portal's standing brand master lists, newest quarter first: the choices for a custom audience's mailability gate when the brand's own was not found.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder list-audience-master-lists --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-audience-builder plan-audience-brand-master", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -brand STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `What a brand's standing master list would be built from: its opt-in list, the education enrollees and every event registration. Creates nothing.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -brand STRING: `)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder plan-audience-brand-master --project-id \"cncf\" --brand \"7\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-audience-builder create-audience-brand-master", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Create a brand's standing master list in the project's HubSpot portal from its member lists. A master the brand already has is returned as it is; otherwise NOT idempotent.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder create-audience-brand-master --body '{\n      \"brand\": \"zvn\"\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
 }
 
 // lfxV2CampaignServiceSvcUsage displays the usage of the

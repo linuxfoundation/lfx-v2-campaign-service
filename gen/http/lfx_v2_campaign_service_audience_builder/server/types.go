@@ -105,6 +105,14 @@ type CreateCustomAudienceRequestBody struct {
 	Custom *AudienceCustomInputRequestBody `form:"custom,omitempty" json:"custom,omitempty" xml:"custom,omitempty"`
 }
 
+// CreateAudienceBrandMasterRequestBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP request body.
+type CreateAudienceBrandMasterRequestBody struct {
+	// The brand the master is for
+	Brand *string `form:"brand,omitempty" json:"brand,omitempty" xml:"brand,omitempty"`
+}
+
 // GetAudienceBuilderCapabilitiesResponseBody is the type of the
 // "lfx-v2-campaign-service-audience-builder" service
 // "get-audience-builder-capabilities" endpoint HTTP response body.
@@ -343,6 +351,42 @@ type CreateCustomAudienceResponseBody struct {
 	HubspotURL string `form:"hubspot_url" json:"hubspot_url" xml:"hubspot_url"`
 	// Membership size, when HubSpot reported one
 	Size *int64 `form:"size,omitempty" json:"size,omitempty" xml:"size,omitempty"`
+}
+
+// ListAudienceMasterListsResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body.
+type ListAudienceMasterListsResponseBody struct {
+	// Standing master lists
+	Lists []*AudienceListSearchResultResponseBody `form:"lists" json:"lists" xml:"lists"`
+}
+
+// PlanAudienceBrandMasterResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body.
+type PlanAudienceBrandMasterResponseBody struct {
+	// The brand, as given
+	Brand string `form:"brand" json:"brand" xml:"brand"`
+	// The name the master would be created under
+	Name string `form:"name" json:"name" xml:"name"`
+	// The brand's master that already exists; nothing is created while it does
+	Existing *AudienceListSearchResultResponseBody `form:"existing,omitempty" json:"existing,omitempty" xml:"existing,omitempty"`
+	// The member lists, in filter order
+	Components []*AudienceBrandMasterComponentResponseBody `form:"components" json:"components" xml:"components"`
+	// Whether it can be created: no master yet, every required member list found
+	Ready bool `form:"ready" json:"ready" xml:"ready"`
+}
+
+// CreateAudienceBrandMasterResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body.
+type CreateAudienceBrandMasterResponseBody struct {
+	// The brand's master: created now, or the one that already existed
+	List *AudienceListSearchResultResponseBody `form:"list" json:"list" xml:"list"`
+	// Whether this call created it
+	Created bool `form:"created" json:"created" xml:"created"`
+	// What it was built from
+	Plan *AudienceBrandMasterPlanResponseBody `form:"plan" json:"plan" xml:"plan"`
 }
 
 // GetAudienceBuilderCapabilitiesBadRequestResponseBody is the type of the
@@ -1688,6 +1732,270 @@ type CreateCustomAudienceUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListAudienceMasterListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListAudienceMasterListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceMasterListsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the "Conflict"
+// error.
+type ListAudienceMasterListsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListAudienceMasterListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListAudienceMasterListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceMasterListsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListAudienceMasterListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceMasterListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the "NotFound"
+// error.
+type ListAudienceMasterListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceMasterListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListAudienceMasterListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceMasterListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListAudienceMasterListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "BadRequest" error.
+type PlanAudienceBrandMasterBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the "Conflict"
+// error.
+type PlanAudienceBrandMasterConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// PlanAudienceBrandMasterServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type PlanAudienceBrandMasterServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "InternalServerError" error.
+type PlanAudienceBrandMasterInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the "NotFound"
+// error.
+type PlanAudienceBrandMasterNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type PlanAudienceBrandMasterPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// PlanAudienceBrandMasterUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "Unauthorized" error.
+type PlanAudienceBrandMasterUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterComposePartialResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "ComposePartial" error.
+type CreateAudienceBrandMasterComposePartialResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The suppression list that WAS created and must be reconciled
+	Suppression *AudienceComposedListResponseBody `form:"suppression,omitempty" json:"suppression,omitempty" xml:"suppression,omitempty"`
+	// The suppression list's deterministic name, set only when the suppression
+	// create itself is unconfirmed (HubSpot may have created it) -- search for
+	// this name in HubSpot before composing again
+	SuppressionName *string `form:"suppression_name,omitempty" json:"suppression_name,omitempty" xml:"suppression_name,omitempty"`
+	// The master list's deterministic name, set only when the master create itself
+	// is unconfirmed (HubSpot may have created it) -- search for this name in
+	// HubSpot before composing again
+	MasterName *string `form:"master_name,omitempty" json:"master_name,omitempty" xml:"master_name,omitempty"`
+	// The master list that WAS created, set only when recording it as the brief's
+	// audience failed
+	Master *AudienceComposedListResponseBody `form:"master,omitempty" json:"master,omitempty" xml:"master,omitempty"`
+}
+
+// CreateAudienceBrandMasterInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateAudienceBrandMasterInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateAudienceBrandMasterBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "Conflict" error.
+type CreateAudienceBrandMasterConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// CreateAudienceBrandMasterServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateAudienceBrandMasterServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateAudienceBrandMasterNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateAudienceBrandMasterPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateAudienceBrandMasterUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateAudienceBrandMasterUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // AudienceUpcomingEventResponseBody is used to define fields on response body
 // types.
 type AudienceUpcomingEventResponseBody struct {
@@ -2120,6 +2428,35 @@ type AudienceCustomSimilarListResponseBody struct {
 	Recommendation *string `form:"recommendation,omitempty" json:"recommendation,omitempty" xml:"recommendation,omitempty"`
 	// Why
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AudienceBrandMasterComponentResponseBody is used to define fields on
+// response body types.
+type AudienceBrandMasterComponentResponseBody struct {
+	// What the member list contributes
+	Role string `form:"role" json:"role" xml:"role"`
+	// Whether the master cannot be built without it
+	Required bool `form:"required" json:"required" xml:"required"`
+	// The name the portal was searched for; the name to create the list under when
+	// it is missing
+	Probe string `form:"probe" json:"probe" xml:"probe"`
+	// The member list found; absent when the portal has none
+	List *AudienceListSearchResultResponseBody `form:"list,omitempty" json:"list,omitempty" xml:"list,omitempty"`
+}
+
+// AudienceBrandMasterPlanResponseBody is used to define fields on response
+// body types.
+type AudienceBrandMasterPlanResponseBody struct {
+	// The brand, as given
+	Brand string `form:"brand" json:"brand" xml:"brand"`
+	// The name the master would be created under
+	Name string `form:"name" json:"name" xml:"name"`
+	// The brand's master that already exists; nothing is created while it does
+	Existing *AudienceListSearchResultResponseBody `form:"existing,omitempty" json:"existing,omitempty" xml:"existing,omitempty"`
+	// The member lists, in filter order
+	Components []*AudienceBrandMasterComponentResponseBody `form:"components" json:"components" xml:"components"`
+	// Whether it can be created: no master yet, every required member list found
+	Ready bool `form:"ready" json:"ready" xml:"ready"`
 }
 
 // AudienceComposeMasterInputRequestBody is used to define fields on request
@@ -2678,6 +3015,69 @@ func NewCreateCustomAudienceResponseBody(res *lfxv2campaignserviceaudiencebuilde
 		Name:       res.Name,
 		HubspotURL: res.HubspotURL,
 		Size:       res.Size,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsResponseBody builds the HTTP response body from
+// the result of the "list-audience-master-lists" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsResponseBody(res *lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsResult) *ListAudienceMasterListsResponseBody {
+	body := &ListAudienceMasterListsResponseBody{}
+	if res.Lists != nil {
+		body.Lists = make([]*AudienceListSearchResultResponseBody, len(res.Lists))
+		for i, val := range res.Lists {
+			if val == nil {
+				body.Lists[i] = nil
+				continue
+			}
+			body.Lists[i] = marshalLfxv2campaignserviceaudiencebuilderAudienceListSearchResultToAudienceListSearchResultResponseBody(val)
+		}
+	} else {
+		body.Lists = []*AudienceListSearchResultResponseBody{}
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterResponseBody builds the HTTP response body from
+// the result of the "plan-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterResponseBody(res *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan) *PlanAudienceBrandMasterResponseBody {
+	body := &PlanAudienceBrandMasterResponseBody{
+		Brand: res.Brand,
+		Name:  res.Name,
+		Ready: res.Ready,
+	}
+	if res.Existing != nil {
+		body.Existing = marshalLfxv2campaignserviceaudiencebuilderAudienceListSearchResultToAudienceListSearchResultResponseBody(res.Existing)
+	}
+	if res.Components != nil {
+		body.Components = make([]*AudienceBrandMasterComponentResponseBody, len(res.Components))
+		for i, val := range res.Components {
+			if val == nil {
+				body.Components[i] = nil
+				continue
+			}
+			body.Components[i] = marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterComponentToAudienceBrandMasterComponentResponseBody(val)
+		}
+	} else {
+		body.Components = []*AudienceBrandMasterComponentResponseBody{}
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterResponseBody builds the HTTP response body from
+// the result of the "create-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterResponseBody(res *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterResult) *CreateAudienceBrandMasterResponseBody {
+	body := &CreateAudienceBrandMasterResponseBody{
+		Created: res.Created,
+	}
+	if res.List != nil {
+		body.List = marshalLfxv2campaignserviceaudiencebuilderAudienceListSearchResultToAudienceListSearchResultResponseBody(res.List)
+	}
+	if res.Plan != nil {
+		body.Plan = marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterPlanToAudienceBrandMasterPlanResponseBody(res.Plan)
 	}
 	return body
 }
@@ -4050,6 +4450,259 @@ func NewCreateCustomAudienceUnauthorizedResponseBody(res *lfxv2campaignserviceau
 	return body
 }
 
+// NewListAudienceMasterListsBadRequestResponseBody builds the HTTP response
+// body from the result of the "list-audience-master-lists" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsBadRequestResponseBody(res *lfxv2campaignserviceaudiencebuilder.BadRequestError) *ListAudienceMasterListsBadRequestResponseBody {
+	body := &ListAudienceMasterListsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsConflictResponseBody builds the HTTP response body
+// from the result of the "list-audience-master-lists" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsConflictResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConflictError) *ListAudienceMasterListsConflictResponseBody {
+	body := &ListAudienceMasterListsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-audience-master-lists" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsServiceUnavailableResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError) *ListAudienceMasterListsServiceUnavailableResponseBody {
+	body := &ListAudienceMasterListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "list-audience-master-lists" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsInternalServerErrorResponseBody(res *lfxv2campaignserviceaudiencebuilder.InternalServerError) *ListAudienceMasterListsInternalServerErrorResponseBody {
+	body := &ListAudienceMasterListsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsNotFoundResponseBody builds the HTTP response body
+// from the result of the "list-audience-master-lists" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsNotFoundResponseBody(res *lfxv2campaignserviceaudiencebuilder.NotFoundError) *ListAudienceMasterListsNotFoundResponseBody {
+	body := &ListAudienceMasterListsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-audience-master-lists" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsPayloadTooLargeResponseBody(res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError) *ListAudienceMasterListsPayloadTooLargeResponseBody {
+	body := &ListAudienceMasterListsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceMasterListsUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "list-audience-master-lists" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceMasterListsUnauthorizedResponseBody(res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError) *ListAudienceMasterListsUnauthorizedResponseBody {
+	body := &ListAudienceMasterListsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterBadRequestResponseBody builds the HTTP response
+// body from the result of the "plan-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterBadRequestResponseBody(res *lfxv2campaignserviceaudiencebuilder.BadRequestError) *PlanAudienceBrandMasterBadRequestResponseBody {
+	body := &PlanAudienceBrandMasterBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterConflictResponseBody builds the HTTP response body
+// from the result of the "plan-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterConflictResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConflictError) *PlanAudienceBrandMasterConflictResponseBody {
+	body := &PlanAudienceBrandMasterConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "plan-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterServiceUnavailableResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError) *PlanAudienceBrandMasterServiceUnavailableResponseBody {
+	body := &PlanAudienceBrandMasterServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "plan-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterInternalServerErrorResponseBody(res *lfxv2campaignserviceaudiencebuilder.InternalServerError) *PlanAudienceBrandMasterInternalServerErrorResponseBody {
+	body := &PlanAudienceBrandMasterInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterNotFoundResponseBody builds the HTTP response body
+// from the result of the "plan-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterNotFoundResponseBody(res *lfxv2campaignserviceaudiencebuilder.NotFoundError) *PlanAudienceBrandMasterNotFoundResponseBody {
+	body := &PlanAudienceBrandMasterNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "plan-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterPayloadTooLargeResponseBody(res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError) *PlanAudienceBrandMasterPayloadTooLargeResponseBody {
+	body := &PlanAudienceBrandMasterPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewPlanAudienceBrandMasterUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "plan-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewPlanAudienceBrandMasterUnauthorizedResponseBody(res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError) *PlanAudienceBrandMasterUnauthorizedResponseBody {
+	body := &PlanAudienceBrandMasterUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterComposePartialResponseBody builds the HTTP
+// response body from the result of the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterComposePartialResponseBody(res *lfxv2campaignserviceaudiencebuilder.AudienceComposePartialError) *CreateAudienceBrandMasterComposePartialResponseBody {
+	body := &CreateAudienceBrandMasterComposePartialResponseBody{
+		Code:            res.Code,
+		Message:         res.Message,
+		SuppressionName: res.SuppressionName,
+		MasterName:      res.MasterName,
+	}
+	if res.Suppression != nil {
+		body.Suppression = marshalLfxv2campaignserviceaudiencebuilderAudienceComposedListToAudienceComposedListResponseBody(res.Suppression)
+	}
+	if res.Master != nil {
+		body.Master = marshalLfxv2campaignserviceaudiencebuilderAudienceComposedListToAudienceComposedListResponseBody(res.Master)
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterInternalServerErrorResponseBody(res *lfxv2campaignserviceaudiencebuilder.InternalServerError) *CreateAudienceBrandMasterInternalServerErrorResponseBody {
+	body := &CreateAudienceBrandMasterInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterBadRequestResponseBody builds the HTTP response
+// body from the result of the "create-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterBadRequestResponseBody(res *lfxv2campaignserviceaudiencebuilder.BadRequestError) *CreateAudienceBrandMasterBadRequestResponseBody {
+	body := &CreateAudienceBrandMasterBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterConflictResponseBody builds the HTTP response
+// body from the result of the "create-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterConflictResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConflictError) *CreateAudienceBrandMasterConflictResponseBody {
+	body := &CreateAudienceBrandMasterConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterServiceUnavailableResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError) *CreateAudienceBrandMasterServiceUnavailableResponseBody {
+	body := &CreateAudienceBrandMasterServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterNotFoundResponseBody builds the HTTP response
+// body from the result of the "create-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterNotFoundResponseBody(res *lfxv2campaignserviceaudiencebuilder.NotFoundError) *CreateAudienceBrandMasterNotFoundResponseBody {
+	body := &CreateAudienceBrandMasterNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterPayloadTooLargeResponseBody(res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError) *CreateAudienceBrandMasterPayloadTooLargeResponseBody {
+	body := &CreateAudienceBrandMasterPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterUnauthorizedResponseBody(res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError) *CreateAudienceBrandMasterUnauthorizedResponseBody {
+	body := &CreateAudienceBrandMasterUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetAudienceBuilderCapabilitiesPayload builds a
 // lfx-v2-campaign-service-audience-builder service
 // get-audience-builder-capabilities endpoint payload.
@@ -4286,6 +4939,42 @@ func NewCreateCustomAudiencePayload(body *CreateCustomAudienceRequestBody, proje
 	return v
 }
 
+// NewListAudienceMasterListsPayload builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint payload.
+func NewListAudienceMasterListsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload {
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterPayload builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint payload.
+func NewPlanAudienceBrandMasterPayload(projectID string, brand string, bearerToken *string) *lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload {
+	v := &lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload{}
+	v.ProjectID = projectID
+	v.Brand = brand
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterPayload builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint payload.
+func NewCreateAudienceBrandMasterPayload(body *CreateAudienceBrandMasterRequestBody, projectID string, bearerToken *string) *lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload {
+	v := &lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload{
+		Brand: *body.Brand,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // ValidateDiscoverAudienceListsRequestBody runs the validations defined on
 // DiscoverAudienceListsRequestBody
 func ValidateDiscoverAudienceListsRequestBody(body *DiscoverAudienceListsRequestBody) (err error) {
@@ -4435,6 +5124,23 @@ func ValidateCreateCustomAudienceRequestBody(body *CreateCustomAudienceRequestBo
 	if body.Custom != nil {
 		if err2 := validateAudienceCustomInputRequestBody(body.Custom, "body.custom"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterRequestBody runs the validations defined on
+// CreateAudienceBrandMasterRequestBody
+func ValidateCreateAudienceBrandMasterRequestBody(body *CreateAudienceBrandMasterRequestBody) (err error) {
+	if body.Brand == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brand", "body"))
+	}
+	if body.Brand != nil {
+		if utf8.RuneCountInString(*body.Brand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.brand", *body.Brand, utf8.RuneCountInString(*body.Brand), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Brand) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.brand", *body.Brand, utf8.RuneCountInString(*body.Brand), 64, false))
 		}
 	}
 	return

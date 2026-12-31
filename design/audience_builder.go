@@ -185,6 +185,35 @@ var AudienceListSearchResult = Type("audience-list-search-result", func() {
 	Required("list_id", "name", "hubspot_url")
 })
 
+// AudienceBrandMasterComponent is one member list a brand's master list is built from.
+var AudienceBrandMasterComponent = Type("audience-brand-master-component", func() {
+	Attribute("role", String, "What the member list contributes", func() {
+		Enum("opt-in", "education", "registrations")
+	})
+	Attribute("required", Boolean, "Whether the master cannot be built without it")
+	Attribute("probe", String, "The name the portal was searched for; the name to create the list under when it is missing")
+	Attribute("list", AudienceListSearchResult, "The member list found; absent when the portal has none")
+	Required("role", "required", "probe")
+})
+
+// AudienceBrandMasterPlan is what a brand's standing master list would be built from.
+var AudienceBrandMasterPlan = Type("audience-brand-master-plan", func() {
+	Attribute("brand", String, "The brand, as given")
+	Attribute("name", String, "The name the master would be created under")
+	Attribute("existing", AudienceListSearchResult, "The brand's master that already exists; nothing is created while it does")
+	Attribute("components", ArrayOf(AudienceBrandMasterComponent), "The member lists, in filter order")
+	Attribute("ready", Boolean, "Whether it can be created: no master yet, every required member list found")
+	Required("brand", "name", "components", "ready")
+})
+
+// AudienceBrandMasterResult is a brand master list after a create was asked for.
+var AudienceBrandMasterResult = Type("audience-brand-master-result", func() {
+	Attribute("list", AudienceListSearchResult, "The brand's master: created now, or the one that already existed")
+	Attribute("created", Boolean, "Whether this call created it")
+	Attribute("plan", AudienceBrandMasterPlan, "What it was built from")
+	Required("list", "created", "plan")
+})
+
 // AudienceListBrief names a list referenced by a previous send.
 //
 // missing is REQUIRED and distinct from an absent name: a previous send can reference a
@@ -1285,6 +1314,73 @@ var _ = Service("lfx-v2-campaign-service-audience-builder", func() {
 			POST("/projects/{project_id}/audience-builder/custom/create")
 			Header("bearer_token:Authorization")
 			Response(StatusCreated)
+			briefErrorResponses()
+			Response("ComposePartial", StatusInternalServerError)
+		})
+	})
+
+	Method("list-audience-master-lists", func() {
+		Description("The portal's standing brand master lists, newest quarter first: the choices for a custom audience's mailability gate when the brand's own was not found.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(func() {
+			Attribute("lists", ArrayOf(AudienceListSearchResult), "Standing master lists")
+			Required("lists")
+		})
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/audience-builder/master-lists")
+			Header("bearer_token:Authorization")
+			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+
+	Method("plan-audience-brand-master", func() {
+		Description("What a brand's standing master list would be built from: its opt-in list, the education enrollees and every event registration. Creates nothing.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Attribute("brand", String, "The brand the master is for", func() {
+				MinLength(1)
+				MaxLength(64)
+			})
+			Required("project_id", "brand")
+		})
+		Result(AudienceBrandMasterPlan)
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/audience-builder/master-lists/plan")
+			Header("bearer_token:Authorization")
+			Param("brand")
+			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+
+	Method("create-audience-brand-master", func() {
+		Description("Create a brand's standing master list in the project's HubSpot portal from its member lists. A master the brand already has is returned as it is; otherwise NOT idempotent.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Attribute("brand", String, "The brand the master is for", func() {
+				MinLength(1)
+				MaxLength(64)
+			})
+			Required("project_id", "brand")
+		})
+		Result(AudienceBrandMasterResult)
+		commonBriefErrors()
+		// Same reason the custom create has it: an unconfirmed create may already exist
+		// upstream, and a retry would make a second list.
+		Error("ComposePartial", AudienceComposePartialError, "The create is unconfirmed; do not retry")
+		HTTP(func() {
+			POST("/projects/{project_id}/audience-builder/master-lists")
+			Header("bearer_token:Authorization")
+			Response(StatusOK)
 			briefErrorResponses()
 			Response("ComposePartial", StatusInternalServerError)
 		})

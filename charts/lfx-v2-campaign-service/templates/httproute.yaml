@@ -134,7 +134,7 @@ spec:
           value: ^/projects/[^/]+/(google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|campaign-groups|adoptable-campaigns|create-account|targeting-entities|audience-forecast)|meta-ads/(custom-audiences|targeting-search|audience-estimate|lead-forms|lead-form-creations|custom-audience-creations|conversion-events|pixels|instagram-accounts|custom-conversions|pages|publisher-block-lists|spending-limit)|reddit-ads/(keywords|custom-audiences|pixels|targeting-search|retargeting-audiences|conversion-events|customer-lists|customer-list-changes)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref)$
       - path:
           type: RegularExpression
-          value: ^/projects/[^/]+/audience-builder/(capabilities|events|discover|lists/(search|describe)|suppression-lists|last-sent|brand-newsletters|newsletter-brands|existing-master-lists|preview-count|compose-master|attach-existing|qa/run|custom/(interpret|preview|create))$
+          value: ^/projects/[^/]+/audience-builder/(capabilities|events|discover|lists/(search|describe)|suppression-lists|last-sent|brand-newsletters|newsletter-brands|existing-master-lists|preview-count|compose-master|attach-existing|qa/run|custom/(interpret|preview|create)|master-lists(/plan)?)$
       {{- if .Values.heimdall.enabled }}
       filters:
         - type: ExtensionRef

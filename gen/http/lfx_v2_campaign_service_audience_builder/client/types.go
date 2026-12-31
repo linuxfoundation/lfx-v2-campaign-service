@@ -105,6 +105,14 @@ type CreateCustomAudienceRequestBody struct {
 	Custom *AudienceCustomInputRequestBody `form:"custom" json:"custom" xml:"custom"`
 }
 
+// CreateAudienceBrandMasterRequestBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP request body.
+type CreateAudienceBrandMasterRequestBody struct {
+	// The brand the master is for
+	Brand string `form:"brand" json:"brand" xml:"brand"`
+}
+
 // GetAudienceBuilderCapabilitiesResponseBody is the type of the
 // "lfx-v2-campaign-service-audience-builder" service
 // "get-audience-builder-capabilities" endpoint HTTP response body.
@@ -343,6 +351,42 @@ type CreateCustomAudienceResponseBody struct {
 	HubspotURL *string `form:"hubspot_url,omitempty" json:"hubspot_url,omitempty" xml:"hubspot_url,omitempty"`
 	// Membership size, when HubSpot reported one
 	Size *int64 `form:"size,omitempty" json:"size,omitempty" xml:"size,omitempty"`
+}
+
+// ListAudienceMasterListsResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body.
+type ListAudienceMasterListsResponseBody struct {
+	// Standing master lists
+	Lists []*AudienceListSearchResultResponseBody `form:"lists,omitempty" json:"lists,omitempty" xml:"lists,omitempty"`
+}
+
+// PlanAudienceBrandMasterResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body.
+type PlanAudienceBrandMasterResponseBody struct {
+	// The brand, as given
+	Brand *string `form:"brand,omitempty" json:"brand,omitempty" xml:"brand,omitempty"`
+	// The name the master would be created under
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The brand's master that already exists; nothing is created while it does
+	Existing *AudienceListSearchResultResponseBody `form:"existing,omitempty" json:"existing,omitempty" xml:"existing,omitempty"`
+	// The member lists, in filter order
+	Components []*AudienceBrandMasterComponentResponseBody `form:"components,omitempty" json:"components,omitempty" xml:"components,omitempty"`
+	// Whether it can be created: no master yet, every required member list found
+	Ready *bool `form:"ready,omitempty" json:"ready,omitempty" xml:"ready,omitempty"`
+}
+
+// CreateAudienceBrandMasterResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body.
+type CreateAudienceBrandMasterResponseBody struct {
+	// The brand's master: created now, or the one that already existed
+	List *AudienceListSearchResultResponseBody `form:"list,omitempty" json:"list,omitempty" xml:"list,omitempty"`
+	// Whether this call created it
+	Created *bool `form:"created,omitempty" json:"created,omitempty" xml:"created,omitempty"`
+	// What it was built from
+	Plan *AudienceBrandMasterPlanResponseBody `form:"plan,omitempty" json:"plan,omitempty" xml:"plan,omitempty"`
 }
 
 // GetAudienceBuilderCapabilitiesBadRequestResponseBody is the type of the
@@ -1688,6 +1732,270 @@ type CreateCustomAudienceUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListAudienceMasterListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListAudienceMasterListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListAudienceMasterListsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the "Conflict"
+// error.
+type ListAudienceMasterListsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListAudienceMasterListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListAudienceMasterListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListAudienceMasterListsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListAudienceMasterListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListAudienceMasterListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the "NotFound"
+// error.
+type ListAudienceMasterListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListAudienceMasterListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListAudienceMasterListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListAudienceMasterListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListAudienceMasterListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "BadRequest" error.
+type PlanAudienceBrandMasterBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the "Conflict"
+// error.
+type PlanAudienceBrandMasterConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// PlanAudienceBrandMasterServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type PlanAudienceBrandMasterServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "InternalServerError" error.
+type PlanAudienceBrandMasterInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the "NotFound"
+// error.
+type PlanAudienceBrandMasterNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type PlanAudienceBrandMasterPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// PlanAudienceBrandMasterUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint HTTP response body for the
+// "Unauthorized" error.
+type PlanAudienceBrandMasterUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterComposePartialResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "ComposePartial" error.
+type CreateAudienceBrandMasterComposePartialResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The suppression list that WAS created and must be reconciled
+	Suppression *AudienceComposedListResponseBody `form:"suppression,omitempty" json:"suppression,omitempty" xml:"suppression,omitempty"`
+	// The suppression list's deterministic name, set only when the suppression
+	// create itself is unconfirmed (HubSpot may have created it) -- search for
+	// this name in HubSpot before composing again
+	SuppressionName *string `form:"suppression_name,omitempty" json:"suppression_name,omitempty" xml:"suppression_name,omitempty"`
+	// The master list's deterministic name, set only when the master create itself
+	// is unconfirmed (HubSpot may have created it) -- search for this name in
+	// HubSpot before composing again
+	MasterName *string `form:"master_name,omitempty" json:"master_name,omitempty" xml:"master_name,omitempty"`
+	// The master list that WAS created, set only when recording it as the brief's
+	// audience failed
+	Master *AudienceComposedListResponseBody `form:"master,omitempty" json:"master,omitempty" xml:"master,omitempty"`
+}
+
+// CreateAudienceBrandMasterInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateAudienceBrandMasterInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateAudienceBrandMasterBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "Conflict" error.
+type CreateAudienceBrandMasterConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// CreateAudienceBrandMasterServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateAudienceBrandMasterServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateAudienceBrandMasterNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateAudienceBrandMasterPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateAudienceBrandMasterUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateAudienceBrandMasterUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // AudienceUpcomingEventResponseBody is used to define fields on response body
 // types.
 type AudienceUpcomingEventResponseBody struct {
@@ -2122,6 +2430,35 @@ type AudienceCustomSimilarListResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// AudienceBrandMasterComponentResponseBody is used to define fields on
+// response body types.
+type AudienceBrandMasterComponentResponseBody struct {
+	// What the member list contributes
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
+	// Whether the master cannot be built without it
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+	// The name the portal was searched for; the name to create the list under when
+	// it is missing
+	Probe *string `form:"probe,omitempty" json:"probe,omitempty" xml:"probe,omitempty"`
+	// The member list found; absent when the portal has none
+	List *AudienceListSearchResultResponseBody `form:"list,omitempty" json:"list,omitempty" xml:"list,omitempty"`
+}
+
+// AudienceBrandMasterPlanResponseBody is used to define fields on response
+// body types.
+type AudienceBrandMasterPlanResponseBody struct {
+	// The brand, as given
+	Brand *string `form:"brand,omitempty" json:"brand,omitempty" xml:"brand,omitempty"`
+	// The name the master would be created under
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The brand's master that already exists; nothing is created while it does
+	Existing *AudienceListSearchResultResponseBody `form:"existing,omitempty" json:"existing,omitempty" xml:"existing,omitempty"`
+	// The member lists, in filter order
+	Components []*AudienceBrandMasterComponentResponseBody `form:"components,omitempty" json:"components,omitempty" xml:"components,omitempty"`
+	// Whether it can be created: no master yet, every required member list found
+	Ready *bool `form:"ready,omitempty" json:"ready,omitempty" xml:"ready,omitempty"`
+}
+
 // AudienceComposeMasterInputRequestBody is used to define fields on request
 // body types.
 type AudienceComposeMasterInputRequestBody struct {
@@ -2382,6 +2719,16 @@ func NewCreateCustomAudienceRequestBody(p *lfxv2campaignserviceaudiencebuilder.C
 	body := &CreateCustomAudienceRequestBody{}
 	if p.Custom != nil {
 		body.Custom = marshalLfxv2campaignserviceaudiencebuilderAudienceCustomInputToAudienceCustomInputRequestBody(p.Custom)
+	}
+	return body
+}
+
+// NewCreateAudienceBrandMasterRequestBody builds the HTTP request body from
+// the payload of the "create-audience-brand-master" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewCreateAudienceBrandMasterRequestBody(p *lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload) *CreateAudienceBrandMasterRequestBody {
+	body := &CreateAudienceBrandMasterRequestBody{
+		Brand: p.Brand,
 	}
 	return body
 }
@@ -4252,6 +4599,338 @@ func NewCreateCustomAudienceUnauthorized(body *CreateCustomAudienceUnauthorizedR
 	return v
 }
 
+// NewListAudienceMasterListsResultOK builds a
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint result from a HTTP "OK" response.
+func NewListAudienceMasterListsResultOK(body *ListAudienceMasterListsResponseBody) *lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsResult {
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsResult{}
+	v.Lists = make([]*lfxv2campaignserviceaudiencebuilder.AudienceListSearchResult, len(body.Lists))
+	for i, val := range body.Lists {
+		if val == nil {
+			v.Lists[i] = nil
+			continue
+		}
+		v.Lists[i] = unmarshalAudienceListSearchResultResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceListSearchResult(val)
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsBadRequest builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint BadRequest error.
+func NewListAudienceMasterListsBadRequest(body *ListAudienceMasterListsBadRequestResponseBody) *lfxv2campaignserviceaudiencebuilder.BadRequestError {
+	v := &lfxv2campaignserviceaudiencebuilder.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsConflict builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint Conflict error.
+func NewListAudienceMasterListsConflict(body *ListAudienceMasterListsConflictResponseBody) *lfxv2campaignserviceaudiencebuilder.ConflictError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsServiceUnavailable builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint ServiceUnavailable error.
+func NewListAudienceMasterListsServiceUnavailable(body *ListAudienceMasterListsServiceUnavailableResponseBody) *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsInternalServerError builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint InternalServerError error.
+func NewListAudienceMasterListsInternalServerError(body *ListAudienceMasterListsInternalServerErrorResponseBody) *lfxv2campaignserviceaudiencebuilder.InternalServerError {
+	v := &lfxv2campaignserviceaudiencebuilder.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsNotFound builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint NotFound error.
+func NewListAudienceMasterListsNotFound(body *ListAudienceMasterListsNotFoundResponseBody) *lfxv2campaignserviceaudiencebuilder.NotFoundError {
+	v := &lfxv2campaignserviceaudiencebuilder.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsPayloadTooLarge builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint PayloadTooLarge error.
+func NewListAudienceMasterListsPayloadTooLarge(body *ListAudienceMasterListsPayloadTooLargeResponseBody) *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError {
+	v := &lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListAudienceMasterListsUnauthorized builds a
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// endpoint Unauthorized error.
+func NewListAudienceMasterListsUnauthorized(body *ListAudienceMasterListsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceaudiencebuilder.UnauthorizedError {
+	v := &lfxv2campaignserviceaudiencebuilder.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterAudienceBrandMasterPlanOK builds a
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint result from a HTTP "OK" response.
+func NewPlanAudienceBrandMasterAudienceBrandMasterPlanOK(body *PlanAudienceBrandMasterResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan {
+	v := &lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan{
+		Brand: *body.Brand,
+		Name:  *body.Name,
+		Ready: *body.Ready,
+	}
+	if body.Existing != nil {
+		v.Existing = unmarshalAudienceListSearchResultResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceListSearchResult(body.Existing)
+	}
+	v.Components = make([]*lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterComponent, len(body.Components))
+	for i, val := range body.Components {
+		if val == nil {
+			v.Components[i] = nil
+			continue
+		}
+		v.Components[i] = unmarshalAudienceBrandMasterComponentResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceBrandMasterComponent(val)
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterBadRequest builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint BadRequest error.
+func NewPlanAudienceBrandMasterBadRequest(body *PlanAudienceBrandMasterBadRequestResponseBody) *lfxv2campaignserviceaudiencebuilder.BadRequestError {
+	v := &lfxv2campaignserviceaudiencebuilder.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterConflict builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint Conflict error.
+func NewPlanAudienceBrandMasterConflict(body *PlanAudienceBrandMasterConflictResponseBody) *lfxv2campaignserviceaudiencebuilder.ConflictError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterServiceUnavailable builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint ServiceUnavailable error.
+func NewPlanAudienceBrandMasterServiceUnavailable(body *PlanAudienceBrandMasterServiceUnavailableResponseBody) *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterInternalServerError builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint InternalServerError error.
+func NewPlanAudienceBrandMasterInternalServerError(body *PlanAudienceBrandMasterInternalServerErrorResponseBody) *lfxv2campaignserviceaudiencebuilder.InternalServerError {
+	v := &lfxv2campaignserviceaudiencebuilder.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterNotFound builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint NotFound error.
+func NewPlanAudienceBrandMasterNotFound(body *PlanAudienceBrandMasterNotFoundResponseBody) *lfxv2campaignserviceaudiencebuilder.NotFoundError {
+	v := &lfxv2campaignserviceaudiencebuilder.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterPayloadTooLarge builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint PayloadTooLarge error.
+func NewPlanAudienceBrandMasterPayloadTooLarge(body *PlanAudienceBrandMasterPayloadTooLargeResponseBody) *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError {
+	v := &lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewPlanAudienceBrandMasterUnauthorized builds a
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// endpoint Unauthorized error.
+func NewPlanAudienceBrandMasterUnauthorized(body *PlanAudienceBrandMasterUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceaudiencebuilder.UnauthorizedError {
+	v := &lfxv2campaignserviceaudiencebuilder.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterResultOK builds a
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint result from a HTTP "OK" response.
+func NewCreateAudienceBrandMasterResultOK(body *CreateAudienceBrandMasterResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterResult {
+	v := &lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterResult{
+		Created: *body.Created,
+	}
+	v.List = unmarshalAudienceListSearchResultResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceListSearchResult(body.List)
+	v.Plan = unmarshalAudienceBrandMasterPlanResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceBrandMasterPlan(body.Plan)
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterComposePartial builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint ComposePartial error.
+func NewCreateAudienceBrandMasterComposePartial(body *CreateAudienceBrandMasterComposePartialResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceComposePartialError {
+	v := &lfxv2campaignserviceaudiencebuilder.AudienceComposePartialError{
+		Code:            *body.Code,
+		Message:         *body.Message,
+		SuppressionName: body.SuppressionName,
+		MasterName:      body.MasterName,
+	}
+	if body.Suppression != nil {
+		v.Suppression = unmarshalAudienceComposedListResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceComposedList(body.Suppression)
+	}
+	if body.Master != nil {
+		v.Master = unmarshalAudienceComposedListResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceComposedList(body.Master)
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterInternalServerError builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint InternalServerError error.
+func NewCreateAudienceBrandMasterInternalServerError(body *CreateAudienceBrandMasterInternalServerErrorResponseBody) *lfxv2campaignserviceaudiencebuilder.InternalServerError {
+	v := &lfxv2campaignserviceaudiencebuilder.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterBadRequest builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint BadRequest error.
+func NewCreateAudienceBrandMasterBadRequest(body *CreateAudienceBrandMasterBadRequestResponseBody) *lfxv2campaignserviceaudiencebuilder.BadRequestError {
+	v := &lfxv2campaignserviceaudiencebuilder.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterConflict builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint Conflict error.
+func NewCreateAudienceBrandMasterConflict(body *CreateAudienceBrandMasterConflictResponseBody) *lfxv2campaignserviceaudiencebuilder.ConflictError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterServiceUnavailable builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint ServiceUnavailable error.
+func NewCreateAudienceBrandMasterServiceUnavailable(body *CreateAudienceBrandMasterServiceUnavailableResponseBody) *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterNotFound builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint NotFound error.
+func NewCreateAudienceBrandMasterNotFound(body *CreateAudienceBrandMasterNotFoundResponseBody) *lfxv2campaignserviceaudiencebuilder.NotFoundError {
+	v := &lfxv2campaignserviceaudiencebuilder.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterPayloadTooLarge builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint PayloadTooLarge error.
+func NewCreateAudienceBrandMasterPayloadTooLarge(body *CreateAudienceBrandMasterPayloadTooLargeResponseBody) *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError {
+	v := &lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateAudienceBrandMasterUnauthorized builds a
+// lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master endpoint Unauthorized error.
+func NewCreateAudienceBrandMasterUnauthorized(body *CreateAudienceBrandMasterUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceaudiencebuilder.UnauthorizedError {
+	v := &lfxv2campaignserviceaudiencebuilder.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // ValidateGetAudienceBuilderCapabilitiesResponseBody runs the validations
 // defined on GetAudienceBuilderCapabilitiesResponseBody
 func ValidateGetAudienceBuilderCapabilitiesResponseBody(body *GetAudienceBuilderCapabilitiesResponseBody) (err error) {
@@ -4628,6 +5307,77 @@ func ValidateCreateCustomAudienceResponseBody(body *CreateCustomAudienceResponse
 	}
 	if body.HubspotURL == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("hubspot_url", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsResponseBody runs the validations defined on
+// ListAudienceMasterListsResponseBody
+func ValidateListAudienceMasterListsResponseBody(body *ListAudienceMasterListsResponseBody) (err error) {
+	if body.Lists == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("lists", "body"))
+	}
+	for _, e := range body.Lists {
+		if e != nil {
+			if err2 := validateAudienceListSearchResultResponseBody(e, "body.lists[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterResponseBody runs the validations defined on
+// PlanAudienceBrandMasterResponseBody
+func ValidatePlanAudienceBrandMasterResponseBody(body *PlanAudienceBrandMasterResponseBody) (err error) {
+	if body.Brand == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brand", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Components == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("components", "body"))
+	}
+	if body.Ready == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ready", "body"))
+	}
+	if body.Existing != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.Existing, "body.existing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Components {
+		if e != nil {
+			if err2 := validateAudienceBrandMasterComponentResponseBody(e, "body.components[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterResponseBody runs the validations defined
+// on CreateAudienceBrandMasterResponseBody
+func ValidateCreateAudienceBrandMasterResponseBody(body *CreateAudienceBrandMasterResponseBody) (err error) {
+	if body.List == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("list", "body"))
+	}
+	if body.Created == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("created", "body"))
+	}
+	if body.Plan == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("plan", "body"))
+	}
+	if body.List != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.List, "body.list"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Plan != nil {
+		if err2 := validateAudienceBrandMasterPlanResponseBody(body.Plan, "body.plan"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -6203,6 +6953,297 @@ func ValidateCreateCustomAudienceUnauthorizedResponseBody(body *CreateCustomAudi
 	return
 }
 
+// ValidateListAudienceMasterListsBadRequestResponseBody runs the validations
+// defined on ListAudienceMasterListsBadRequestResponseBody
+func ValidateListAudienceMasterListsBadRequestResponseBody(body *ListAudienceMasterListsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsConflictResponseBody runs the validations
+// defined on ListAudienceMasterListsConflictResponseBody
+func ValidateListAudienceMasterListsConflictResponseBody(body *ListAudienceMasterListsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsServiceUnavailableResponseBody runs the
+// validations defined on ListAudienceMasterListsServiceUnavailableResponseBody
+func ValidateListAudienceMasterListsServiceUnavailableResponseBody(body *ListAudienceMasterListsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsInternalServerErrorResponseBody runs the
+// validations defined on ListAudienceMasterListsInternalServerErrorResponseBody
+func ValidateListAudienceMasterListsInternalServerErrorResponseBody(body *ListAudienceMasterListsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsNotFoundResponseBody runs the validations
+// defined on ListAudienceMasterListsNotFoundResponseBody
+func ValidateListAudienceMasterListsNotFoundResponseBody(body *ListAudienceMasterListsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsPayloadTooLargeResponseBody runs the
+// validations defined on ListAudienceMasterListsPayloadTooLargeResponseBody
+func ValidateListAudienceMasterListsPayloadTooLargeResponseBody(body *ListAudienceMasterListsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListAudienceMasterListsUnauthorizedResponseBody runs the validations
+// defined on ListAudienceMasterListsUnauthorizedResponseBody
+func ValidateListAudienceMasterListsUnauthorizedResponseBody(body *ListAudienceMasterListsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterBadRequestResponseBody runs the validations
+// defined on PlanAudienceBrandMasterBadRequestResponseBody
+func ValidatePlanAudienceBrandMasterBadRequestResponseBody(body *PlanAudienceBrandMasterBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterConflictResponseBody runs the validations
+// defined on PlanAudienceBrandMasterConflictResponseBody
+func ValidatePlanAudienceBrandMasterConflictResponseBody(body *PlanAudienceBrandMasterConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterServiceUnavailableResponseBody runs the
+// validations defined on PlanAudienceBrandMasterServiceUnavailableResponseBody
+func ValidatePlanAudienceBrandMasterServiceUnavailableResponseBody(body *PlanAudienceBrandMasterServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterInternalServerErrorResponseBody runs the
+// validations defined on PlanAudienceBrandMasterInternalServerErrorResponseBody
+func ValidatePlanAudienceBrandMasterInternalServerErrorResponseBody(body *PlanAudienceBrandMasterInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterNotFoundResponseBody runs the validations
+// defined on PlanAudienceBrandMasterNotFoundResponseBody
+func ValidatePlanAudienceBrandMasterNotFoundResponseBody(body *PlanAudienceBrandMasterNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterPayloadTooLargeResponseBody runs the
+// validations defined on PlanAudienceBrandMasterPayloadTooLargeResponseBody
+func ValidatePlanAudienceBrandMasterPayloadTooLargeResponseBody(body *PlanAudienceBrandMasterPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidatePlanAudienceBrandMasterUnauthorizedResponseBody runs the validations
+// defined on PlanAudienceBrandMasterUnauthorizedResponseBody
+func ValidatePlanAudienceBrandMasterUnauthorizedResponseBody(body *PlanAudienceBrandMasterUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterComposePartialResponseBody runs the
+// validations defined on CreateAudienceBrandMasterComposePartialResponseBody
+func ValidateCreateAudienceBrandMasterComposePartialResponseBody(body *CreateAudienceBrandMasterComposePartialResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Suppression != nil {
+		if err2 := validateAudienceComposedListResponseBody(body.Suppression, "body.suppression"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Master != nil {
+		if err2 := validateAudienceComposedListResponseBody(body.Master, "body.master"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterInternalServerErrorResponseBody runs the
+// validations defined on
+// CreateAudienceBrandMasterInternalServerErrorResponseBody
+func ValidateCreateAudienceBrandMasterInternalServerErrorResponseBody(body *CreateAudienceBrandMasterInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterBadRequestResponseBody runs the validations
+// defined on CreateAudienceBrandMasterBadRequestResponseBody
+func ValidateCreateAudienceBrandMasterBadRequestResponseBody(body *CreateAudienceBrandMasterBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterConflictResponseBody runs the validations
+// defined on CreateAudienceBrandMasterConflictResponseBody
+func ValidateCreateAudienceBrandMasterConflictResponseBody(body *CreateAudienceBrandMasterConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterServiceUnavailableResponseBody runs the
+// validations defined on
+// CreateAudienceBrandMasterServiceUnavailableResponseBody
+func ValidateCreateAudienceBrandMasterServiceUnavailableResponseBody(body *CreateAudienceBrandMasterServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterNotFoundResponseBody runs the validations
+// defined on CreateAudienceBrandMasterNotFoundResponseBody
+func ValidateCreateAudienceBrandMasterNotFoundResponseBody(body *CreateAudienceBrandMasterNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterPayloadTooLargeResponseBody runs the
+// validations defined on CreateAudienceBrandMasterPayloadTooLargeResponseBody
+func ValidateCreateAudienceBrandMasterPayloadTooLargeResponseBody(body *CreateAudienceBrandMasterPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateAudienceBrandMasterUnauthorizedResponseBody runs the
+// validations defined on CreateAudienceBrandMasterUnauthorizedResponseBody
+func ValidateCreateAudienceBrandMasterUnauthorizedResponseBody(body *CreateAudienceBrandMasterUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateAudienceUpcomingEventResponseBody runs the validations defined on
 // audience-upcoming-event
 func ValidateAudienceUpcomingEventResponseBody(body *AudienceUpcomingEventResponseBody) (err error) {
@@ -7438,6 +8479,118 @@ func validateAudienceCustomSimilarListResponseBody(body *AudienceCustomSimilarLi
 	if body.Recommendation != nil {
 		if !(*body.Recommendation == "reuse" || *body.Recommendation == "update" || *body.Recommendation == "unrelated") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".recommendation", *body.Recommendation, []any{"reuse", "update", "unrelated"}))
+		}
+	}
+	return
+}
+
+// ValidateAudienceBrandMasterComponentResponseBody runs the validations
+// defined on audience-brand-master-component
+func ValidateAudienceBrandMasterComponentResponseBody(body *AudienceBrandMasterComponentResponseBody) (err error) {
+	if body.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	if body.Probe == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("probe", "body"))
+	}
+	if body.Role != nil {
+		if !(*body.Role == "opt-in" || *body.Role == "education" || *body.Role == "registrations") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"opt-in", "education", "registrations"}))
+		}
+	}
+	if body.List != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.List, "body.list"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateAudienceBrandMasterComponentResponseBody checks
+// audience-brand-master-component and reports errors using the path supplied
+// by its caller
+func validateAudienceBrandMasterComponentResponseBody(body *AudienceBrandMasterComponentResponseBody, path string) (err error) {
+	if body.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", path))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", path))
+	}
+	if body.Probe == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("probe", path))
+	}
+	if body.Role != nil {
+		if !(*body.Role == "opt-in" || *body.Role == "education" || *body.Role == "registrations") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"opt-in", "education", "registrations"}))
+		}
+	}
+	if body.List != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.List, path+".list"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateAudienceBrandMasterPlanResponseBody runs the validations defined on
+// audience-brand-master-plan
+func ValidateAudienceBrandMasterPlanResponseBody(body *AudienceBrandMasterPlanResponseBody) (err error) {
+	if body.Brand == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brand", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Components == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("components", "body"))
+	}
+	if body.Ready == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ready", "body"))
+	}
+	if body.Existing != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.Existing, "body.existing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Components {
+		if e != nil {
+			if err2 := validateAudienceBrandMasterComponentResponseBody(e, "body.components[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateAudienceBrandMasterPlanResponseBody checks
+// audience-brand-master-plan and reports errors using the path supplied by its
+// caller
+func validateAudienceBrandMasterPlanResponseBody(body *AudienceBrandMasterPlanResponseBody, path string) (err error) {
+	if body.Brand == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brand", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Components == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("components", path))
+	}
+	if body.Ready == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ready", path))
+	}
+	if body.Existing != nil {
+		if err2 := validateAudienceListSearchResultResponseBody(body.Existing, path+".existing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Components {
+		if e != nil {
+			if err2 := validateAudienceBrandMasterComponentResponseBody(e, path+".components[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

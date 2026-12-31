@@ -34,6 +34,9 @@ type Endpoints struct {
 	InterpretCustomAudience        goa.Endpoint
 	PreviewCustomAudience          goa.Endpoint
 	CreateCustomAudience           goa.Endpoint
+	ListAudienceMasterLists        goa.Endpoint
+	PlanAudienceBrandMaster        goa.Endpoint
+	CreateAudienceBrandMaster      goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the
@@ -59,6 +62,9 @@ func NewEndpoints(s Service) *Endpoints {
 		InterpretCustomAudience:        NewInterpretCustomAudienceEndpoint(s, a.JWTAuth),
 		PreviewCustomAudience:          NewPreviewCustomAudienceEndpoint(s, a.JWTAuth),
 		CreateCustomAudience:           NewCreateCustomAudienceEndpoint(s, a.JWTAuth),
+		ListAudienceMasterLists:        NewListAudienceMasterListsEndpoint(s, a.JWTAuth),
+		PlanAudienceBrandMaster:        NewPlanAudienceBrandMasterEndpoint(s, a.JWTAuth),
+		CreateAudienceBrandMaster:      NewCreateAudienceBrandMasterEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -82,6 +88,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.InterpretCustomAudience = m(e.InterpretCustomAudience)
 	e.PreviewCustomAudience = m(e.PreviewCustomAudience)
 	e.CreateCustomAudience = m(e.CreateCustomAudience)
+	e.ListAudienceMasterLists = m(e.ListAudienceMasterLists)
+	e.PlanAudienceBrandMaster = m(e.PlanAudienceBrandMaster)
+	e.CreateAudienceBrandMaster = m(e.CreateAudienceBrandMaster)
 }
 
 // NewGetAudienceBuilderCapabilitiesEndpoint returns an endpoint function that
@@ -488,5 +497,77 @@ func NewCreateCustomAudienceEndpoint(s Service, authJWTFn security.AuthJWTFunc) 
 			return nil, err
 		}
 		return s.CreateCustomAudience(ctx, p)
+	}
+}
+
+// NewListAudienceMasterListsEndpoint returns an endpoint function that calls
+// the method "list-audience-master-lists" of service
+// "lfx-v2-campaign-service-audience-builder".
+func NewListAudienceMasterListsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListAudienceMasterListsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListAudienceMasterLists(ctx, p)
+	}
+}
+
+// NewPlanAudienceBrandMasterEndpoint returns an endpoint function that calls
+// the method "plan-audience-brand-master" of service
+// "lfx-v2-campaign-service-audience-builder".
+func NewPlanAudienceBrandMasterEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*PlanAudienceBrandMasterPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.PlanAudienceBrandMaster(ctx, p)
+	}
+}
+
+// NewCreateAudienceBrandMasterEndpoint returns an endpoint function that calls
+// the method "create-audience-brand-master" of service
+// "lfx-v2-campaign-service-audience-builder".
+func NewCreateAudienceBrandMasterEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateAudienceBrandMasterPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateAudienceBrandMaster(ctx, p)
 	}
 }

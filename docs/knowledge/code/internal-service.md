@@ -2232,8 +2232,9 @@ failure rate rather than only as users reporting a missing banner.
 
 ## Audience-builder handlers (LFXV2-2770)
 
-`audience_explore.go` serves fourteen of the seventeen `audience-builder` endpoints
-(`audience_custom.go`, below, serves the three custom ones), and both do three things and
+`audience_explore.go` serves fourteen of the twenty `audience-builder` endpoints
+(`audience_custom.go`, below, serves the three custom ones and `audience_brand_master.go` the
+three brand master ones), and all three do three things and
 nothing else: it refuses unauthenticated callers, it maps the orchestration's transport-neutral
 results onto the generated Goa types, and it turns failures into the statuses the contract
 declares. Everything about WHICH lists an audience is made of lives in
@@ -2263,6 +2264,15 @@ SPECIFIC reason (unknown property names, the criteria rule broken) instead of th
 "check the event URL or list reference" text, which names neither thing a custom request has; a
 missing model is a 503 that points the operator at the criteria form. Property types are never
 read from the caller — `Enumeration` is set by the orchestration from the portal.
+
+`audience_brand_master.go` (2026-12-30) adds the three brand master list handlers for the custom
+builder's mailability gate when the brand's master was not found: `list-audience-master-lists`
+(the portal's standing masters to pick from), `plan-audience-brand-master` (what the brand's own
+would be built from, nothing created) and `create-audience-brand-master` (the create; a master the
+brand already has comes back with `created: false`). The plan's `ready` is the orchestration's
+`BrandMasterPlan.Ready()`. Refusals go through `customErr`, so "no opt-in list for this brand" is a
+400 carrying that reason, and an unconfirmed create is the same `ComposePartial` the custom create
+raises, which the UI must not retry.
 
 The split matters most for error mapping. A 404 on a list an operator typed is an ANSWER they
 act on; the same failure reported as a 500 sends them looking for an outage that does not exist.

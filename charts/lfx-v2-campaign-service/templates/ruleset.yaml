@@ -359,6 +359,11 @@ spec:
           - path: /projects/:projectId/audience-builder/custom/interpret
           - path: /projects/:projectId/audience-builder/custom/preview
           - path: /projects/:projectId/audience-builder/custom/create
+          # The custom builder's mailability gate when the brand's master was not found:
+          # the portal's standing masters to pick from, the plan of the brand's own, and
+          # its create (one more non-idempotent list create, so spelled out like the rest).
+          - path: /projects/:projectId/audience-builder/master-lists
+          - path: /projects/:projectId/audience-builder/master-lists/plan
       execute:
         - authenticator: oidc
         - authenticator: anonymous_authenticator

@@ -32,11 +32,14 @@ type Client struct {
 	InterpretCustomAudienceEndpoint        goa.Endpoint
 	PreviewCustomAudienceEndpoint          goa.Endpoint
 	CreateCustomAudienceEndpoint           goa.Endpoint
+	ListAudienceMasterListsEndpoint        goa.Endpoint
+	PlanAudienceBrandMasterEndpoint        goa.Endpoint
+	CreateAudienceBrandMasterEndpoint      goa.Endpoint
 }
 
 // NewClient initializes a "lfx-v2-campaign-service-audience-builder" service
 // client given the endpoints.
-func NewClient(getAudienceBuilderCapabilities, listAudienceUpcomingEvents, discoverAudienceLists, searchAudienceLists, getAudienceSuppressionLists, getAudienceLastSent, getAudienceNewsletterBrands, getAudienceBrandNewsletters, getExistingAudienceMasterLists, previewAudienceCount, describeAudienceLists, composeAudienceMaster, attachExistingAudience, runAudienceQa, interpretCustomAudience, previewCustomAudience, createCustomAudience goa.Endpoint) *Client {
+func NewClient(getAudienceBuilderCapabilities, listAudienceUpcomingEvents, discoverAudienceLists, searchAudienceLists, getAudienceSuppressionLists, getAudienceLastSent, getAudienceNewsletterBrands, getAudienceBrandNewsletters, getExistingAudienceMasterLists, previewAudienceCount, describeAudienceLists, composeAudienceMaster, attachExistingAudience, runAudienceQa, interpretCustomAudience, previewCustomAudience, createCustomAudience, listAudienceMasterLists, planAudienceBrandMaster, createAudienceBrandMaster goa.Endpoint) *Client {
 	return &Client{
 		GetAudienceBuilderCapabilitiesEndpoint: getAudienceBuilderCapabilities,
 		ListAudienceUpcomingEventsEndpoint:     listAudienceUpcomingEvents,
@@ -55,6 +58,9 @@ func NewClient(getAudienceBuilderCapabilities, listAudienceUpcomingEvents, disco
 		InterpretCustomAudienceEndpoint:        interpretCustomAudience,
 		PreviewCustomAudienceEndpoint:          previewCustomAudience,
 		CreateCustomAudienceEndpoint:           createCustomAudience,
+		ListAudienceMasterListsEndpoint:        listAudienceMasterLists,
+		PlanAudienceBrandMasterEndpoint:        planAudienceBrandMaster,
+		CreateAudienceBrandMasterEndpoint:      createAudienceBrandMaster,
 	}
 }
 
@@ -399,4 +405,65 @@ func (c *Client) CreateCustomAudience(ctx context.Context, p *CreateCustomAudien
 		return
 	}
 	return ires.(*AudienceComposedList), nil
+}
+
+// ListAudienceMasterLists calls the "list-audience-master-lists" endpoint of
+// the "lfx-v2-campaign-service-audience-builder" service.
+// ListAudienceMasterLists may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) ListAudienceMasterLists(ctx context.Context, p *ListAudienceMasterListsPayload) (res *ListAudienceMasterListsResult, err error) {
+	var ires any
+	ires, err = c.ListAudienceMasterListsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ListAudienceMasterListsResult), nil
+}
+
+// PlanAudienceBrandMaster calls the "plan-audience-brand-master" endpoint of
+// the "lfx-v2-campaign-service-audience-builder" service.
+// PlanAudienceBrandMaster may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) PlanAudienceBrandMaster(ctx context.Context, p *PlanAudienceBrandMasterPayload) (res *AudienceBrandMasterPlan, err error) {
+	var ires any
+	ires, err = c.PlanAudienceBrandMasterEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AudienceBrandMasterPlan), nil
+}
+
+// CreateAudienceBrandMaster calls the "create-audience-brand-master" endpoint
+// of the "lfx-v2-campaign-service-audience-builder" service.
+// CreateAudienceBrandMaster may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "ComposePartial" (type *AudienceComposePartialError): The create is unconfirmed; do not retry
+//   - error: internal error
+func (c *Client) CreateAudienceBrandMaster(ctx context.Context, p *CreateAudienceBrandMasterPayload) (res *AudienceBrandMasterResult, err error) {
+	var ires any
+	ires, err = c.CreateAudienceBrandMasterEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AudienceBrandMasterResult), nil
 }

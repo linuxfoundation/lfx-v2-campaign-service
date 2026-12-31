@@ -1128,6 +1128,255 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/audience-builder/master-lists:
+        get:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: list-audience-master-lists lfx-v2-campaign-service-audience-builder
+            description: 'The portal''s standing brand master lists, newest quarter first: the choices for a custom audience''s mailability gate when the brand''s own was not found.'
+            operationId: lfx-v2-campaign-service-audience-builder#list-audience-master-lists
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LfxV2CampaignServiceAudienceBuilderListAudienceMasterListsResponseBody'
+                        required:
+                            - lists
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        post:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: create-audience-brand-master lfx-v2-campaign-service-audience-builder
+            description: Create a brand's standing master list in the project's HubSpot portal from its member lists. A master the brand already has is returned as it is; otherwise NOT idempotent.
+            operationId: lfx-v2-campaign-service-audience-builder#create-audience-brand-master
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: Create-Audience-Brand-MasterRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterRequestBody'
+                    required:
+                        - brand
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/AudienceBrandMasterResult'
+                        required:
+                            - list
+                            - created
+                            - plan
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'ComposePartial: The create is unconfirmed; do not retry'
+                    schema:
+                        $ref: '#/definitions/AudienceComposePartialError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/audience-builder/master-lists/plan:
+        get:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: plan-audience-brand-master lfx-v2-campaign-service-audience-builder
+            description: 'What a brand''s standing master list would be built from: its opt-in list, the education enrollees and every event registration. Creates nothing.'
+            operationId: lfx-v2-campaign-service-audience-builder#plan-audience-brand-master
+            parameters:
+                - name: brand
+                  in: query
+                  description: The brand the master is for
+                  required: true
+                  type: string
+                  maxLength: 64
+                  minLength: 1
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/AudienceBrandMasterPlan'
+                        required:
+                            - brand
+                            - name
+                            - components
+                            - ready
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/audience-builder/newsletter-brands:
         get:
             tags:
@@ -22574,6 +22823,193 @@ definitions:
             - master
             - suppression_list_ids
             - audience
+    AudienceBrandMasterComponent:
+        title: AudienceBrandMasterComponent
+        type: object
+        properties:
+            list:
+                $ref: '#/definitions/AudienceListSearchResult'
+            probe:
+                type: string
+                description: The name the portal was searched for; the name to create the list under when it is missing
+                example: Consequatur amet voluptatem et ullam sed enim.
+            required:
+                type: boolean
+                description: Whether the master cannot be built without it
+                example: true
+            role:
+                type: string
+                description: What the member list contributes
+                example: registrations
+                enum:
+                    - opt-in
+                    - education
+                    - registrations
+        example:
+            list:
+                hubspot_url: Sequi hic ut culpa repellat.
+                list_id: Necessitatibus non adipisci.
+                name: Nam assumenda sit dolorem cupiditate.
+                size: 3935453728792165491
+            probe: Consequatur amet voluptatem et ullam sed enim.
+            required: true
+            role: registrations
+        required:
+            - role
+            - required
+            - probe
+    AudienceBrandMasterPlan:
+        title: AudienceBrandMasterPlan
+        type: object
+        properties:
+            brand:
+                type: string
+                description: The brand, as given
+                example: Dolorem illo.
+            components:
+                type: array
+                items:
+                    $ref: '#/definitions/AudienceBrandMasterComponent'
+                description: The member lists, in filter order
+                example:
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+            existing:
+                $ref: '#/definitions/AudienceListSearchResult'
+            name:
+                type: string
+                description: The name the master would be created under
+                example: Quisquam voluptas voluptatem impedit mollitia provident accusamus.
+            ready:
+                type: boolean
+                description: 'Whether it can be created: no master yet, every required member list found'
+                example: false
+        example:
+            brand: Dolorem illo.
+            components:
+                - list:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                  probe: Consequatur amet voluptatem et ullam sed enim.
+                  required: true
+                  role: registrations
+                - list:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                  probe: Consequatur amet voluptatem et ullam sed enim.
+                  required: true
+                  role: registrations
+                - list:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                  probe: Consequatur amet voluptatem et ullam sed enim.
+                  required: true
+                  role: registrations
+            existing:
+                hubspot_url: Sequi hic ut culpa repellat.
+                list_id: Necessitatibus non adipisci.
+                name: Nam assumenda sit dolorem cupiditate.
+                size: 3935453728792165491
+            name: Quisquam voluptas voluptatem impedit mollitia provident accusamus.
+            ready: false
+        required:
+            - brand
+            - name
+            - components
+            - ready
+    AudienceBrandMasterResult:
+        title: AudienceBrandMasterResult
+        type: object
+        properties:
+            created:
+                type: boolean
+                description: Whether this call created it
+                example: true
+            list:
+                $ref: '#/definitions/AudienceListSearchResult'
+            plan:
+                $ref: '#/definitions/AudienceBrandMasterPlan'
+        example:
+            created: true
+            list:
+                hubspot_url: Sequi hic ut culpa repellat.
+                list_id: Necessitatibus non adipisci.
+                name: Nam assumenda sit dolorem cupiditate.
+                size: 3935453728792165491
+            plan:
+                brand: Omnis recusandae ex ducimus non ab.
+                components:
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                existing:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                name: Omnis praesentium omnis et aut quis eos.
+                ready: true
+        required:
+            - list
+            - created
+            - plan
     AudienceBuilderCapabilities:
         title: AudienceBuilderCapabilities
         type: object
@@ -33796,6 +34232,20 @@ definitions:
                 name: Qui placeat aut.
         required:
             - compose
+    LfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterRequestBody:
+        title: LfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterRequestBody
+        type: object
+        properties:
+            brand:
+                type: string
+                description: The brand the master is for
+                example: zvn
+                minLength: 1
+                maxLength: 64
+        example:
+            brand: zvn
+        required:
+            - brand
     LfxV2CampaignServiceAudienceBuilderCreateCustomAudienceRequestBody:
         title: LfxV2CampaignServiceAudienceBuilderCreateCustomAudienceRequestBody
         type: object
@@ -34392,6 +34842,44 @@ definitions:
             request: b
         required:
             - request
+    LfxV2CampaignServiceAudienceBuilderListAudienceMasterListsResponseBody:
+        title: LfxV2CampaignServiceAudienceBuilderListAudienceMasterListsResponseBody
+        type: object
+        properties:
+            lists:
+                type: array
+                items:
+                    $ref: '#/definitions/AudienceListSearchResult'
+                description: Standing master lists
+                example:
+                    - hubspot_url: Sequi hic ut culpa repellat.
+                      list_id: Necessitatibus non adipisci.
+                      name: Nam assumenda sit dolorem cupiditate.
+                      size: 3935453728792165491
+                    - hubspot_url: Sequi hic ut culpa repellat.
+                      list_id: Necessitatibus non adipisci.
+                      name: Nam assumenda sit dolorem cupiditate.
+                      size: 3935453728792165491
+                    - hubspot_url: Sequi hic ut culpa repellat.
+                      list_id: Necessitatibus non adipisci.
+                      name: Nam assumenda sit dolorem cupiditate.
+                      size: 3935453728792165491
+        example:
+            lists:
+                - hubspot_url: Sequi hic ut culpa repellat.
+                  list_id: Necessitatibus non adipisci.
+                  name: Nam assumenda sit dolorem cupiditate.
+                  size: 3935453728792165491
+                - hubspot_url: Sequi hic ut culpa repellat.
+                  list_id: Necessitatibus non adipisci.
+                  name: Nam assumenda sit dolorem cupiditate.
+                  size: 3935453728792165491
+                - hubspot_url: Sequi hic ut culpa repellat.
+                  list_id: Necessitatibus non adipisci.
+                  name: Nam assumenda sit dolorem cupiditate.
+                  size: 3935453728792165491
+        required:
+            - lists
     LfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsResponseBody:
         title: LfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsResponseBody
         type: object

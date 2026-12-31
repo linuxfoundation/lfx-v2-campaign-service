@@ -651,6 +651,23 @@ lists (and lists attached without a composed master) carry no suppression by des
 this every one of them failed QA despite going out suppressed.
 
 
+## Brand master lists (`builder_brand_master.go`, 2026-12-30)
+
+What a brand's standing master IS, read from the portal: every one ("26Q2 - The Linux Foundation
+- Master-list", CNCF's, PyTorch's, FINOS's, Valkey's) is the OR of `IN_LIST` member lists — the
+brand's opt-in list ("26Q1 - Opt-In Contacts For LF newsletter or LF Events or <Brand>", or
+"... or <Brand>"), plus where the brand uses them the portfolio's "All Education Enrolled volume"
+and "(Segment) 26Q1-All Event Registrations". `BrandMasterComponents(brand)` is that recipe: the
+opt-in list is required, the other two optional, each with its probes and an accept function.
+`MatchesBrandOptIn` reads the brand from the LAST "or" segment, so "... or LF Events or CNCF" is
+CNCF's and "... or LF Events" is LF's own, and a slot naming no single brand ("AAIF or AI_Data OR
+Events") is nobody's. `BrandMasterPlan` holds the search results; `Ready()` is no existing master,
+every required list found and at least one list to build from; `Missing()` names the required
+lists to create. `BrandMasterListName` is `<YYQN> - <Brand> - Master-list`, the shape
+`MatchesBrandMaster` finds next time. `IsStandingMasterList` is the dropdown's filter: some brand's
+master (any of the three spellings), never a master exclusion, a per-event `... - Master` or a test
+list.
+
 ## Plain-English list descriptions (`describe.go`, 2026-11-25)
 
 An operator choosing who an email goes to sees list NAMES, and a name is a claim, not a

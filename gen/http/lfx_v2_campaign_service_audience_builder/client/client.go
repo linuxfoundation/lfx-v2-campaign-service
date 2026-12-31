@@ -86,6 +86,18 @@ type Client struct {
 	// create-custom-audience endpoint.
 	CreateCustomAudienceDoer goahttp.Doer
 
+	// ListAudienceMasterLists Doer is the HTTP client used to make requests to the
+	// list-audience-master-lists endpoint.
+	ListAudienceMasterListsDoer goahttp.Doer
+
+	// PlanAudienceBrandMaster Doer is the HTTP client used to make requests to the
+	// plan-audience-brand-master endpoint.
+	PlanAudienceBrandMasterDoer goahttp.Doer
+
+	// CreateAudienceBrandMaster Doer is the HTTP client used to make requests to
+	// the create-audience-brand-master endpoint.
+	CreateAudienceBrandMasterDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -124,6 +136,9 @@ func NewClient(
 		InterpretCustomAudienceDoer:        doer,
 		PreviewCustomAudienceDoer:          doer,
 		CreateCustomAudienceDoer:           doer,
+		ListAudienceMasterListsDoer:        doer,
+		PlanAudienceBrandMasterDoer:        doer,
+		CreateAudienceBrandMasterDoer:      doer,
 		RestoreResponseBody:                restoreBody,
 		scheme:                             scheme,
 		host:                               host,
@@ -551,6 +566,81 @@ func (c *Client) CreateCustomAudience() goa.Endpoint {
 		resp, err := c.CreateCustomAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "create-custom-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListAudienceMasterLists returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-audience-builder service list-audience-master-lists
+// server.
+func (c *Client) ListAudienceMasterLists() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListAudienceMasterListsRequest(c.encoder)
+		decodeResponse = DecodeListAudienceMasterListsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListAudienceMasterListsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListAudienceMasterListsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "list-audience-master-lists", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// PlanAudienceBrandMaster returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-audience-builder service plan-audience-brand-master
+// server.
+func (c *Client) PlanAudienceBrandMaster() goa.Endpoint {
+	var (
+		encodeRequest  = EncodePlanAudienceBrandMasterRequest(c.encoder)
+		decodeResponse = DecodePlanAudienceBrandMasterResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildPlanAudienceBrandMasterRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.PlanAudienceBrandMasterDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "plan-audience-brand-master", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateAudienceBrandMaster returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-audience-builder service
+// create-audience-brand-master server.
+func (c *Client) CreateAudienceBrandMaster() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateAudienceBrandMasterRequest(c.encoder)
+		decodeResponse = DecodeCreateAudienceBrandMasterResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateAudienceBrandMasterRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateAudienceBrandMasterDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "create-audience-brand-master", err)
 		}
 		return decodeResponse(resp)
 	}

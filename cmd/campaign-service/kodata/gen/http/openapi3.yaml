@@ -1976,6 +1976,429 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/audience-builder/master-lists:
+        get:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: list-audience-master-lists lfx-v2-campaign-service-audience-builder
+            description: 'The portal''s standing brand master lists, newest quarter first: the choices for a custom audience''s mailability gate when the brand''s own was not found.'
+            operationId: lfx-v2-campaign-service-audience-builder#list-audience-master-lists
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SearchAudienceListsResponseBody'
+                            example:
+                                lists:
+                                    - hubspot_url: Sequi hic ut culpa repellat.
+                                      list_id: Necessitatibus non adipisci.
+                                      name: Nam assumenda sit dolorem cupiditate.
+                                      size: 3935453728792165491
+                                    - hubspot_url: Sequi hic ut culpa repellat.
+                                      list_id: Necessitatibus non adipisci.
+                                      name: Nam assumenda sit dolorem cupiditate.
+                                      size: 3935453728792165491
+                                    - hubspot_url: Sequi hic ut culpa repellat.
+                                      list_id: Necessitatibus non adipisci.
+                                      name: Nam assumenda sit dolorem cupiditate.
+                                      size: 3935453728792165491
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+        post:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: create-audience-brand-master lfx-v2-campaign-service-audience-builder
+            description: Create a brand's standing master list in the project's HubSpot portal from its member lists. A master the brand already has is returned as it is; otherwise NOT idempotent.
+            operationId: lfx-v2-campaign-service-audience-builder#create-audience-brand-master
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-audience-brand-master.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateAudienceBrandMasterRequestBody'
+                        example:
+                            brand: zvn
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AudienceBrandMasterResult'
+                            example:
+                                created: true
+                                list:
+                                    hubspot_url: Sequi hic ut culpa repellat.
+                                    list_id: Necessitatibus non adipisci.
+                                    name: Nam assumenda sit dolorem cupiditate.
+                                    size: 3935453728792165491
+                                plan:
+                                    brand: Omnis recusandae ex ducimus non ab.
+                                    components:
+                                        - list:
+                                            hubspot_url: Sequi hic ut culpa repellat.
+                                            list_id: Necessitatibus non adipisci.
+                                            name: Nam assumenda sit dolorem cupiditate.
+                                            size: 3935453728792165491
+                                          probe: Consequatur amet voluptatem et ullam sed enim.
+                                          required: true
+                                          role: registrations
+                                        - list:
+                                            hubspot_url: Sequi hic ut culpa repellat.
+                                            list_id: Necessitatibus non adipisci.
+                                            name: Nam assumenda sit dolorem cupiditate.
+                                            size: 3935453728792165491
+                                          probe: Consequatur amet voluptatem et ullam sed enim.
+                                          required: true
+                                          role: registrations
+                                        - list:
+                                            hubspot_url: Sequi hic ut culpa repellat.
+                                            list_id: Necessitatibus non adipisci.
+                                            name: Nam assumenda sit dolorem cupiditate.
+                                            size: 3935453728792165491
+                                          probe: Consequatur amet voluptatem et ullam sed enim.
+                                          required: true
+                                          role: registrations
+                                        - list:
+                                            hubspot_url: Sequi hic ut culpa repellat.
+                                            list_id: Necessitatibus non adipisci.
+                                            name: Nam assumenda sit dolorem cupiditate.
+                                            size: 3935453728792165491
+                                          probe: Consequatur amet voluptatem et ullam sed enim.
+                                          required: true
+                                          role: registrations
+                                    existing:
+                                        hubspot_url: Sequi hic ut culpa repellat.
+                                        list_id: Necessitatibus non adipisci.
+                                        name: Nam assumenda sit dolorem cupiditate.
+                                        size: 3935453728792165491
+                                    name: Omnis praesentium omnis et aut quis eos.
+                                    ready: true
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'ComposePartial: The create is unconfirmed; do not retry'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AudienceComposePartialError'
+                            example:
+                                code: "500"
+                                master:
+                                    hubspot_url: Aliquam quis dicta voluptas odio quo.
+                                    list_id: Quia nihil qui ab accusamus tempora culpa.
+                                    name: Eaque dicta qui numquam.
+                                    size: 4504693386713616226
+                                master_name: Quae odit doloremque non illum id.
+                                message: Compose failed after creating or possibly creating platform state that must be reconciled before retrying.
+                                suppression:
+                                    hubspot_url: Aliquam quis dicta voluptas odio quo.
+                                    list_id: Quia nihil qui ab accusamus tempora culpa.
+                                    name: Eaque dicta qui numquam.
+                                    size: 4504693386713616226
+                                suppression_name: Non mollitia in.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/audience-builder/master-lists/plan:
+        get:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: plan-audience-brand-master lfx-v2-campaign-service-audience-builder
+            description: 'What a brand''s standing master list would be built from: its opt-in list, the education enrollees and every event registration. Creates nothing.'
+            operationId: lfx-v2-campaign-service-audience-builder#plan-audience-brand-master
+            parameters:
+                - name: brand
+                  in: query
+                  description: The brand the master is for
+                  allowEmptyValue: true
+                  required: true
+                  schema:
+                    type: string
+                    description: The brand the master is for
+                    example: "7"
+                    minLength: 1
+                    maxLength: 64
+                  example: "7"
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AudienceBrandMasterPlan'
+                            example:
+                                brand: Dolorem illo.
+                                components:
+                                    - list:
+                                        hubspot_url: Sequi hic ut culpa repellat.
+                                        list_id: Necessitatibus non adipisci.
+                                        name: Nam assumenda sit dolorem cupiditate.
+                                        size: 3935453728792165491
+                                      probe: Consequatur amet voluptatem et ullam sed enim.
+                                      required: true
+                                      role: registrations
+                                    - list:
+                                        hubspot_url: Sequi hic ut culpa repellat.
+                                        list_id: Necessitatibus non adipisci.
+                                        name: Nam assumenda sit dolorem cupiditate.
+                                        size: 3935453728792165491
+                                      probe: Consequatur amet voluptatem et ullam sed enim.
+                                      required: true
+                                      role: registrations
+                                    - list:
+                                        hubspot_url: Sequi hic ut culpa repellat.
+                                        list_id: Necessitatibus non adipisci.
+                                        name: Nam assumenda sit dolorem cupiditate.
+                                        size: 3935453728792165491
+                                      probe: Consequatur amet voluptatem et ullam sed enim.
+                                      required: true
+                                      role: registrations
+                                existing:
+                                    hubspot_url: Sequi hic ut culpa repellat.
+                                    list_id: Necessitatibus non adipisci.
+                                    name: Nam assumenda sit dolorem cupiditate.
+                                    size: 3935453728792165491
+                                name: Quisquam voluptas voluptatem impedit mollitia provident accusamus.
+                                ready: false
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/audience-builder/newsletter-brands:
         get:
             tags:
@@ -34156,6 +34579,190 @@ components:
                 - master
                 - suppression_list_ids
                 - audience
+        AudienceBrandMasterComponent:
+            type: object
+            properties:
+                list:
+                    $ref: '#/components/schemas/AudienceListSearchResult'
+                probe:
+                    type: string
+                    description: The name the portal was searched for; the name to create the list under when it is missing
+                    example: Consequatur amet voluptatem et ullam sed enim.
+                required:
+                    type: boolean
+                    description: Whether the master cannot be built without it
+                    example: true
+                role:
+                    type: string
+                    description: What the member list contributes
+                    example: registrations
+                    enum:
+                        - opt-in
+                        - education
+                        - registrations
+            example:
+                list:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                probe: Consequatur amet voluptatem et ullam sed enim.
+                required: true
+                role: registrations
+            required:
+                - role
+                - required
+                - probe
+        AudienceBrandMasterPlan:
+            type: object
+            properties:
+                brand:
+                    type: string
+                    description: The brand, as given
+                    example: Dolorem illo.
+                components:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AudienceBrandMasterComponent'
+                    description: The member lists, in filter order
+                    example:
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                existing:
+                    $ref: '#/components/schemas/AudienceListSearchResult'
+                name:
+                    type: string
+                    description: The name the master would be created under
+                    example: Quisquam voluptas voluptatem impedit mollitia provident accusamus.
+                ready:
+                    type: boolean
+                    description: 'Whether it can be created: no master yet, every required member list found'
+                    example: false
+            example:
+                brand: Dolorem illo.
+                components:
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                    - list:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                      probe: Consequatur amet voluptatem et ullam sed enim.
+                      required: true
+                      role: registrations
+                existing:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                name: Quisquam voluptas voluptatem impedit mollitia provident accusamus.
+                ready: false
+            required:
+                - brand
+                - name
+                - components
+                - ready
+        AudienceBrandMasterResult:
+            type: object
+            properties:
+                created:
+                    type: boolean
+                    description: Whether this call created it
+                    example: true
+                list:
+                    $ref: '#/components/schemas/AudienceListSearchResult'
+                plan:
+                    $ref: '#/components/schemas/AudienceBrandMasterPlan'
+            example:
+                created: true
+                list:
+                    hubspot_url: Sequi hic ut culpa repellat.
+                    list_id: Necessitatibus non adipisci.
+                    name: Nam assumenda sit dolorem cupiditate.
+                    size: 3935453728792165491
+                plan:
+                    brand: Omnis recusandae ex ducimus non ab.
+                    components:
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                        - list:
+                            hubspot_url: Sequi hic ut culpa repellat.
+                            list_id: Necessitatibus non adipisci.
+                            name: Nam assumenda sit dolorem cupiditate.
+                            size: 3935453728792165491
+                          probe: Consequatur amet voluptatem et ullam sed enim.
+                          required: true
+                          role: registrations
+                    existing:
+                        hubspot_url: Sequi hic ut culpa repellat.
+                        list_id: Necessitatibus non adipisci.
+                        name: Nam assumenda sit dolorem cupiditate.
+                        size: 3935453728792165491
+                    name: Omnis praesentium omnis et aut quis eos.
+                    ready: true
+            required:
+                - list
+                - created
+                - plan
         AudienceBuilderCapabilities:
             type: object
             properties:
@@ -38956,6 +39563,20 @@ components:
                 rule_name: KubeCon registration
             required:
                 - rule_id
+        CreateAudienceBrandMasterRequestBody:
+            type: object
+            properties:
+                brand:
+                    type: string
+                    description: The brand the master is for
+                    example: zvn
+                    minLength: 1
+                    maxLength: 64
+            description: Request body for create-audience-brand-master.
+            example:
+                brand: zvn
+            required:
+                - brand
         CreateAudienceRequestBody:
             type: object
             properties:

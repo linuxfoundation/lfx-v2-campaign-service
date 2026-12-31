@@ -37,6 +37,9 @@ type Server struct {
 	InterpretCustomAudience        http.Handler
 	PreviewCustomAudience          http.Handler
 	CreateCustomAudience           http.Handler
+	ListAudienceMasterLists        http.Handler
+	PlanAudienceBrandMaster        http.Handler
+	CreateAudienceBrandMaster      http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -84,6 +87,9 @@ func New(
 			{"InterpretCustomAudience", "POST", "/projects/{project_id}/audience-builder/custom/interpret"},
 			{"PreviewCustomAudience", "POST", "/projects/{project_id}/audience-builder/custom/preview"},
 			{"CreateCustomAudience", "POST", "/projects/{project_id}/audience-builder/custom/create"},
+			{"ListAudienceMasterLists", "GET", "/projects/{project_id}/audience-builder/master-lists"},
+			{"PlanAudienceBrandMaster", "GET", "/projects/{project_id}/audience-builder/master-lists/plan"},
+			{"CreateAudienceBrandMaster", "POST", "/projects/{project_id}/audience-builder/master-lists"},
 		},
 		GetAudienceBuilderCapabilities: NewGetAudienceBuilderCapabilitiesHandler(e.GetAudienceBuilderCapabilities, mux, decoder, encoder, errhandler, formatter),
 		ListAudienceUpcomingEvents:     NewListAudienceUpcomingEventsHandler(e.ListAudienceUpcomingEvents, mux, decoder, encoder, errhandler, formatter),
@@ -102,6 +108,9 @@ func New(
 		InterpretCustomAudience:        NewInterpretCustomAudienceHandler(e.InterpretCustomAudience, mux, decoder, encoder, errhandler, formatter),
 		PreviewCustomAudience:          NewPreviewCustomAudienceHandler(e.PreviewCustomAudience, mux, decoder, encoder, errhandler, formatter),
 		CreateCustomAudience:           NewCreateCustomAudienceHandler(e.CreateCustomAudience, mux, decoder, encoder, errhandler, formatter),
+		ListAudienceMasterLists:        NewListAudienceMasterListsHandler(e.ListAudienceMasterLists, mux, decoder, encoder, errhandler, formatter),
+		PlanAudienceBrandMaster:        NewPlanAudienceBrandMasterHandler(e.PlanAudienceBrandMaster, mux, decoder, encoder, errhandler, formatter),
+		CreateAudienceBrandMaster:      NewCreateAudienceBrandMasterHandler(e.CreateAudienceBrandMaster, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -127,6 +136,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.InterpretCustomAudience = m(s.InterpretCustomAudience)
 	s.PreviewCustomAudience = m(s.PreviewCustomAudience)
 	s.CreateCustomAudience = m(s.CreateCustomAudience)
+	s.ListAudienceMasterLists = m(s.ListAudienceMasterLists)
+	s.PlanAudienceBrandMaster = m(s.PlanAudienceBrandMaster)
+	s.CreateAudienceBrandMaster = m(s.CreateAudienceBrandMaster)
 }
 
 // MethodNames returns the methods served.
@@ -152,6 +164,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountInterpretCustomAudienceHandler(mux, h.InterpretCustomAudience)
 	MountPreviewCustomAudienceHandler(mux, h.PreviewCustomAudience)
 	MountCreateCustomAudienceHandler(mux, h.CreateCustomAudience)
+	MountListAudienceMasterListsHandler(mux, h.ListAudienceMasterLists)
+	MountPlanAudienceBrandMasterHandler(mux, h.PlanAudienceBrandMaster)
+	MountCreateAudienceBrandMasterHandler(mux, h.CreateAudienceBrandMaster)
 }
 
 // Mount configures the mux to serve the
@@ -1072,6 +1087,171 @@ func NewCreateCustomAudienceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "create-custom-audience")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListAudienceMasterListsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-master-lists" endpoint.
+func MountListAudienceMasterListsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/audience-builder/master-lists", f)
+}
+
+// NewListAudienceMasterListsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-audience-builder"
+// service "list-audience-master-lists" endpoint.
+func NewListAudienceMasterListsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListAudienceMasterListsRequest(mux, decoder)
+		encodeResponse = EncodeListAudienceMasterListsResponse(encoder)
+		encodeError    = EncodeListAudienceMasterListsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-audience-master-lists")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountPlanAudienceBrandMasterHandler configures the mux to serve the
+// "lfx-v2-campaign-service-audience-builder" service
+// "plan-audience-brand-master" endpoint.
+func MountPlanAudienceBrandMasterHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/audience-builder/master-lists/plan", f)
+}
+
+// NewPlanAudienceBrandMasterHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-audience-builder"
+// service "plan-audience-brand-master" endpoint.
+func NewPlanAudienceBrandMasterHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodePlanAudienceBrandMasterRequest(mux, decoder)
+		encodeResponse = EncodePlanAudienceBrandMasterResponse(encoder)
+		encodeError    = EncodePlanAudienceBrandMasterError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "plan-audience-brand-master")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCreateAudienceBrandMasterHandler configures the mux to serve the
+// "lfx-v2-campaign-service-audience-builder" service
+// "create-audience-brand-master" endpoint.
+func MountCreateAudienceBrandMasterHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/audience-builder/master-lists", f)
+}
+
+// NewCreateAudienceBrandMasterHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-audience-builder"
+// service "create-audience-brand-master" endpoint.
+func NewCreateAudienceBrandMasterHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCreateAudienceBrandMasterRequest(mux, decoder)
+		encodeResponse = EncodeCreateAudienceBrandMasterResponse(encoder)
+		encodeError    = EncodeCreateAudienceBrandMasterError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "create-audience-brand-master")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
 		payload, err := decodeRequest(r)
 		if err != nil {

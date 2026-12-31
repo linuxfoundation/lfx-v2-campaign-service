@@ -832,3 +832,115 @@ func BuildCreateCustomAudiencePayload(lfxV2CampaignServiceAudienceBuilderCreateC
 
 	return v, nil
 }
+
+// BuildListAudienceMasterListsPayload builds the payload for the
+// lfx-v2-campaign-service-audience-builder list-audience-master-lists endpoint
+// from CLI flags.
+func BuildListAudienceMasterListsPayload(lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectID *string, lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerToken *string) (*lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceAudienceBuilderListAudienceMasterListsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildPlanAudienceBrandMasterPayload builds the payload for the
+// lfx-v2-campaign-service-audience-builder plan-audience-brand-master endpoint
+// from CLI flags.
+func BuildPlanAudienceBrandMasterPayload(lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectID *string, lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrand *string, lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerToken *string) (*lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterProjectID
+	}
+	var brand string
+	{
+		if lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrand == nil {
+			return nil, fmt.Errorf("missing required flag --brand")
+		}
+		brand = *lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBrand
+		if utf8.RuneCountInString(brand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("brand", brand, utf8.RuneCountInString(brand), 1, true))
+		}
+		if utf8.RuneCountInString(brand) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("brand", brand, utf8.RuneCountInString(brand), 64, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceAudienceBuilderPlanAudienceBrandMasterBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload{}
+	v.ProjectID = projectID
+	v.Brand = brand
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildCreateAudienceBrandMasterPayload builds the payload for the
+// lfx-v2-campaign-service-audience-builder create-audience-brand-master
+// endpoint from CLI flags.
+func BuildCreateAudienceBrandMasterPayload(lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBody *string, lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectID *string, lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerToken *string) (*lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload, error) {
+	var err error
+	var body CreateAudienceBrandMasterRequestBody
+	{
+		if lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"brand\": \"zvn\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.Brand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.brand", body.Brand, utf8.RuneCountInString(body.Brand), 1, true))
+		}
+		if utf8.RuneCountInString(body.Brand) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.brand", body.Brand, utf8.RuneCountInString(body.Brand), 64, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceAudienceBuilderCreateAudienceBrandMasterBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload{
+		Brand: body.Brand,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}

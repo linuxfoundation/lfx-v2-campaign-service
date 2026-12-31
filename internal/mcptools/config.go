@@ -123,6 +123,9 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			abHTTP.InterpretCustomAudience(),
 			abHTTP.PreviewCustomAudience(),
 			abHTTP.CreateCustomAudience(),
+			abHTTP.ListAudienceMasterLists(),
+			abHTTP.PlanAudienceBrandMaster(),
+			abHTTP.CreateAudienceBrandMaster(),
 		),
 		Briefs: briefs.NewClient(
 			brHTTP.CreateBrief(),

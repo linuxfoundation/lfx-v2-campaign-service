@@ -93,3 +93,18 @@ func PreviewCustomAudienceLfxV2CampaignServiceAudienceBuilderPath(projectID stri
 func CreateCustomAudienceLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/audience-builder/custom/create", projectID)
 }
+
+// ListAudienceMasterListsLfxV2CampaignServiceAudienceBuilderPath returns the URL path to the lfx-v2-campaign-service-audience-builder service list-audience-master-lists HTTP endpoint.
+func ListAudienceMasterListsLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/audience-builder/master-lists", projectID)
+}
+
+// PlanAudienceBrandMasterLfxV2CampaignServiceAudienceBuilderPath returns the URL path to the lfx-v2-campaign-service-audience-builder service plan-audience-brand-master HTTP endpoint.
+func PlanAudienceBrandMasterLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/audience-builder/master-lists/plan", projectID)
+}
+
+// CreateAudienceBrandMasterLfxV2CampaignServiceAudienceBuilderPath returns the URL path to the lfx-v2-campaign-service-audience-builder service create-audience-brand-master HTTP endpoint.
+func CreateAudienceBrandMasterLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/audience-builder/master-lists", projectID)
+}

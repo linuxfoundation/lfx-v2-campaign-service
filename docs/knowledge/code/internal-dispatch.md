@@ -6057,6 +6057,21 @@ which fails closed (no editions, or a `current_past` list without the explicit s
 `country_dropdown` is an enumeration, warns about each country that is not one of its options,
 since the enumeration branch can never match it.
 
+## Brand master lists (`audience_brand_master.go`, 2026-12-30)
+
+When Interpret finds no master for the brand, the operator is no longer left with an empty gate
+field. `MasterLists` lists the portal's standing masters (the three spellings `Master-list`,
+`Master list`, `Masterlist` searched, deduplicated, kept by `audience.IsStandingMasterList`, newest
+quarter first through `newerSuppression`) for the builder's dropdown. `PlanBrandMaster` says what
+the brand's own would be built from: the existing master, if any, through `bestMatchStrict` over
+`BrandMasterProbes`, then each `audience.BrandMasterComponents` member list the same strict way — a
+failed search is an error, never a "missing" list, because a master built from fewer lists than
+exist is the wrong gate and a master missed would be duplicated. `CreateBrandMaster` plans again,
+returns an existing master as it is (`Created: false`), refuses with `ErrInvalidRequest` naming
+the opt-in list to create when the plan is not ready, and otherwise creates
+`audience.BrandMasterListName` from `MasterListFilter` over the member ids through `createList`,
+an unconfirmed create becoming the `ComposePartialError` the custom create raises.
+
 ## Reddit audience read (`reddit_audience.go`, LFXV2-2665)
 
 `RedditDispatcher` implements `service.RedditAudienceReader` (`AudienceEnabled`,

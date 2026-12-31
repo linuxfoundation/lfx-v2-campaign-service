@@ -50,12 +50,12 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    RuleSet and the regex ever disagree, in either direction —
    `briefs` [+ nested campaigns], `jobs`, `google-ads/keywords|audience|campaign-ref|geo-targets`, `microsoft-ads/keywords|audience|campaign-ref` (LFXV2-2665), `(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience` and `reddit-ads/keywords` (LFXV2-2665), `(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref` (LFXV2-2665), `hubspot`, the single-path siblings of `briefs` (`fetch-event-url`, and `send-workflows`
    for a survey send series, each its own entry because `/briefs/**` does not cover a sibling),
-   and the seventeen
+   and the nineteen
    `audience-builder/*` leaves). The audience-builder family (LFXV2-2770) is enumerated
-   entry by entry rather than covered by an `audience-builder/**` wildcard: six of its
+   entry by entry rather than covered by an `audience-builder/**` wildcard: seven of its
    leaves are two segments deep (`lists/search`, `lists/describe`, `qa/run`, `custom/interpret`,
-   `custom/preview`, `custom/create`) so a single-segment capture
-   would miss them, and `compose-master` and `custom/create` write real contact lists into a
+   `custom/preview`, `custom/create`, `master-lists/plan`) so a single-segment capture
+   would miss them, and `compose-master`, `custom/create` and `POST master-lists` write real contact lists into a
    production HubSpot portal and are not idempotent, so a `**` that also authorized the bare base and
    the unimplemented `signal-list` would rule paths the service does not serve.
    **There is no `{provider}/metrics` entry.** The rule used to authorize

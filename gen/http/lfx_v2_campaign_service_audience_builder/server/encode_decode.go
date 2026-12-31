@@ -2944,6 +2944,513 @@ func EncodeCreateCustomAudienceError(encoder func(context.Context, http.Response
 	}
 }
 
+// EncodeListAudienceMasterListsResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-audience-builder
+// list-audience-master-lists endpoint.
+func EncodeListAudienceMasterListsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsResult)
+		enc := encoder(ctx, w)
+		body := NewListAudienceMasterListsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListAudienceMasterListsRequest returns a decoder for requests sent to
+// the lfx-v2-campaign-service-audience-builder list-audience-master-lists
+// endpoint.
+func DecodeListAudienceMasterListsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload, error) {
+		var payload *lfxv2campaignserviceaudiencebuilder.ListAudienceMasterListsPayload
+		var (
+			projectID   string
+			bearerToken *string
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		payload = NewListAudienceMasterListsPayload(projectID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeListAudienceMasterListsError returns an encoder for errors returned by
+// the list-audience-master-lists lfx-v2-campaign-service-audience-builder
+// endpoint.
+func EncodeListAudienceMasterListsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignserviceaudiencebuilder.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignserviceaudiencebuilder.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignserviceaudiencebuilder.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignserviceaudiencebuilder.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListAudienceMasterListsUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodePlanAudienceBrandMasterResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-audience-builder
+// plan-audience-brand-master endpoint.
+func EncodePlanAudienceBrandMasterResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan)
+		enc := encoder(ctx, w)
+		body := NewPlanAudienceBrandMasterResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodePlanAudienceBrandMasterRequest returns a decoder for requests sent to
+// the lfx-v2-campaign-service-audience-builder plan-audience-brand-master
+// endpoint.
+func DecodePlanAudienceBrandMasterRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload, error) {
+		var payload *lfxv2campaignserviceaudiencebuilder.PlanAudienceBrandMasterPayload
+		var (
+			projectID   string
+			brand       string
+			bearerToken *string
+			err         error
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		brand = r.URL.Query().Get("brand")
+		if brand == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("brand", "query string"))
+		}
+		if utf8.RuneCountInString(brand) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("brand", brand, utf8.RuneCountInString(brand), 1, true))
+		}
+		if utf8.RuneCountInString(brand) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("brand", brand, utf8.RuneCountInString(brand), 64, false))
+		}
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewPlanAudienceBrandMasterPayload(projectID, brand, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodePlanAudienceBrandMasterError returns an encoder for errors returned by
+// the plan-audience-brand-master lfx-v2-campaign-service-audience-builder
+// endpoint.
+func EncodePlanAudienceBrandMasterError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignserviceaudiencebuilder.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignserviceaudiencebuilder.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignserviceaudiencebuilder.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignserviceaudiencebuilder.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewPlanAudienceBrandMasterUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeCreateAudienceBrandMasterResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-audience-builder
+// create-audience-brand-master endpoint.
+func EncodeCreateAudienceBrandMasterResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterResult)
+		enc := encoder(ctx, w)
+		body := NewCreateAudienceBrandMasterResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeCreateAudienceBrandMasterRequest returns a decoder for requests sent
+// to the lfx-v2-campaign-service-audience-builder create-audience-brand-master
+// endpoint.
+func DecodeCreateAudienceBrandMasterRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload, error) {
+		var payload *lfxv2campaignserviceaudiencebuilder.CreateAudienceBrandMasterPayload
+		var (
+			body CreateAudienceBrandMasterRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateCreateAudienceBrandMasterRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			projectID   string
+			bearerToken *string
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		payload = NewCreateAudienceBrandMasterPayload(&body, projectID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeCreateAudienceBrandMasterError returns an encoder for errors returned
+// by the create-audience-brand-master lfx-v2-campaign-service-audience-builder
+// endpoint.
+func EncodeCreateAudienceBrandMasterError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "ComposePartial":
+			var res *lfxv2campaignserviceaudiencebuilder.AudienceComposePartialError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterComposePartialResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignserviceaudiencebuilder.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "BadRequest":
+			var res *lfxv2campaignserviceaudiencebuilder.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignserviceaudiencebuilder.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignserviceaudiencebuilder.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateAudienceBrandMasterUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // marshalLfxv2campaignserviceaudiencebuilderAudienceUpcomingEventToAudienceUpcomingEventResponseBody
 // builds a value of type *AudienceUpcomingEventResponseBody from a value of
 // type *lfxv2campaignserviceaudiencebuilder.AudienceUpcomingEvent.
@@ -3718,6 +4225,51 @@ func unmarshalAudienceCustomSpeakersRequestBodyToLfxv2campaignserviceaudiencebui
 		for i, val := range v.EventNames {
 			res.EventNames[i] = val
 		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterComponentToAudienceBrandMasterComponentResponseBody
+// builds a value of type *AudienceBrandMasterComponentResponseBody from a
+// value of type
+// *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterComponent.
+func marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterComponentToAudienceBrandMasterComponentResponseBody(v *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterComponent) *AudienceBrandMasterComponentResponseBody {
+	res := &AudienceBrandMasterComponentResponseBody{
+		Role:     v.Role,
+		Required: v.Required,
+		Probe:    v.Probe,
+	}
+	if v.List != nil {
+		res.List = marshalLfxv2campaignserviceaudiencebuilderAudienceListSearchResultToAudienceListSearchResultResponseBody(v.List)
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterPlanToAudienceBrandMasterPlanResponseBody
+// builds a value of type *AudienceBrandMasterPlanResponseBody from a value of
+// type *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan.
+func marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterPlanToAudienceBrandMasterPlanResponseBody(v *lfxv2campaignserviceaudiencebuilder.AudienceBrandMasterPlan) *AudienceBrandMasterPlanResponseBody {
+	res := &AudienceBrandMasterPlanResponseBody{
+		Brand: v.Brand,
+		Name:  v.Name,
+		Ready: v.Ready,
+	}
+	if v.Existing != nil {
+		res.Existing = marshalLfxv2campaignserviceaudiencebuilderAudienceListSearchResultToAudienceListSearchResultResponseBody(v.Existing)
+	}
+	if v.Components != nil {
+		res.Components = make([]*AudienceBrandMasterComponentResponseBody, len(v.Components))
+		for i, val := range v.Components {
+			if val == nil {
+				res.Components[i] = nil
+				continue
+			}
+			res.Components[i] = marshalLfxv2campaignserviceaudiencebuilderAudienceBrandMasterComponentToAudienceBrandMasterComponentResponseBody(val)
+		}
+	} else {
+		res.Components = []*AudienceBrandMasterComponentResponseBody{}
 	}
 
 	return res

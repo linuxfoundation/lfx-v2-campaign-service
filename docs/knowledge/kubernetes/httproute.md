@@ -72,14 +72,15 @@ the providers in them carry the same sub-paths.
 **The `audience-builder` family is enumerated leaf by leaf**, not admitted with a free
 `(/.*)?` tail (LFXV2-2770). It is a SIBLING of `briefs`, so it inherits nothing from the
 `briefs(/.*)?` branch and needs its own alternation branch here plus its own RuleSet
-entries. Seventeen leaves are spelled out — `capabilities`, `events`, `discover`, `lists/search`, `lists/describe`,
+entries. Nineteen leaves are spelled out — `capabilities`, `events`, `discover`, `lists/search`, `lists/describe`,
 `suppression-lists`, `last-sent`, `brand-newsletters`, `newsletter-brands`, `existing-master-lists`, `preview-count`,
 `compose-master`, `attach-existing`, `qa/run`, `custom/interpret`, `custom/preview`,
-`custom/create` — for two reasons. `compose-master` and `custom/create` create real contact lists
+`custom/create`, `master-lists`, `master-lists/plan` — for two reasons. `compose-master` and `custom/create` create real contact lists
 in a production HubSpot portal and are not idempotent, so routing a path the service does
 not serve is worse here than for a read-only family: the base path serves nothing, and
-`POST /signal-list` is specified in the plan but deliberately unimplemented. And six of
-the leaves are two segments deep (`lists/search`, `lists/describe`, `qa/run` and the three `custom/*`), so a single-segment
+`POST /signal-list` is specified in the plan but deliberately unimplemented. And seven of
+the leaves are two segments deep (`lists/search`, `lists/describe`, `qa/run`, the three `custom/*` and
+`master-lists/plan`), so a single-segment
 placeholder would not have covered the family anyway. Adding an endpoint to this service
 therefore means editing this regex, `ruleset.yaml`, and `parity_test.go` in the same
 commit.
