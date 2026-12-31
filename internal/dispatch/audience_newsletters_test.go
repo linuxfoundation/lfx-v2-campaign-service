@@ -93,4 +93,22 @@ func TestNewsletterSourceURL(t *testing.T) {
 	if got := newsletterSourceURL(nil); got != "" {
 		t.Fatalf("newsletterSourceURL(nil) = %q, want empty", got)
 	}
+
+	// Another site's blog post does not decide the source: the PyTorch Foundation's December
+	// 2026 issue opened with a link to a Linux Foundation blog post and the brand's own site
+	// was never offered.
+	otherSiteBlog := []hubspot.EmailHTMLBlock{
+		{HTML: `<a href="https://www.linuxfoundation.org/blog/linux-foundation-newsletter-december-2026">lf</a>`},
+		{HTML: `<a href="https://pytorch.org/events/">e</a> <a href="https://docs.pytorch.org/">d</a> <a href="https://pytorch.org/blog/release-2-10/">r</a>`},
+	}
+	if got := newsletterSourceURL(otherSiteBlog); got != "https://pytorch.org/blog" {
+		t.Fatalf("newsletterSourceURL = %q, want the most-linked site's own blog index", got)
+	}
+	noOwnBlog := []hubspot.EmailHTMLBlock{
+		{HTML: `<a href="https://www.linuxfoundation.org/blog/linux-foundation-newsletter-december-2026">lf</a>`},
+		{HTML: `<a href="https://pytorch.org/events/">e</a> <a href="https://docs.pytorch.org/">d</a> <a href="https://pytorch.org/join/">j</a>`},
+	}
+	if got := newsletterSourceURL(noOwnBlog); got != "https://pytorch.org" {
+		t.Fatalf("newsletterSourceURL = %q, want the most-linked site's most-linked host", got)
+	}
 }

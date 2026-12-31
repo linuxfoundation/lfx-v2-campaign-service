@@ -528,12 +528,20 @@ var notASourceHost = []string{
 }
 
 // newsletterSourceURL is where a newsletter's brand publishes, read from the issue's links: the
-// blog index when the issue links to a blog post ("https://www.linuxfoundation.org/blog"), else
-// the site the issue links to most. "" when the issue carries no usable link.
+// site the issue links to most (sub-sites counted together: training.linuxfoundation.org is
+// linuxfoundation.org), as its blog index when the issue links to a blog post there
+// ("https://www.linuxfoundation.org/blog"), else its most-linked host. "" when the issue carries
+// no usable link.
+//
+// The most-linked site decides and a blog only qualifies it. An issue links to other sites too
+// (a Linux Foundation blog post in a PyTorch Foundation issue), and when any blog post decided,
+// that other site's news was put in front of this brand's notes.
 func newsletterSourceURL(blocks []hubspot.EmailHTMLBlock) string {
 	counts := map[string]int{}
 	order := []string{}
-	blog := ""
+	siteDomain := map[string]string{}
+	domainCounts := map[string]int{}
+	blogs := map[string]string{} // the first blog index linked, per site
 	for _, block := range blocks {
 		for _, m := range hrefPattern.FindAllStringSubmatch(block.HTML, -1) {
 			u, err := url.Parse(strings.TrimSpace(m[1]))
@@ -552,25 +560,45 @@ func newsletterSourceURL(blocks []hubspot.EmailHTMLBlock) string {
 				continue
 			}
 			site := "https://" + u.Host
-			if blog == "" {
+			domain := registrableDomain(host)
+			if _, seen := blogs[domain]; !seen {
 				if idx := strings.Index(strings.ToLower(u.Path), "/blog"); idx >= 0 {
-					blog = site + u.Path[:idx+len("/blog")]
+					blogs[domain] = site + u.Path[:idx+len("/blog")]
 				}
 			}
 			if counts[site] == 0 {
 				order = append(order, site)
+				siteDomain[site] = domain
 			}
 			counts[site]++
+			domainCounts[domain]++
 		}
 	}
-	if blog != "" {
+	bestDomain := ""
+	for _, site := range order {
+		if d := siteDomain[site]; domainCounts[d] > domainCounts[bestDomain] {
+			bestDomain = d
+		}
+	}
+	if blog := blogs[bestDomain]; blog != "" {
 		return blog
 	}
 	best := ""
 	for _, site := range order {
-		if counts[site] > counts[best] {
+		if siteDomain[site] == bestDomain && counts[site] > counts[best] {
 			best = site
 		}
 	}
 	return best
+}
+
+// registrableDomain is the last two labels of a host, so "www.linuxfoundation.org" and
+// "training.linuxfoundation.org" count as one site, "linuxfoundation.org". Close enough for the
+// hosts newsletters link to; a public-suffix list would be exact and is not worth carrying here.
+func registrableDomain(host string) string {
+	labels := strings.Split(host, ".")
+	if len(labels) <= 2 {
+		return host
+	}
+	return strings.Join(labels[len(labels)-2:], ".")
 }

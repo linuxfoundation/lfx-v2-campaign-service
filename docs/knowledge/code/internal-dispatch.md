@@ -3798,7 +3798,9 @@ that read can move), taken as two groups and capped together at `maxSendDateRead
 the projected order did not do it: undated rows sort last, so the cut kept the dated head and
 dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
 fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
-its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
+its `SourceURL` (the site its links name most, sub-sites counted together, as that site's blog
+index when it links to one there; another site's blog post never decides it, `newsletterSourceURL`),
+its `HeaderImage` (the image above
 its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
 images between header and footer with their position among the text blocks: the next issue's
 image slots, `body_images` on the row), in the same group. The whole
