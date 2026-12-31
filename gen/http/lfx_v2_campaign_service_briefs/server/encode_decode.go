@@ -18835,6 +18835,178 @@ func marshalLfxv2campaignservicebriefsRedditTargetingReadToRedditTargetingReadRe
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsMetaTargetingReadToMetaTargetingReadResponseBody
+// builds a value of type *MetaTargetingReadResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaTargetingRead.
+func marshalLfxv2campaignservicebriefsMetaTargetingReadToMetaTargetingReadResponseBody(v *lfxv2campaignservicebriefs.MetaTargetingRead) *MetaTargetingReadResponseBody {
+	res := &MetaTargetingReadResponseBody{}
+	if v.AdSets != nil {
+		res.AdSets = make([]*MetaAdSetTargetingReadResponseBody, len(v.AdSets))
+		for i, val := range v.AdSets {
+			if val == nil {
+				res.AdSets[i] = nil
+				continue
+			}
+			res.AdSets[i] = marshalLfxv2campaignservicebriefsMetaAdSetTargetingReadToMetaAdSetTargetingReadResponseBody(val)
+		}
+	} else {
+		res.AdSets = []*MetaAdSetTargetingReadResponseBody{}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaAdSetTargetingReadToMetaAdSetTargetingReadResponseBody
+// builds a value of type *MetaAdSetTargetingReadResponseBody from a value of
+// type *lfxv2campaignservicebriefs.MetaAdSetTargetingRead.
+func marshalLfxv2campaignservicebriefsMetaAdSetTargetingReadToMetaAdSetTargetingReadResponseBody(v *lfxv2campaignservicebriefs.MetaAdSetTargetingRead) *MetaAdSetTargetingReadResponseBody {
+	res := &MetaAdSetTargetingReadResponseBody{
+		AdSetID:           v.AdSetID,
+		Name:              v.Name,
+		AgeMin:            v.AgeMin,
+		AgeMax:            v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	if v.Genders != nil {
+		res.Genders = make([]string, len(v.Genders))
+		for i, val := range v.Genders {
+			res.Genders[i] = val
+		}
+	} else {
+		res.Genders = []string{}
+	}
+	if v.CustomAudiences != nil {
+		res.CustomAudiences = make([]*MetaTargetingRefResponseBody, len(v.CustomAudiences))
+		for i, val := range v.CustomAudiences {
+			if val == nil {
+				res.CustomAudiences[i] = nil
+				continue
+			}
+			res.CustomAudiences[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.CustomAudiences = []*MetaTargetingRefResponseBody{}
+	}
+	if v.ExcludedCustomAudiences != nil {
+		res.ExcludedCustomAudiences = make([]*MetaTargetingRefResponseBody, len(v.ExcludedCustomAudiences))
+		for i, val := range v.ExcludedCustomAudiences {
+			if val == nil {
+				res.ExcludedCustomAudiences[i] = nil
+				continue
+			}
+			res.ExcludedCustomAudiences[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.ExcludedCustomAudiences = []*MetaTargetingRefResponseBody{}
+	}
+	if v.Locales != nil {
+		res.Locales = make([]int, len(v.Locales))
+		for i, val := range v.Locales {
+			res.Locales[i] = val
+		}
+	} else {
+		res.Locales = []int{}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]*MetaTargetingRefResponseBody, len(v.Interests))
+		for i, val := range v.Interests {
+			if val == nil {
+				res.Interests[i] = nil
+				continue
+			}
+			res.Interests[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.Interests = []*MetaTargetingRefResponseBody{}
+	}
+	if v.Behaviors != nil {
+		res.Behaviors = make([]*MetaTargetingRefResponseBody, len(v.Behaviors))
+		for i, val := range v.Behaviors {
+			if val == nil {
+				res.Behaviors[i] = nil
+				continue
+			}
+			res.Behaviors[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.Behaviors = []*MetaTargetingRefResponseBody{}
+	}
+	if v.WorkPositions != nil {
+		res.WorkPositions = make([]*MetaTargetingRefResponseBody, len(v.WorkPositions))
+		for i, val := range v.WorkPositions {
+			if val == nil {
+				res.WorkPositions[i] = nil
+				continue
+			}
+			res.WorkPositions[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.WorkPositions = []*MetaTargetingRefResponseBody{}
+	}
+	if v.Countries != nil {
+		res.Countries = make([]string, len(v.Countries))
+		for i, val := range v.Countries {
+			res.Countries[i] = val
+		}
+	} else {
+		res.Countries = []string{}
+	}
+	if v.Regions != nil {
+		res.Regions = make([]*MetaTargetingRefResponseBody, len(v.Regions))
+		for i, val := range v.Regions {
+			if val == nil {
+				res.Regions[i] = nil
+				continue
+			}
+			res.Regions[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.Regions = []*MetaTargetingRefResponseBody{}
+	}
+	if v.Cities != nil {
+		res.Cities = make([]*MetaTargetingRefResponseBody, len(v.Cities))
+		for i, val := range v.Cities {
+			if val == nil {
+				res.Cities[i] = nil
+				continue
+			}
+			res.Cities[i] = marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(val)
+		}
+	} else {
+		res.Cities = []*MetaTargetingRefResponseBody{}
+	}
+	if v.NotEditableReasons != nil {
+		res.NotEditableReasons = make(map[string]string, len(v.NotEditableReasons))
+		for key, val := range v.NotEditableReasons {
+			tk := key
+			tv := val
+			res.NotEditableReasons[tk] = tv
+		}
+	}
+	if v.ClearOnlyReasons != nil {
+		res.ClearOnlyReasons = make(map[string]string, len(v.ClearOnlyReasons))
+		for key, val := range v.ClearOnlyReasons {
+			tk := key
+			tv := val
+			res.ClearOnlyReasons[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody
+// builds a value of type *MetaTargetingRefResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaTargetingRef.
+func marshalLfxv2campaignservicebriefsMetaTargetingRefToMetaTargetingRefResponseBody(v *lfxv2campaignservicebriefs.MetaTargetingRef) *MetaTargetingRefResponseBody {
+	res := &MetaTargetingRefResponseBody{
+		ID:   v.ID,
+		Name: v.Name,
+	}
+
+	return res
+}
+
 // unmarshalKeywordActionInputRequestBodyToLfxv2campaignservicebriefsKeywordActionInput
 // builds a value of type *lfxv2campaignservicebriefs.KeywordActionInput from a
 // value of type *KeywordActionInputRequestBody.

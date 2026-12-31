@@ -632,6 +632,7 @@ before Meta is contacted.
 and locations. Each non-empty member also needs the flag create gates it behind. No such update has been sent to a
 live Meta ad account. Only exactly `"true"` enables it, read per call (`metaTargetingUpdateEnabled` in
 `internal/dispatch/meta_targeting_update.go`); off, the endpoint answers 400 before Meta is contacted.
+It also gates the read-only Meta arm of `get-campaign-targeting` (#1248), which answers 400 while it is off.
 
 `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
 `update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's

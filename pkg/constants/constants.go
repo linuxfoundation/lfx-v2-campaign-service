@@ -722,7 +722,8 @@ const (
 	// EnvMetaTargetingUpdateEnabled opts a deployment IN to update-campaign-targeting for Meta (#981):
 	// the ad set's audience and locations replaced after create. Only the exact value "true" enables
 	// it; anything else answers 400 before any credential is resolved. Each member also needs the flag
-	// create gates it behind. Off by default until a paused live probe passes.
+	// create gates it behind. Off by default until a paused live probe passes. It also gates
+	// get-campaign-targeting's read-only Meta arm (#1248), which exists only to feed this update.
 	EnvMetaTargetingUpdateEnabled = "META_TARGETING_UPDATE_ENABLED"
 
 	// EnvGoogleAdsBidStrategyUpdateEnabled opts a deployment IN to the Google Ads bid strategy

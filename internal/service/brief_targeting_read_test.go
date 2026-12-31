@@ -70,6 +70,7 @@ func TestGetCampaignTargeting_RequiresMarketingOps(t *testing.T) {
 	forbidden := func(e error) bool { var f *briefs.ForbiddenError; return errors.As(e, &f) }
 	googleRow := targetingCampaign()
 	googleRow.Platform = model.ProviderGoogleAds
+	metaRow := metaTargetingRow()
 	for _, tc := range []struct {
 		name    string
 		row     *model.Campaign
@@ -82,6 +83,7 @@ func TestGetCampaignTargeting_RequiresMarketingOps(t *testing.T) {
 			return errors.As(e, &u)
 		}},
 		{"unsupported platform denied", googleRow, &fakeMarketingOps{}, forbidden},
+		{"Meta denied", metaRow, &fakeMarketingOps{}, forbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &targetingReaderDispatcher{rb: &model.CampaignTargetingReadback{}}
@@ -268,5 +270,33 @@ func TestGetCampaignTargeting_RedditErrors(t *testing.T) {
 				t.Errorf("err = %T %v", err, err)
 			}
 		})
+	}
+}
+
+func metaTargetingRow() *model.Campaign {
+	row := targetingCampaign()
+	row.Platform = model.ProviderMetaAds
+	return row
+}
+
+// A Meta row (#1248) takes the row check too, and a failed read names Meta.
+func TestGetCampaignTargeting_MetaRowCheckAndFailure(t *testing.T) {
+	row := metaTargetingRow()
+	row.Status = model.CampaignStatusPending
+	s, _ := budgetService(t, row, &targetingReaderDispatcher{rb: &model.CampaignTargetingReadback{Editable: true, Meta: &model.MetaTargetingReadback{}}})
+	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+	res, err := s.GetCampaignTargeting(opsCtx(), targetingReadPayload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.MetaTargeting == nil || res.Editable || res.NotEditableReason == nil || !strings.Contains(*res.NotEditableReason, "provisioning") {
+		t.Errorf("pending row: %+v", res)
+	}
+
+	s, _ = budgetService(t, metaTargetingRow(), &targetingReaderDispatcher{err: errors.New("meta: 502")})
+	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+	var unavailable *briefs.ConnServiceUnavailableError
+	if _, err = s.GetCampaignTargeting(opsCtx(), targetingReadPayload()); !errors.As(err, &unavailable) || !strings.Contains(unavailable.Message, "from Meta") {
+		t.Errorf("failed read: %T %v", err, err)
 	}
 }

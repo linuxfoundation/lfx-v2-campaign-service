@@ -102,7 +102,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	logger.Info("campaign-mcp serving over stdio", "version", version, "host", clients.Host(), "tools", len(opts.enabled))
+	logger.Info("campaign-mcp serving over stdio", "version", version, "api_host", clients.Host(), "tools", len(opts.enabled))
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("campaign-mcp stopped", "error", err.Error())
 		os.Exit(1)

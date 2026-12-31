@@ -38,8 +38,19 @@ in [`.gitleaksignore`](../../../.gitleaksignore) (not a path allowlist).
 Faster secrets-only check, as CI's betterleaks step runs it:
 
 ```sh
-betterleaks dir -c .gitleaks.toml --redact .
+betterleaks dir -c .gitleaks.toml --redact \
+  --report-format=template --report-template=.betterleaks-report.tmpl --report-path=- .
 ```
+
+## What the CI log shows
+
+The CI log is public, so these scanners report where a match is without printing it:
+
+- TruffleHog runs with `--github-actions`, which reports the detector, file and line.
+- betterleaks runs without `--verbose`, which prints the source line of each match, where
+  `--redact` misses encoded or repeated secrets.
+  [`.betterleaks-report.tmpl`](../../../.betterleaks-report.tmpl) prints the rule, file and line
+  instead. Never add a field that carries matched text, such as `.Secret`, `.Match` or `.Line`.
 
 ## Secretlint
 

@@ -6898,6 +6898,16 @@ that one; `openMetaAdSets` proves all of them for an end date. `checkMetaBudgetA
 several. `partialScheduleError` carries which ad sets have the new end; the service returns its reason with a 503.
 `WriteBid` still answers `ErrMetaSeveralAdSets`.
 
+**Meta targeting readback (#1248).** `meta_targeting_read.go` makes `MetaDispatcher` a `service.TargetingReader`
+(`model.CampaignTargetingReadback.Meta`): the update's gate (400), `openMetaAdSets` over every recorded ad set (its
+409s), one `SpecialAdCategoryOf` read, then `GetAdSetTargeting` per ad set, read by `meta.AdSetTargeting.Held` with
+Meta's names. Nothing is written. `metaTargetingEditability` decides what can be changed by putting two sample changes to
+each member (`metaTargetingProbes`, never sent), one restricting it and one clearing it, through the update's own checks:
+`metaClosedStatus`, the create flags, the phone call and special ad category rules, and `AdSetTargeting.Accepts` (the
+merge itself). Both refused is `NotEditable`; only the clear accepted is `ClearOnly`. A member held in an unknown shape
+is `NotEditable` by the read's own rule, though the update might replace it. Any other rule on the new value is left to
+the update.
+
 **Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
 `service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,
 when `change.Meta` is nil or names nothing, and for a non-empty member whose create flag is off

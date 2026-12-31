@@ -1881,7 +1881,9 @@ openssl rand -base64 32
   `META_LOCALE_TARGETING_ENABLED`, `META_INTEREST_TARGETING_ENABLED`,
   `META_BEHAVIOR_TARGETING_ENABLED`, `META_REGION_TARGETING_ENABLED`). Only the
   exact value `true` enables it; anything else fails closed and the endpoint
-  answers 400 for Meta campaigns before Meta is contacted. The chart sets it to
+  answers 400 for Meta campaigns before Meta is contacted. It also gates the
+  Meta arm of `get-campaign-targeting` (#1248), the read the editor opens on
+  (400 while off). The chart sets it to
   `"false"` (`app.environment.META_TARGETING_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
@@ -2728,7 +2730,8 @@ For a faster secrets-only check matching the CI betterleaks step, which
 reads the gitleaks-format config:
 
 ```sh
-betterleaks dir -c .gitleaks.toml --redact .
+betterleaks dir -c .gitleaks.toml --redact \
+  --report-format=template --report-template=.betterleaks-report.tmpl --report-path=- .
 ```
 
 Note: if this checkout is a git worktree, the containerized `git_diff`

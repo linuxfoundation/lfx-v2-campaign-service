@@ -4475,7 +4475,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and " +
 			"nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the " +
 			"role cannot be checked) on every row except a Reddit one, checked after the row is loaded and before any " +
-			"platform is read. LinkedIn and Reddit only: a campaign on any other platform " +
+			"platform is read. LinkedIn, Reddit and Meta only: a campaign on any other platform " +
 			"is refused with 400. The location clause becomes geo_targets and location_facet; every other include " +
 			"clause, in LinkedIn's order, becomes targeting.include (an interfaceLocales clause included, and its " +
 			"values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff " +
@@ -4507,7 +4507,20 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"read; the connection has no ad account selected or is not usable. 404 when Reddit holds no such campaign, or " +
 			"the project has no Reddit connection. 500 when the LF system connection is missing or unusable or credentials " +
 			"cannot be decrypted. 503 when Reddit could not be read. A campaign whose status is anything but exactly " +
-			"ACTIVE or PAUSED (ARCHIVED, DELETED, omitted, blank or unrecognised) is answered with every member not editable.")
+			"ACTIVE or PAUSED (ARCHIVED, DELETED, omitted, blank or unrecognised) is answered with every member not editable. " +
+			"META (#1248): a Meta row answers meta_targeting instead: for each ad set the create recorded, the members " +
+			"update-campaign-targeting's meta_targeting writes, as Meta holds them, with Meta's names, and " +
+			"not_editable_reasons for each member that update would refuse to change (narrowed detailed targeting, postal " +
+			"codes, a radius or excluded places when it is a location, the locations of a phone call campaign or a special ad " +
+			"category, or an ad set or campaign deleted or archived or with no reported status) or that Meta reports in an " +
+			"unknown shape, and clear_only_reasons for each member it would only let be cleared (what a special ad category " +
+			"does not allow, a list whose create flag is off). editable is true when at least one member can be changed or " +
+			"cleared. Behind META_TARGETING_UPDATE_ENABLED, " +
+			"the update's gate: 400 while it is off, before Meta is contacted. 409: not provisioned; the row records no ad " +
+			"account or no ad set (adopted), or an id that cannot address a Meta request; another ad account than the " +
+			"connection's; no ad account selected or the connection not usable; an ad set reported under another campaign, " +
+			"or with a targeting that cannot be read. 404 when the project has no Meta connection. 500 as for Reddit. 503 when Meta could not be read, " +
+			"a campaign Meta says does not exist included, since it cannot tell a deleted one from one it may not show.")
 		Payload(func() {
 			bearerToken()
 			// Slug-only, like update-campaign-targeting: the global_marketing_ops check is keyed by it.

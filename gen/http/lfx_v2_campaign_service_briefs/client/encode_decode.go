@@ -23728,6 +23728,134 @@ func unmarshalRedditTargetingReadResponseBodyToLfxv2campaignservicebriefsRedditT
 	return res
 }
 
+// unmarshalMetaTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaTargetingRead
+// builds a value of type *lfxv2campaignservicebriefs.MetaTargetingRead from a
+// value of type *MetaTargetingReadResponseBody.
+func unmarshalMetaTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaTargetingRead(v *MetaTargetingReadResponseBody) *lfxv2campaignservicebriefs.MetaTargetingRead {
+	res := &lfxv2campaignservicebriefs.MetaTargetingRead{}
+	res.AdSets = make([]*lfxv2campaignservicebriefs.MetaAdSetTargetingRead, len(v.AdSets))
+	for i, val := range v.AdSets {
+		if val == nil {
+			res.AdSets[i] = nil
+			continue
+		}
+		res.AdSets[i] = unmarshalMetaAdSetTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaAdSetTargetingRead(val)
+	}
+
+	return res
+}
+
+// unmarshalMetaAdSetTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaAdSetTargetingRead
+// builds a value of type *lfxv2campaignservicebriefs.MetaAdSetTargetingRead
+// from a value of type *MetaAdSetTargetingReadResponseBody.
+func unmarshalMetaAdSetTargetingReadResponseBodyToLfxv2campaignservicebriefsMetaAdSetTargetingRead(v *MetaAdSetTargetingReadResponseBody) *lfxv2campaignservicebriefs.MetaAdSetTargetingRead {
+	res := &lfxv2campaignservicebriefs.MetaAdSetTargetingRead{
+		AdSetID:           *v.AdSetID,
+		Name:              v.Name,
+		AgeMin:            *v.AgeMin,
+		AgeMax:            *v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	res.Genders = make([]string, len(v.Genders))
+	for i, val := range v.Genders {
+		res.Genders[i] = val
+	}
+	res.CustomAudiences = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.CustomAudiences))
+	for i, val := range v.CustomAudiences {
+		if val == nil {
+			res.CustomAudiences[i] = nil
+			continue
+		}
+		res.CustomAudiences[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.ExcludedCustomAudiences = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.ExcludedCustomAudiences))
+	for i, val := range v.ExcludedCustomAudiences {
+		if val == nil {
+			res.ExcludedCustomAudiences[i] = nil
+			continue
+		}
+		res.ExcludedCustomAudiences[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.Locales = make([]int, len(v.Locales))
+	for i, val := range v.Locales {
+		res.Locales[i] = val
+	}
+	res.Interests = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.Interests))
+	for i, val := range v.Interests {
+		if val == nil {
+			res.Interests[i] = nil
+			continue
+		}
+		res.Interests[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.Behaviors = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.Behaviors))
+	for i, val := range v.Behaviors {
+		if val == nil {
+			res.Behaviors[i] = nil
+			continue
+		}
+		res.Behaviors[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.WorkPositions = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.WorkPositions))
+	for i, val := range v.WorkPositions {
+		if val == nil {
+			res.WorkPositions[i] = nil
+			continue
+		}
+		res.WorkPositions[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.Countries = make([]string, len(v.Countries))
+	for i, val := range v.Countries {
+		res.Countries[i] = val
+	}
+	res.Regions = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.Regions))
+	for i, val := range v.Regions {
+		if val == nil {
+			res.Regions[i] = nil
+			continue
+		}
+		res.Regions[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	res.Cities = make([]*lfxv2campaignservicebriefs.MetaTargetingRef, len(v.Cities))
+	for i, val := range v.Cities {
+		if val == nil {
+			res.Cities[i] = nil
+			continue
+		}
+		res.Cities[i] = unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(val)
+	}
+	if v.NotEditableReasons != nil {
+		res.NotEditableReasons = make(map[string]string, len(v.NotEditableReasons))
+		for key, val := range v.NotEditableReasons {
+			tk := key
+			tv := val
+			res.NotEditableReasons[tk] = tv
+		}
+	}
+	if v.ClearOnlyReasons != nil {
+		res.ClearOnlyReasons = make(map[string]string, len(v.ClearOnlyReasons))
+		for key, val := range v.ClearOnlyReasons {
+			tk := key
+			tv := val
+			res.ClearOnlyReasons[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef
+// builds a value of type *lfxv2campaignservicebriefs.MetaTargetingRef from a
+// value of type *MetaTargetingRefResponseBody.
+func unmarshalMetaTargetingRefResponseBodyToLfxv2campaignservicebriefsMetaTargetingRef(v *MetaTargetingRefResponseBody) *lfxv2campaignservicebriefs.MetaTargetingRef {
+	res := &lfxv2campaignservicebriefs.MetaTargetingRef{
+		ID:   *v.ID,
+		Name: v.Name,
+	}
+
+	return res
+}
+
 // marshalLfxv2campaignservicebriefsKeywordActionInputToKeywordActionInputRequestBody
 // builds a value of type *KeywordActionInputRequestBody from a value of type
 // *lfxv2campaignservicebriefs.KeywordActionInput.

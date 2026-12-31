@@ -1950,7 +1950,7 @@ type GetCampaignTargetingResponseBody struct {
 	// Campaign UUID
 	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
 	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
-	// Reddit campaign id the row records.
+	// Reddit or Meta campaign id the row records.
 	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version int64 `form:"version" json:"version" xml:"version"`
@@ -1976,8 +1976,8 @@ type GetCampaignTargetingResponseBody struct {
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it. On a Reddit row:
-	// whether at least one reddit_targeting member is editable.
+	// and campaign state, and the targeting rules all allow it. On a Reddit or
+	// Meta row: whether at least one member can be changed.
 	Editable bool `form:"editable" json:"editable" xml:"editable"`
 	// Why it would not, when editable is false.
 	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
@@ -1987,6 +1987,10 @@ type GetCampaignTargetingResponseBody struct {
 	// interface_locales, campaign_locale or employer_exclusions; absent on a
 	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
 	RedditTargeting *RedditTargetingReadResponseBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
+	// META ONLY (#1248): the audience of each ad set this service created for the
+	// campaign, in update-campaign-targeting's meta_targeting members. Present on
+	// a Meta row, which carries none of the LinkedIn or Reddit members.
+	MetaTargeting *MetaTargetingReadResponseBody `form:"meta_targeting,omitempty" json:"meta_targeting,omitempty" xml:"meta_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleResponseBody is the type of the
@@ -12267,6 +12271,70 @@ type RedditTargetingReadResponseBody struct {
 	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
 }
 
+// MetaTargetingReadResponseBody is used to define fields on response body
+// types.
+type MetaTargetingReadResponseBody struct {
+	// The ad sets this service created for the campaign, in create order: one, or
+	// up to 5.
+	AdSets []*MetaAdSetTargetingReadResponseBody `form:"ad_sets" json:"ad_sets" xml:"ad_sets"`
+}
+
+// MetaAdSetTargetingReadResponseBody is used to define fields on response body
+// types.
+type MetaAdSetTargetingReadResponseBody struct {
+	// The ad set: send it as meta_targeting.ad_set_id when the campaign has
+	// several.
+	AdSetID string `form:"ad_set_id" json:"ad_set_id" xml:"ad_set_id"`
+	// The name the create gave one of several ad sets. Absent for a campaign's
+	// only one.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Lowest age targeted; 18 when Meta reports none.
+	AgeMin int `form:"age_min" json:"age_min" xml:"age_min"`
+	// Highest age targeted; 65, meaning 65 and over, when Meta reports none.
+	AgeMax int `form:"age_max" json:"age_max" xml:"age_max"`
+	// Genders targeted: male or female. Empty is everyone.
+	Genders []string `form:"genders" json:"genders" xml:"genders"`
+	// Custom audiences included.
+	CustomAudiences []*MetaTargetingRefResponseBody `form:"custom_audiences" json:"custom_audiences" xml:"custom_audiences"`
+	// Custom audiences excluded.
+	ExcludedCustomAudiences []*MetaTargetingRefResponseBody `form:"excluded_custom_audiences" json:"excluded_custom_audiences" xml:"excluded_custom_audiences"`
+	// Whether Advantage+ audience is on. Absent when the ad set does not say.
+	AdvantageAudience *bool `form:"advantage_audience,omitempty" json:"advantage_audience,omitempty" xml:"advantage_audience,omitempty"`
+	// Meta language keys. Empty is every language.
+	Locales []int `form:"locales" json:"locales" xml:"locales"`
+	// Interests. When not_editable_reasons says the detailed targeting is
+	// narrowed, the interests of every group together.
+	Interests []*MetaTargetingRefResponseBody `form:"interests" json:"interests" xml:"interests"`
+	// Behaviors, as for interests.
+	Behaviors []*MetaTargetingRefResponseBody `form:"behaviors" json:"behaviors" xml:"behaviors"`
+	// Work positions, as for interests.
+	WorkPositions []*MetaTargetingRefResponseBody `form:"work_positions" json:"work_positions" xml:"work_positions"`
+	// Countries targeted, ISO 3166-1 alpha-2.
+	Countries []string `form:"countries" json:"countries" xml:"countries"`
+	// Regions targeted.
+	Regions []*MetaTargetingRefResponseBody `form:"regions" json:"regions" xml:"regions"`
+	// Cities targeted. A radius around one is not reported.
+	Cities []*MetaTargetingRefResponseBody `form:"cities" json:"cities" xml:"cities"`
+	// Why, for each member that cannot be changed, keyed by its name:
+	// update-campaign-targeting would refuse any change to it, or Meta reports it
+	// in an unknown shape, when it is also left empty above. Absent when there is
+	// none.
+	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
+	// Why, for each member update-campaign-targeting would only let be cleared,
+	// keyed by its name: send [] for a list, 18 for age_min, 65 for age_max or
+	// false for advantage_audience, and no other value. A member is never in both
+	// maps. Absent when there is none.
+	ClearOnlyReasons map[string]string `form:"clear_only_reasons,omitempty" json:"clear_only_reasons,omitempty" xml:"clear_only_reasons,omitempty"`
+}
+
+// MetaTargetingRefResponseBody is used to define fields on response body types.
+type MetaTargetingRefResponseBody struct {
+	// The id (for a region or city, the key) update-campaign-targeting takes.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Meta's name for it. Absent when Meta reports none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
 // KeywordActionResultResponseBody is used to define fields on response body
 // types.
 type KeywordActionResultResponseBody struct {
@@ -15573,6 +15641,9 @@ func NewGetCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.Linkedi
 	}
 	if res.RedditTargeting != nil {
 		body.RedditTargeting = marshalLfxv2campaignservicebriefsRedditTargetingReadToRedditTargetingReadResponseBody(res.RedditTargeting)
+	}
+	if res.MetaTargeting != nil {
+		body.MetaTargeting = marshalLfxv2campaignservicebriefsMetaTargetingReadToMetaTargetingReadResponseBody(res.MetaTargeting)
 	}
 	return body
 }
