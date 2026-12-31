@@ -32,10 +32,50 @@ func TestMatchesBrandOptIn_ReadsTheBrandFromTheLastOrSegment(t *testing.T) {
 		{"26Q2 - CNCF - Foundation - Master-list", "CNCF", false},
 		{"26Q1 - Opt-In Contacts For LF newsletter or CNCF [test]", "CNCF", false},
 		{"26Q1 - Opt-In Contacts For LF newsletter or CNCF", "", false},
+		// A multiword brand, as the operator spells it: the generic words are set aside on both
+		// sides, so "PyTorch Foundation" is the brand the slot names and "The Linux Foundation"
+		// is LF's own list under either spelling.
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or PyTorch Foundation", "PyTorch Foundation", true},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or The Linux Foundation", "The Linux Foundation", true},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events", "The Linux Foundation", true},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or LF AI & Data", "LF AI & Data", true},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or LF AI & Data", "LF", false},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or CNCF", "The Linux Foundation", false},
+		{"26Q1 - Opt-In Contacts For LF newsletter or LF Events or Events", "Events", false},
 	}
 	for _, c := range cases {
 		assert.Equal(t, c.want, MatchesBrandOptIn(c.name, c.brand), "%q for %q", c.name, c.brand)
 	}
+}
+
+// A multiword brand matches its master as the whole token sequence, with the generic words set
+// aside, under the brand's own spelling: "The Linux Foundation", "PyTorch Foundation" and
+// "LF AI & Data" each found nothing before, because the brand was held against single tokens.
+func TestMatchesBrandMaster_MultiwordBrands(t *testing.T) {
+	cases := []struct {
+		name, brand string
+		want        bool
+	}{
+		{"26Q2 - The Linux Foundation - Master-list", "The Linux Foundation", true},
+		{"26Q2 - The Linux Foundation - Master-list", "LF", true},
+		{"26Q2 - LF - Master-list", "The Linux Foundation", true},
+		{"26Q2 - PyTorch Foundation - Master-list", "PyTorch Foundation", true},
+		{"26Q2 - PyTorch - Master-list", "PyTorch Foundation", true},
+		{"26Q2 - LF AI & Data - Master-list", "LF AI & Data", true},
+		{"26Q2 - LF AI & Data - Master-list", "lf ai data", true},
+		{"26Q2 - LF Edge - Master-list", "LF AI & Data", false},
+		{"26Q2 - AI Data Science - Master-list", "LF AI & Data", false},
+		{"26Q2 - CNCF - Foundation - Master-list", "The Linux Foundation", false},
+		{"26Q3 - LF AI & Data - Open Source Summit - Master", "LF AI & Data", false},
+		{"26Q2 - LF AI & Data - Master-list [test]", "LF AI & Data", false},
+		{"26Q2 - LF AI & Data - Master-list", "Events", false},
+	}
+	for _, c := range cases {
+		assert.Equal(t, c.want, MatchesBrandMaster(c.name, c.brand), "%q for %q", c.name, c.brand)
+	}
+	assert.Equal(t, []string{"The Linux Foundation Master-list", "lf Master-list", "linux foundation Master-list"}, BrandMasterProbes("The Linux Foundation"),
+		"a brand given by its long name probes for the short token's lists too")
+	assert.Equal(t, []string{"LF AI & Data Master-list"}, BrandMasterProbes("LF AI & Data"))
 }
 
 func TestIsStandingMasterList_KeepsExclusionsAndEventMastersOut(t *testing.T) {

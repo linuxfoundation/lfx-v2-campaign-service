@@ -428,12 +428,18 @@ the orchestration that calls HubSpot lives in [internal/dispatch](internal-dispa
   keyword set matches nothing on purpose: treating "no evidence" as "matches" would accept every
   suppression list in the portal. `MatchesEventSuppression` requires that the name is about this
   event and nothing else (`namesOnlyTheEvent`: every word of the name, once the suppression wording
-  in `eventSuppressionNoise` and quarter and year codes are set aside, is the event's — or, through
-  `MatchesBrandEventSuppression`, the brand's, with at least one the event's) AND a suppression
-  word, because either alone also matches the event's own AUDIENCE lists — and excluding those
-  would suppress exactly the people the send is for. One shared word was the test until
-  2026-12-30, when "Open Source Forum" (ASWF) was handed the OpenSSF "European Open Source
-  Security Forum - Last Chance Suppression List" as its own row, ticked by default.
+  and the list-kind words (`isEventSuppressionNoise`) and quarter and year codes are set aside, is
+  the event's — or, through `MatchesBrandEventSuppression`, the brand's, with at least one the
+  event's) AND a suppression word, because either alone also matches the event's own AUDIENCE
+  lists — and excluding those would suppress exactly the people the send is for. One shared word
+  was the test until 2026-12-30, when "Open Source Forum" (ASWF) was handed the OpenSSF "European
+  Open Source Security Forum - Last Chance Suppression List" as its own row, ticked by default.
+  The suppression wording the identity check sets aside is read from `suppressionNameHints`, the
+  source `hasGenericSuppressionHint` reads (a word carrying a hint, or a word of a multiword
+  hint), plus `eventSuppressionNoise`'s list-kind words and portfolio labels ("contacts",
+  "list", "global", ...): a second hand-written vocabulary refused the event's own "KubeCon -
+  Bounced Contacts" over "bounced" and "contacts" after recognising it as a suppression, and the
+  event row came back empty (2026-12-31).
   `LastSentTerms`/`MatchLastSent` are the same shape of decision for the last-sent listing, and
   they exist because matching the event name as ONE contiguous phrase found nothing: no marketing
   email is named `"KubeCon + CloudNativeCon North America"`. `NewLastSentTerms` splits the
@@ -603,7 +609,13 @@ AND wrote the HubSpot filter JSON AND called the create. Here the model does onl
   generated validator, so a Go cap drifting from its `MaxLength` fails there.
 - **Gate resolution.** `BrandMasterProbes`/`MatchesBrandMaster` find the brand's STANDING master
   list (`… - Master-list`), never a per-event `… - Master`, which is one event's audience and the
-  wrong gate for a location list. A short brand matches only as a whole token.
+  wrong gate for a location list. The brand is matched as its naming tokens (`brandTokens`:
+  trimmed, lower-cased, the generic words foundation/events/newsletter/the set aside) whole and in
+  order in the name (`containsTokenSequence`), so a short brand matches only as a whole token and
+  a multiword brand ("The Linux Foundation", "LF AI & Data") as its sequence — held against single
+  tokens, a multiword brand found nothing and a second master would have been created
+  (2026-12-31). `brandAliasesOf` reads `brandAliases` both ways, so the long name finds the short
+  token's lists too.
 
 Both legacy pieces the first cut left out are now ported: the Education brand-fit topic filter
 (`EducationTopics` / `EducationTopicProperty`) and the REUSE/UPDATE/UNRELATED negotiation
@@ -661,7 +673,9 @@ and "(Segment) 26Q1-All Event Registrations". `BrandMasterComponents(brand)` is 
 opt-in list is required, the other two optional, each with its probes and an accept function.
 `MatchesBrandOptIn` reads the brand from the LAST "or" segment, so "... or LF Events or CNCF" is
 CNCF's and "... or LF Events" is LF's own, and a slot naming no single brand ("AAIF or AI_Data OR
-Events") is nobody's. `BrandMasterPlan` holds the search results; `Ready()` is no existing master,
+Events") is nobody's. Both the slot and the brand are read as `brandTokens`, so "... or PyTorch
+Foundation" is "PyTorch Foundation"'s as much as "PyTorch"'s: the generic words were set aside on
+the slot's side only, and a multiword brand's plan was never ready (2026-12-31). `BrandMasterPlan` holds the search results; `Ready()` is no existing master,
 every required list found and at least one list to build from; `Missing()` names the required
 lists to create. `BrandMasterListName` is `<YYQN> - <Brand> - Master-list`, the shape
 `MatchesBrandMaster` finds next time. `IsStandingMasterList` is the dropdown's filter: some brand's

@@ -111,4 +111,33 @@ func TestNewsletterSourceURL(t *testing.T) {
 	if got := newsletterSourceURL(noOwnBlog); got != "https://pytorch.org" {
 		t.Fatalf("newsletterSourceURL = %q, want the most-linked site's most-linked host", got)
 	}
+
+	// Sites under a multi-label public suffix are distinct sites: alpha.co.uk and beta.co.uk
+	// are two, not one "co.uk" that together outvotes the issue's own .org site. The last two
+	// labels of the host made them one, and the issue's own site lost.
+	multiLabelSuffix := []hubspot.EmailHTMLBlock{
+		{HTML: `<a href="https://www.alpha.co.uk/talk">a</a> <a href="https://alpha.co.uk/">a</a>`},
+		{HTML: `<a href="https://beta.co.uk/news">b</a> <a href="https://www.beta.co.uk/">b</a>`},
+		{HTML: `<a href="https://openssf.org/events/">o</a> <a href="https://openssf.org/news/">o</a> <a href="https://www.openssf.org/">o</a>`},
+	}
+	if got := newsletterSourceURL(multiLabelSuffix); got != "https://openssf.org" {
+		t.Fatalf("newsletterSourceURL = %q, want the issue's own .org site over two unrelated co.uk sites", got)
+	}
+}
+
+func TestRegistrableDomain(t *testing.T) {
+	for host, want := range map[string]string{
+		"www.linuxfoundation.org":      "linuxfoundation.org",
+		"training.linuxfoundation.org": "linuxfoundation.org",
+		"openssf.org":                  "openssf.org",
+		"www.alpha.co.uk":              "alpha.co.uk",
+		"beta.co.uk":                   "beta.co.uk",
+		"docs.pytorch.org":             "pytorch.org",
+		"localhost":                    "localhost",
+		"127.0.0.1":                    "127.0.0.1",
+	} {
+		if got := registrableDomain(host); got != want {
+			t.Errorf("registrableDomain(%q) = %q, want %q", host, got, want)
+		}
+	}
 }

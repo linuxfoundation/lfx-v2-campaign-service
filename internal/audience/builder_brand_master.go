@@ -150,19 +150,51 @@ func brandOptInProbes(brand string) []string {
 		return nil
 	}
 	probes := []string{optInPrefix + " or LF Events or " + brand, optInPrefix + " or " + brand}
-	for _, alias := range brandAliases[strings.ToLower(brand)] {
+	for _, alias := range brandAliasesOf(strings.ToLower(brand)) {
 		probes = append(probes, optInPrefix+" or LF Events or "+alias)
 	}
 	return probes
 }
 
-// optInGenericWords are the words of an opt-in list's brand slot that name no brand.
-var optInGenericWords = map[string]bool{"foundation": true, "events": true, "newsletter": true, "the": true}
+// brandGenericWords are the words of a brand's name, and of an opt-in list's brand slot, that
+// name no brand: "PyTorch Foundation" is PyTorch's and "LF Events" is LF's own. Set aside on
+// BOTH sides of a match (brandTokens), so the brand as the operator spells it and the brand as
+// the portal files it meet.
+var brandGenericWords = map[string]bool{"foundation": true, "events": true, "newsletter": true, "the": true}
+
+// brandTokens is the canonical form of a brand, or of a list's brand slot: trimmed, lower-cased,
+// split into alphanumeric tokens with the generic words set aside, so "The Linux Foundation" is
+// {linux}, "PyTorch Foundation" is {pytorch} and "LF AI & Data" is {lf ai data}. Empty when the
+// brand names nothing.
+func brandTokens(brand string) []string {
+	var out []string
+	for _, w := range nameTokens(brand) {
+		if !brandGenericWords[w] {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// containsTokenSequence reports whether seq occurs whole and in order within tokens: a
+// multiword brand is matched as its sequence, never as its words scattered through the name.
+func containsTokenSequence(tokens, seq []string) bool {
+	if len(seq) == 0 {
+		return false
+	}
+	for i := 0; i+len(seq) <= len(tokens); i++ {
+		if slices.Equal(tokens[i:i+len(seq)], seq) {
+			return true
+		}
+	}
+	return false
+}
 
 // MatchesBrandOptIn reports whether name is brand's opt-in list. The brand is the
 // LAST "or" segment: "... or LF Events or CNCF" is CNCF's, and "... or LF Events"
-// is LF's own. A short brand matches only as the whole of that slot, so "AAIF or
-// AI_Data OR Events" is nobody's.
+// is LF's own. The brand matches only as the whole of that slot, both sides read as
+// brandTokens, so "... or PyTorch Foundation" is "PyTorch Foundation"'s as much as
+// "PyTorch"'s, and "AAIF or AI_Data OR Events" is nobody's.
 func MatchesBrandOptIn(name, brand string) bool {
 	lower := strings.ToLower(name)
 	if !strings.Contains(lower, "opt-in contacts") && !strings.Contains(lower, "opt in contacts") {
@@ -180,18 +212,19 @@ func MatchesBrandOptIn(name, brand string) bool {
 		slot = lower[i+4:]
 	}
 	slot = strings.TrimSpace(slot)
-	for _, alias := range brandAliases[brand] {
-		if slot == alias {
+	named := brandTokens(slot)
+	if len(named) == 0 {
+		return false
+	}
+	if slices.Equal(named, brandTokens(brand)) {
+		return true
+	}
+	for _, alias := range brandAliasesOf(brand) {
+		if slot == alias || slices.Equal(named, brandTokens(alias)) {
 			return true
 		}
 	}
-	var named []string
-	for _, w := range nameTokens(slot) {
-		if !optInGenericWords[w] {
-			named = append(named, w)
-		}
-	}
-	return slices.Equal(named, nameTokens(brand))
+	return false
 }
 
 // nameTokens splits a name into lower-case alphanumeric tokens.

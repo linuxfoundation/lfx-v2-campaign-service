@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"regexp"
 	"sort"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/audience"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
+	"golang.org/x/net/publicsuffix"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -592,13 +594,18 @@ func newsletterSourceURL(blocks []hubspot.EmailHTMLBlock) string {
 	return best
 }
 
-// registrableDomain is the last two labels of a host, so "www.linuxfoundation.org" and
-// "training.linuxfoundation.org" count as one site, "linuxfoundation.org". Close enough for the
-// hosts newsletters link to; a public-suffix list would be exact and is not worth carrying here.
+// registrableDomain is the host's effective TLD plus one label under the public suffix list, so
+// "www.linuxfoundation.org" and "training.linuxfoundation.org" count as one site,
+// "linuxfoundation.org", while "alpha.co.uk" and "beta.co.uk" stay two: the last two labels
+// merged every site under a multi-label suffix into one, which outvoted the issue's own site. A
+// host the list cannot place (a bare label) counts as itself, and so does an IP address, which the
+// list would otherwise cut to its last two octets.
 func registrableDomain(host string) string {
-	labels := strings.Split(host, ".")
-	if len(labels) <= 2 {
+	if net.ParseIP(host) != nil {
 		return host
 	}
-	return strings.Join(labels[len(labels)-2:], ".")
+	if domain, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
+		return domain
+	}
+	return host
 }

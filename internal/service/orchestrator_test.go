@@ -1465,7 +1465,7 @@ func TestOrchestrator_FastPathReuseCarriesHubspotURL(t *testing.T) {
 	camps := &fakeCampaignRepo{existing: map[string]*model.Campaign{
 		"b1|" + string(model.ProviderHubSpot): {
 			ID: "existing-hs1", PlatformCampaignID: "999",
-			Result: []byte(`{"hubspotUrl":"https://app.hubspot.com/email/8112310/edit/999/settings","warnings":["The hero image was not attached: synthetic warning."]}`),
+			Result: []byte(hubspotSeamResultBlob),
 		},
 	}}
 	disp := &countingDispatcher{}
@@ -1485,6 +1485,7 @@ func TestOrchestrator_FastPathReuseCarriesHubspotURL(t *testing.T) {
 		t.Errorf("result = %s, want it to carry the reused campaign's hubspot_url", j.Result)
 	}
 	assertJobCarriesHubspotWarning(t, j.Result)
+	assertJobCarriesABTestVariantID(t, j.Result)
 }
 
 // TestOrchestrator_ClaimConflictReuseCarriesHubspotURL drives dispatchPlatform's OTHER
@@ -1505,7 +1506,7 @@ func TestOrchestrator_ClaimConflictReuseCarriesHubspotURL(t *testing.T) {
 		existing: map[string]*model.Campaign{
 			"b1|" + string(model.ProviderHubSpot): {
 				ID: "existing-hs2", PlatformCampaignID: "999",
-				Result: []byte(`{"hubspotUrl":"https://app.hubspot.com/email/8112310/edit/999/settings","warnings":["The hero image was not attached: synthetic warning."]}`),
+				Result: []byte(hubspotSeamResultBlob),
 			},
 		},
 	}
@@ -1526,6 +1527,7 @@ func TestOrchestrator_ClaimConflictReuseCarriesHubspotURL(t *testing.T) {
 		t.Errorf("result = %s, want it to carry the claim-conflict row's hubspot_url", j.Result)
 	}
 	assertJobCarriesHubspotWarning(t, j.Result)
+	assertJobCarriesABTestVariantID(t, j.Result)
 	disp.mu.Lock()
 	calls := disp.calls
 	disp.mu.Unlock()
@@ -1537,6 +1539,37 @@ func TestOrchestrator_ClaimConflictReuseCarriesHubspotURL(t *testing.T) {
 // hubspotSeamWarning is the hero-image warning the three CarriesHubspotURL tests seed
 // in the campaign's Result blob.
 const hubspotSeamWarning = "The hero image was not attached: synthetic warning."
+
+// hubspotSeamVariantID is the A/B variant B id the three CarriesHubspotURL tests seed in the
+// campaign's Result blob, under abTestVariant.id (the shape campaignFromHubSpot writes).
+const hubspotSeamVariantID = "1000"
+
+// hubspotSeamResultBlob is the campaign Result blob the three CarriesHubspotURL tests seed: the
+// deep link, the hero-image warning and the A/B variant, so one blob drives all three
+// assignments at each of dispatchPlatform's call sites (fresh dispatch, fast-path reuse,
+// claim-conflict reuse). Deleting `res.ABTestVariantID = abTestVariantIDFromResult(...)` at a
+// site leaves TestABTestVariantIDFromResult and TestBriefService_GetJob_ABTestVariantID green
+// while that site's test fails on assertJobCarriesABTestVariantID.
+const hubspotSeamResultBlob = `{"hubspotUrl":"https://app.hubspot.com/email/8112310/edit/999/settings","warnings":["` + hubspotSeamWarning + `"],"abTestVariant":{"id":"` + hubspotSeamVariantID + `","name":"Issue (Variation B)"}}`
+
+// assertJobCarriesABTestVariantID asserts the persisted job result carries the HubSpot
+// platform's ab_test_variant_id, read from the campaign's Result blob at the dispatch call site.
+func assertJobCarriesABTestVariantID(t *testing.T, result json.RawMessage) {
+	t.Helper()
+	var stored []struct {
+		Platform        string `json:"platform"`
+		ABTestVariantID string `json:"ab_test_variant_id"`
+	}
+	if err := json.Unmarshal(result, &stored); err != nil {
+		t.Fatalf("job result is not a platform-result array: %v (%s)", err, result)
+	}
+	for _, p := range stored {
+		if p.Platform == string(model.ProviderHubSpot) && p.ABTestVariantID == hubspotSeamVariantID {
+			return
+		}
+	}
+	t.Errorf("result = %s, want the HubSpot platform's ab_test_variant_id to be %q", result, hubspotSeamVariantID)
+}
 
 // assertJobCarriesHubspotWarning asserts the persisted job result carries the HubSpot
 // platform's Warnings, read from the campaign's Result blob at the dispatch call site.
@@ -1567,7 +1600,7 @@ func (freshHubspotCreateDispatcher) Dispatch(_ context.Context, _ *model.Campaig
 		PlatformCampaignID: "pc-" + string(p),
 		Status:             "created",
 		CampaignName:       "n",
-		Result:             json.RawMessage(`{"hubspotUrl":"https://app.hubspot.com/email/8112310/edit/999/settings","warnings":["The hero image was not attached: synthetic warning."]}`),
+		Result:             json.RawMessage(hubspotSeamResultBlob),
 	}, nil
 }
 
@@ -1596,6 +1629,7 @@ func TestOrchestrator_FreshDispatchCarriesHubspotURL(t *testing.T) {
 		t.Errorf("result = %s, want it to carry the freshly-dispatched campaign's hubspot_url", j.Result)
 	}
 	assertJobCarriesHubspotWarning(t, j.Result)
+	assertJobCarriesABTestVariantID(t, j.Result)
 }
 
 // TestOrchestrator_ClaimErrorIsFailure verifies that a failure to claim the

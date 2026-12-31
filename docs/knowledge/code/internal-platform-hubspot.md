@@ -699,7 +699,13 @@ Tests: `content_chrome_header_test.go`.
 **Image slots** (`content_images.go`). The images between the previous issue's header and footer
 are NOT dropped with its text: each is a slot, numbered in reading order, and the staged draft
 keeps the module in its slot (byte for byte, in its own section when that section held nothing
-else) unless `ReplaceEmailBodyInput.BodyImages[slot-1]` supplies an image, which is written into
+else; a run of kept images that together make up one whole image-only section — a logo grid,
+three logos across — in that section's order is written as that section byte for byte, columns
+and styles included, `keptImageRow`, and `KeptChrome.ImageRowsKept` counts the sections kept
+whole, because one section per image stacked the PyTorch Foundation's six logos in six rows; a
+section only partly kept, kept in another order, with one of its images replaced, or placed above
+every text block of a headerless draft, where legacy keys are re-keyed, falls back to one section
+per image) unless `ReplaceEmailBodyInput.BodyImages[slot-1]` supplies an image, which is written into
 that module by `replaceImageWidget` (settings kept, size reset) or, for a slot past the previous
 issue's images, as a new module (`bodyImageWidget`, key `staging_image_N`). Where a slot sits in
 the new text is said by a slot line in the body, a top-level paragraph reading `[Image N]` or

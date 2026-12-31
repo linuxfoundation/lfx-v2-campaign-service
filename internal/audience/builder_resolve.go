@@ -137,20 +137,50 @@ func MatchesBrandEventSuppression(name string, keywords, brandWords map[string]s
 }
 
 // eventSuppressionNoise are the words of a suppression list's name that say what KIND of list it
-// is, not WHICH event it is for: the suppression wording, list-kind words and the portfolio's own
-// labels. They are set aside when a name is held against the event's words.
+// is, not WHICH event it is for, beyond the suppression wording itself: list-kind words and the
+// portfolio's own labels. They are set aside when a name is held against the event's words. The
+// suppression wording is NOT listed here: isEventSuppressionNoise reads it from
+// suppressionNameHints, the vocabulary hasGenericSuppressionHint recognises, so a word that
+// qualifies a list as a suppression ("unsubscribed", "bounced") can never also disqualify it as
+// another event's. A second hand-written list did exactly that: "KubeCon - Bounced Contacts" was
+// recognised as a suppression and then refused as not the event's, over "bounced" and "contacts".
 var eventSuppressionNoise = map[string]struct{}{
-	"suppression": {}, "suppressions": {}, "suppress": {}, "suppressed": {}, "exclusion": {}, "exclusions": {}, "exclude": {},
-	"unsubscribe": {}, "unsubscribes": {}, "unsubscribed": {}, "not": {}, "email": {}, "emails": {}, "casl": {}, "gdpr": {},
-	"opt": {}, "out": {}, "outs": {}, "list": {}, "lists": {}, "last": {}, "chance": {}, "event": {}, "events": {},
-	"master": {}, "registrants": {}, "global": {}, "without": {}, "internal": {},
+	"exclude": {}, "outs": {}, "emails": {}, "casl": {}, "gdpr": {}, "list": {}, "lists": {}, "last": {}, "chance": {},
+	"event": {}, "events": {}, "master": {}, "registrants": {}, "global": {}, "without": {}, "internal": {},
+	"contact": {}, "contacts": {},
+}
+
+// suppressionHintWords are the single words of suppressionNameHints, so the words of a multiword
+// hint ("do not email", "opt out") are noise one at a time where the hint itself, held against
+// one word, would never match.
+var suppressionHintWords = func() map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, hint := range suppressionNameHints {
+		for _, w := range nameTokens(hint) {
+			out[w] = struct{}{}
+		}
+	}
+	return out
+}()
+
+// isEventSuppressionNoise reports whether a word of a list's name says what kind of list it is
+// rather than which event it is for: a word carrying a suppression hint ("suppressions",
+// "unsubscribed", "bounced"), a word of a multiword hint, or one of eventSuppressionNoise.
+func isEventSuppressionNoise(word string) bool {
+	if _, ok := eventSuppressionNoise[word]; ok {
+		return true
+	}
+	if _, ok := suppressionHintWords[word]; ok {
+		return true
+	}
+	return containsAny(word, suppressionNameHints)
 }
 
 // namesOnlyTheEvent reports whether every word of the name that says which event the list is
 // for is a word of the event (keywords) or of its brand (brandWords, nil for none), and at least
 // one is the event's. Quarter codes and years are set aside, as normaliseSuppressionName does, so
-// an earlier edition's list is found; the suppression wording is set aside as
-// eventSuppressionNoise.
+// an earlier edition's list is found; the suppression wording and the list-kind words are set
+// aside as isEventSuppressionNoise says.
 //
 // One shared word was the test before, and "Open Source Forum" (ASWF) was handed the OpenSSF
 // "European Open Source Security Forum - Last Chance Suppression List" as its own: every word of
@@ -164,7 +194,7 @@ func namesOnlyTheEvent(name string, keywords, brandWords map[string]struct{}) bo
 	}
 	shared := false
 	for word := range EventKeywords(normaliseSuppressionName(name)) {
-		if _, noise := eventSuppressionNoise[word]; noise {
+		if isEventSuppressionNoise(word) {
 			continue
 		}
 		if _, ok := keywords[word]; ok {

@@ -929,6 +929,28 @@ var brandAliases = map[string][]string{
 	"opensearch": {"opensearch foundation"},
 }
 
+// brandAliasesOf are the other spellings of a brand: its long names when brand is the short
+// token ("lf"), and the short token with the other long names when brand is one of them ("the
+// linux foundation"), so a brand given as the portal spells it finds the lists filed under its
+// token. brand is lower-cased and trimmed.
+func brandAliasesOf(brand string) []string {
+	if aliases, ok := brandAliases[brand]; ok {
+		return aliases
+	}
+	for short, aliases := range brandAliases {
+		if slices.Contains(aliases, brand) {
+			out := []string{short}
+			for _, alias := range aliases {
+				if alias != brand {
+					out = append(out, alias)
+				}
+			}
+			return out
+		}
+	}
+	return nil
+}
+
 // BrandMasterProbes are the searches for a brand's standing master list, e.g.
 // "26Q2 - The Linux Foundation - Master-list".
 func BrandMasterProbes(brandShort string) []string {
@@ -937,14 +959,16 @@ func BrandMasterProbes(brandShort string) []string {
 		return nil
 	}
 	probes := []string{brand + " Master-list"}
-	for _, alias := range brandAliases[strings.ToLower(brand)] {
+	for _, alias := range brandAliasesOf(strings.ToLower(brand)) {
 		probes = append(probes, alias+" Master-list")
 	}
 	return probes
 }
 
-// MatchesBrandMaster requires the brand (as a whole token, or a known alias) and
-// "master-list"/"master list" in the name, and no suppression word.
+// MatchesBrandMaster requires the brand (its naming tokens whole and in order, see brandTokens,
+// or a known alias) and "master-list"/"master list" in the name, and no suppression word. A
+// multiword brand is matched as the sequence, so "The Linux Foundation" finds "26Q2 - The Linux
+// Foundation - Master-list" and "LF AI & Data" finds its own, not "LF Edge"'s.
 //
 // "master list" rather than "master" is what separates the brand's standing
 // audience from per-event masters ("26Q3 - CNCF - KubeCon Japan - Master"),
@@ -961,14 +985,12 @@ func MatchesBrandMaster(name, brandShort string) bool {
 	if brand == "" {
 		return false
 	}
-	tokens := strings.FieldsFunc(lower, func(r rune) bool {
-		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
-	})
-	if slices.Contains(tokens, brand) {
+	tokens := nameTokens(lower)
+	if containsTokenSequence(tokens, brandTokens(brand)) {
 		return true
 	}
-	for _, alias := range brandAliases[brand] {
-		if strings.Contains(lower, alias) {
+	for _, alias := range brandAliasesOf(brand) {
+		if containsTokenSequence(tokens, nameTokens(alias)) {
 			return true
 		}
 	}

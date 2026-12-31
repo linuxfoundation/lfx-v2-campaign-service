@@ -3798,7 +3798,10 @@ that read can move), taken as two groups and capped together at `maxSendDateRead
 the projected order did not do it: undated rows sort last, so the cut kept the dated head and
 dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
 fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
-its `SourceURL` (the site its links name most, sub-sites counted together, as that site's blog
+its `SourceURL` (the site its links name most, sub-sites counted together by registrable domain —
+`registrableDomain`, `publicsuffix.EffectiveTLDPlusOne`, so training.linuxfoundation.org is
+linuxfoundation.org while alpha.co.uk and beta.co.uk stay two sites; the last two labels made every
+co.uk site one and let them outvote the issue's own .org site, 2026-12-31 — as that site's blog
 index when it links to one there; another site's blog post never decides it, `newsletterSourceURL`),
 its `HeaderImage` (the image above
 its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
@@ -6064,7 +6067,10 @@ field. `MasterLists` lists the portal's standing masters (the three spellings `M
 `Master list`, `Masterlist` searched, deduplicated, kept by `audience.IsStandingMasterList`, newest
 quarter first through `newerSuppression`) for the builder's dropdown. `PlanBrandMaster` says what
 the brand's own would be built from: the existing master, if any, through `bestMatchStrict` over
-`BrandMasterProbes`, then each `audience.BrandMasterComponents` member list the same strict way — a
+`BrandMasterProbes` (the brand matched as its canonical token sequence, `audience.MatchesBrandMaster`,
+so a multiword brand — "The Linux Foundation", "PyTorch Foundation", "LF AI & Data" — rediscovers
+its master instead of having a second one created beside it, 2026-12-31), then each
+`audience.BrandMasterComponents` member list the same strict way — a
 failed search is an error, never a "missing" list, because a master built from fewer lists than
 exist is the wrong gate and a master missed would be duplicated. `CreateBrandMaster` plans again,
 returns an existing master as it is (`Created: false`), refuses with `ErrInvalidRequest` naming

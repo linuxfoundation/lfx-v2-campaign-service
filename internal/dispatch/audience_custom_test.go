@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -56,6 +57,19 @@ type fakePortal struct {
 	// flaky are list ids refused with a 403 for that many reads, v3 or legacy, after which
 	// the list reads normally. A failed name lookup is two reads (v3, then legacy).
 	flaky map[string]int
+}
+
+// createsSnapshot is every list the portal was asked to create so far, copied under the mutex: the
+// handler appends to creates on the server's goroutine, so a test reads the bodies here, never off
+// the field, and the copies are the test's own to index.
+func (p *fakePortal) createsSnapshot() []map[string]any {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make([]map[string]any, 0, len(p.creates))
+	for _, body := range p.creates {
+		out = append(out, maps.Clone(body))
+	}
+	return out
 }
 
 func (p *fakePortal) serve(t *testing.T) *httptest.Server {
@@ -215,7 +229,7 @@ func TestInterpretCustom_ResolvesTheGateTheModelCannotKnow(t *testing.T) {
 	assert.Equal(t, "26716", out.Gate.ListID)
 	assert.Equal(t, "26716", out.Draft.Criteria.GateListID, "the resolved gate is filled into the draft as a suggestion")
 	require.Len(t, out.Draft.Questions, 1)
-	assert.Empty(t, portal.creates, "interpretation never writes")
+	assert.Empty(t, portal.createsSnapshot(), "interpretation never writes")
 }
 
 // grpcDraft is the model naming a hosted project, not its foundation, as the brand.
@@ -241,7 +255,7 @@ func TestInterpretCustom_InfersTheFoundationWhenTheProjectHasNoMasterList(t *tes
 	notes := strings.Join(out.Draft.Notes, "\n")
 	assert.Contains(t, notes, "Suggested CNCF's master list (26Q2 - CNCF - Foundation - Master-list)", "an inferred gate is said, not silently applied")
 	assert.NotContains(t, notes, "No brand master list was found")
-	assert.Empty(t, portal.creates, "interpretation never writes")
+	assert.Empty(t, portal.createsSnapshot(), "interpretation never writes")
 }
 
 func TestInterpretCustom_NeverGuessesBetweenTwoBrands(t *testing.T) {
@@ -313,7 +327,7 @@ func TestPreviewCustom_NamesEveryUnknownPropertyAndWritesNothing(t *testing.T) {
 	require.ErrorAs(t, err, &unknown)
 	assert.Equal(t, []string{"job_level", "seniority"}, unknown.Names)
 	assert.ErrorIs(t, err, audience.ErrInvalidRequest)
-	assert.Empty(t, portal.creates)
+	assert.Empty(t, portal.createsSnapshot())
 }
 
 func TestPreviewCustom_ResolvesTypesBoundsAndVersionsTheName(t *testing.T) {
@@ -334,7 +348,7 @@ func TestPreviewCustom_ResolvesTypesBoundsAndVersionsTheName(t *testing.T) {
 	assert.Equal(t, 4, p.BranchCount)
 	require.NotNil(t, p.UpperBound)
 	assert.Equal(t, 2500000, *p.UpperBound, "every branch is gated, so the gate bounds the audience")
-	assert.Empty(t, portal.creates)
+	assert.Empty(t, portal.createsSnapshot())
 }
 
 func TestPreviewCustom_RefusesAGateThatIsNotThere(t *testing.T) {
@@ -357,9 +371,10 @@ func TestCreateCustom_RebuildsFromCriteriaAndCreatesOnce(t *testing.T) {
 	list, err := explorerOver(srv, nil).CreateCustom(context.Background(), "proj-1", c, "Seoul test")
 	require.NoError(t, err)
 	assert.Equal(t, "7777", list.ListID)
-	require.Len(t, portal.creates, 1)
-	assert.Equal(t, "Seoul test", portal.creates[0]["name"])
-	raw, _ := json.Marshal(portal.creates[0]["filterBranch"])
+	creates := portal.createsSnapshot()
+	require.Len(t, creates, 1)
+	assert.Equal(t, "Seoul test", creates[0]["name"])
+	raw, _ := json.Marshal(creates[0]["filterBranch"])
 	assert.Contains(t, string(raw), `"operationType":"ENUMERATION","operator":"IS_ANY_OF","values":["X"]},"property":"industry"`,
 		"a client-supplied Enumeration=false is overridden by the portal's type")
 }
@@ -382,7 +397,7 @@ func TestCreateCustom_InvalidCriteriaNeverReachThePortal(t *testing.T) {
 	defer srv.Close()
 	_, err := explorerOver(srv, nil).CreateCustom(context.Background(), "proj-1", audience.CustomCriteria{Cities: []string{"Seoul"}, ContactLocation: true}, "")
 	assert.ErrorIs(t, err, audience.ErrInvalidRequest)
-	assert.Empty(t, portal.creates)
+	assert.Empty(t, portal.createsSnapshot())
 }
 
 // seqLLM answers each call with the next reply, recording every prompt.
@@ -421,7 +436,7 @@ func TestInterpretCustom_RanksExistingListsButNeverInventsOne(t *testing.T) {
 	assert.Equal(t, "411", out.Similar[0].ListID)
 	assert.Equal(t, audience.CustomReuseUpdate, out.Similar[0].Recommendation)
 	assert.Equal(t, []string{audience.CustomInterpretSystemPrompt, audience.CustomReuseSystemPrompt}, llm.systems)
-	assert.Empty(t, portal.creates)
+	assert.Empty(t, portal.createsSnapshot())
 }
 
 func TestInterpretCustom_AFailedRankingStillShowsTheCandidates(t *testing.T) {
@@ -534,8 +549,9 @@ func TestCreateCustom_TypesSpeakerSignalsFromThePortal(t *testing.T) {
 
 	_, err := explorerOver(srv, nil).CreateCustom(context.Background(), "proj-1", c, "")
 	require.NoError(t, err)
-	require.Len(t, portal.creates, 1)
-	raw, _ := json.Marshal(portal.creates[0]["filterBranch"])
+	creates := portal.createsSnapshot()
+	require.Len(t, creates, 1)
+	raw, _ := json.Marshal(creates[0]["filterBranch"])
 	assert.Contains(t, string(raw), `"operationType":"BOOL"`, "the portal's type wins over anything the caller sent")
 	assert.NotContains(t, string(raw), "is_event_speaker\"", "a property the portal lacks is not filtered on")
 }
@@ -561,7 +577,7 @@ func TestRunQA_CountsSendTimeSuppression(t *testing.T) {
 	assert.Equal(t, 2, with.Checks.ExclusionCompleteness.SendTimeCount, "an unreadable id counts for nothing")
 	assert.True(t, with.Checks.Suppression.AppliedGDPR, "the GDPR list applied at send time satisfies the EU check")
 	assert.True(t, with.Checks.Suppression.AppliedOptOut)
-	assert.Empty(t, portal.creates, "QA never writes")
+	assert.Empty(t, portal.createsSnapshot(), "QA never writes")
 
 	self, err := x.RunQA(context.Background(), "proj-1", "500", "", "", true, false, []string{"500"})
 	require.NoError(t, err)

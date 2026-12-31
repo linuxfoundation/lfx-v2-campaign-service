@@ -363,6 +363,36 @@ func TestMatchesEventSuppression_RejectsASiblingEventsList(t *testing.T) {
 	assert.False(t, MatchesEventSuppression("Suppression List", na), "a name with no event word at all")
 }
 
+// The event's own list stays eligible whatever suppression wording and list-kind words it carries:
+// the identity check sets aside every word hasGenericSuppressionHint recognises (so "unsubscribed"
+// and "bounced" qualify a list as a suppression and never disqualify it as another event's) and
+// the ordinary list-kind words ("contacts"). A hand-written second vocabulary missed both, and
+// "KubeCon - Unsubscribed Contacts" was recognised as a suppression and then refused as not
+// KubeCon's. A sibling event's list is still refused: its extra word is the sibling's name.
+func TestMatchesEventSuppression_KeepsTheEventsOwnListKindLists(t *testing.T) {
+	na, cncf := EventKeywords("KubeCon NA 2026"), EventKeywords("CNCF")
+	for _, name := range []string{
+		"KubeCon - Unsubscribed Contacts",
+		"KubeCon - Bounced Contacts",
+		"KubeCon NA - Do Not Email Contacts",
+		"KubeCon Opt-Outs",
+		"KubeCon NA 2025 Suppressions",
+		"KubeCon NA - Exclusions",
+	} {
+		assert.True(t, hasGenericSuppressionHint(name), "%q is recognised as a suppression", name)
+		assert.True(t, MatchesEventSuppression(name, na), "%q is the event's own", name)
+		assert.True(t, MatchesBrandEventSuppression(name, na, cncf), "%q is the event's own under its brand", name)
+	}
+	assert.True(t, MatchesBrandEventSuppression("26Q1 - CNCF - KubeCon NA 2025 - Bounced Contacts", na, cncf), "the brand convention, earlier edition")
+	assert.False(t, MatchesEventSuppression("KubeCon Europe - Bounced Contacts", na), "a sibling edition's list")
+	assert.False(t, MatchesBrandEventSuppression("CNCF - Bounced Contacts", na, cncf), "the brand's list is not the event's")
+	assert.False(t, MatchesEventSuppression("KubeCon - Contacts", na), "no suppression word at all")
+	for _, word := range []string{"suppression", "suppressions", "suppressed", "exclusion", "exclusions", "unsubscribe", "unsubscribed", "bounce", "bounced", "bounces", "opt", "out", "optout", "not", "email"} {
+		assert.True(t, isEventSuppressionNoise(word), "%q is suppression wording", word)
+	}
+	assert.False(t, isEventSuppressionNoise("openssf"))
+}
+
 // Two long project ids sharing a prefix must not share one standing list, which each would grow
 // with the other's suppressions; the shortened name carries a hash of the whole name.
 func TestStandardSuppressionName_LongIDsSharingAPrefixDiffer(t *testing.T) {
