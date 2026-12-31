@@ -12315,11 +12315,16 @@ type MetaAdSetTargetingReadResponseBody struct {
 	Regions []*MetaTargetingRefResponseBody `form:"regions,omitempty" json:"regions,omitempty" xml:"regions,omitempty"`
 	// Cities targeted. A radius around one is not reported.
 	Cities []*MetaTargetingRefResponseBody `form:"cities,omitempty" json:"cities,omitempty" xml:"cities,omitempty"`
-	// For each member update-campaign-targeting would refuse to change whatever
-	// its new value, keyed by its name, why. A member Meta reports in an unknown
-	// shape is listed here and left empty above. Absent when every member can be
-	// changed.
+	// Why, for each member that cannot be changed, keyed by its name:
+	// update-campaign-targeting would refuse any change to it, or Meta reports it
+	// in an unknown shape, when it is also left empty above. Absent when there is
+	// none.
 	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
+	// Why, for each member update-campaign-targeting would only let be cleared,
+	// keyed by its name: send [] for a list, 18 for age_min, 65 for age_max or
+	// false for advantage_audience, and no other value. A member is never in both
+	// maps. Absent when there is none.
+	ClearOnlyReasons map[string]string `form:"clear_only_reasons,omitempty" json:"clear_only_reasons,omitempty" xml:"clear_only_reasons,omitempty"`
 }
 
 // MetaTargetingRefResponseBody is used to define fields on response body types.

@@ -4508,9 +4508,11 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META (#1248): a Meta row answers meta_targeting instead: for each ad set the create recorded, the members " +
 			"update-campaign-targeting's meta_targeting writes, as Meta holds them, with Meta's names, and " +
 			"not_editable_reasons for each member that update would refuse to change (narrowed detailed targeting, postal " +
-			"codes, a radius or excluded places when it is a location, a phone call campaign's locations, what a special " +
-			"ad category does not allow, a member whose create flag is off, or an ad set or campaign deleted or archived " +
-			"or with no reported status). editable is true when at least one member can be changed. Behind META_TARGETING_UPDATE_ENABLED, " +
+			"codes, a radius or excluded places when it is a location, the locations of a phone call campaign or a special ad " +
+			"category, or an ad set or campaign deleted or archived or with no reported status) or that Meta reports in an " +
+			"unknown shape, and clear_only_reasons for each member it would only let be cleared (what a special ad category " +
+			"does not allow, a list whose create flag is off). editable is true when at least one member can be changed or " +
+			"cleared. Behind META_TARGETING_UPDATE_ENABLED, " +
 			"the update's gate: 400 while it is off, before Meta is contacted. 409: not provisioned; the row records no ad " +
 			"account or no ad set (adopted), or an id that cannot address a Meta request; another ad account than the " +
 			"connection's; no ad account selected or the connection not usable; an ad set reported under another campaign, " +

@@ -494,6 +494,9 @@ func metaTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingR
 		if len(s.NotEditable) > 0 {
 			r.NotEditableReasons = s.NotEditable
 		}
+		if len(s.ClearOnly) > 0 {
+			r.ClearOnlyReasons = s.ClearOnly
+		}
 		mt.AdSets[i] = r
 	}
 	out := &briefs.LinkedinCampaignTargeting{

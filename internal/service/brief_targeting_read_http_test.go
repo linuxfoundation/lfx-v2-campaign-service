@@ -96,14 +96,14 @@ func TestGetCampaignTargeting_MetaResponseShape(t *testing.T) {
 	rb := &model.CampaignTargetingReadback{PlatformCampaignID: "555", Editable: true, Meta: &model.MetaTargetingReadback{AdSets: []model.MetaAdSetTargetingReadback{
 		{AdSetID: "777", Name: "Europe", AgeMin: 25, AgeMax: 65, Genders: []string{"female"}, AdvantageAudience: &on, Locales: []int{6},
 			Interests: []model.MetaTargetingRef{{ID: "11", Name: "Kubernetes"}, {ID: "12"}}, Countries: []string{"DE"},
-			NotEditable: map[string]string{"cities": "why"}},
+			NotEditable: map[string]string{"cities": "why"}, ClearOnly: map[string]string{"genders": "flag"}},
 		{AdSetID: "778", AgeMin: 18, AgeMax: 65},
 	}}}
 	got, etag := encodeTargetingReadback(t, targetingCampaign(), rb)
 	want := `{"campaign_id":"c1","platform_campaign_id":"555","version":3,"editable":true,"meta_targeting":{"ad_sets":[` +
 		`{"ad_set_id":"777","name":"Europe","age_min":25,"age_max":65,"genders":["female"],"custom_audiences":[],"excluded_custom_audiences":[],` +
 		`"advantage_audience":true,"locales":[6],"interests":[{"id":"11","name":"Kubernetes"},{"id":"12"}],"behaviors":[],"work_positions":[],` +
-		`"countries":["DE"],"regions":[],"cities":[],"not_editable_reasons":{"cities":"why"}},` +
+		`"countries":["DE"],"regions":[],"cities":[],"not_editable_reasons":{"cities":"why"},"clear_only_reasons":{"genders":"flag"}},` +
 		`{"ad_set_id":"778","age_min":18,"age_max":65,"genders":[],"custom_audiences":[],"excluded_custom_audiences":[],` +
 		`"locales":[],"interests":[],"behaviors":[],"work_positions":[],"countries":[],"regions":[],"cities":[]}]}}`
 	if got != want || etag != `"3"` {

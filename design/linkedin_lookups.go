@@ -697,7 +697,10 @@ var MetaAdSetTargetingRead = Type("meta-ad-set-targeting-read", func() {
 	Attribute("countries", ArrayOf(String), "Countries targeted, ISO 3166-1 alpha-2.", func() { Example([]string{"US", "CA"}) })
 	Attribute("regions", ArrayOf(MetaTargetingRef), "Regions targeted.")
 	Attribute("cities", ArrayOf(MetaTargetingRef), "Cities targeted. A radius around one is not reported.")
-	Attribute("not_editable_reasons", MapOf(String, String), "For each member update-campaign-targeting would refuse to change whatever its new value, keyed by its name, why. A member Meta reports in an unknown shape is listed here and left empty above. Absent when every member can be changed.", func() {
+	Attribute("not_editable_reasons", MapOf(String, String), "Why, for each member that cannot be changed, keyed by its name: update-campaign-targeting would refuse any change to it, or Meta reports it in an unknown shape, when it is also left empty above. Absent when there is none.", func() {
+		Example(map[string]string{"interests": "this ad set's detailed targeting is narrowed; change it in Meta Ads Manager"})
+	})
+	Attribute("clear_only_reasons", MapOf(String, String), "Why, for each member update-campaign-targeting would only let be cleared, keyed by its name: send [] for a list, 18 for age_min, 65 for age_max or false for advantage_audience, and no other value. A member is never in both maps. Absent when there is none.", func() {
 		Example(map[string]string{"cities": "meta_targeting.cities is disabled on this deployment (META_REGION_TARGETING_ENABLED is not \"true\")"})
 	})
 	Required("ad_set_id", "age_min", "age_max", "genders", "custom_audiences", "excluded_custom_audiences", "locales", "interests", "behaviors",

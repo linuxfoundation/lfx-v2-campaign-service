@@ -195,9 +195,11 @@ type MetaAdSetTargetingReadback struct {
 	Interests, Behaviors, WorkPositions []MetaTargetingRef
 	Countries                           []string
 	Regions, Cities                     []MetaTargetingRef
-	// NotEditable maps each member whose change update-campaign-targeting would refuse whatever its new
-	// value to a service-authored reason; a member absent from it can be changed.
-	NotEditable map[string]string
+	// NotEditable maps each member that cannot be changed to a service-authored reason:
+	// update-campaign-targeting would refuse any change to it, or it is held in an unknown shape.
+	// ClearOnly does the same for each member the update would still clear (an empty list, ages 18 and
+	// 65, Advantage+ off) but not restrict. A member absent from both can be changed.
+	NotEditable, ClearOnly map[string]string
 }
 
 // RedditTargetingReadback is a Reddit campaign's CURRENT audience members as its recorded ad groups

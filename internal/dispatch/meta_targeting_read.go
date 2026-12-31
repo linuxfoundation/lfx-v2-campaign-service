@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -22,31 +23,33 @@ func metaTargetingUnreadable(reason string, cause error) error {
 	return &unwritableTargetingError{reason: reason, err: fmt.Errorf("%s: %w: %w", opMetaTargetingRead, cause, domain.ErrTargetingUnwritable)}
 }
 
-// metaTargetingProbe is a change to one member that restricts who is reached. metaTargetingNotEditable
-// asks the update's own rules about it; the value is never sent and never shown.
+// metaTargetingProbe is two changes to one member: set restricts who is reached, clear lifts the
+// member's restriction. metaTargetingEditability asks the update's own rules about both; neither value
+// is ever sent or shown.
 type metaTargetingProbe struct {
-	member string
-	geo    bool
-	u      meta.TargetingUpdate
+	member     string
+	geo        bool
+	set, clear meta.TargetingUpdate
 }
 
 func metaTargetingProbes() []metaTargetingProbe {
-	ageMin, ageMax, advantage := 25, 54, true
-	one := []string{"1"}
+	ageMin, ageMax, on := 25, 54, true
+	lowest, highest, off := meta.MinTargetAge, meta.MaxTargetAge, false
+	one, none := []string{"1"}, []string{}
 	return []metaTargetingProbe{
-		{member: "age_min", u: meta.TargetingUpdate{AgeMin: &ageMin}},
-		{member: "age_max", u: meta.TargetingUpdate{AgeMax: &ageMax}},
-		{member: "genders", u: meta.TargetingUpdate{Genders: []string{"female"}}},
-		{member: "custom_audiences", u: meta.TargetingUpdate{CustomAudiences: one}},
-		{member: "excluded_custom_audiences", u: meta.TargetingUpdate{ExcludedCustomAudiences: one}},
-		{member: "advantage_audience", u: meta.TargetingUpdate{AdvantageAudience: &advantage}},
-		{member: "locales", u: meta.TargetingUpdate{Locales: []int{1}}},
-		{member: "interests", u: meta.TargetingUpdate{Interests: one}},
-		{member: "behaviors", u: meta.TargetingUpdate{Behaviors: one}},
-		{member: "work_positions", u: meta.TargetingUpdate{WorkPositions: one}},
-		{member: "countries", geo: true, u: meta.TargetingUpdate{Countries: []string{"US"}}},
-		{member: "regions", geo: true, u: meta.TargetingUpdate{Regions: one}},
-		{member: "cities", geo: true, u: meta.TargetingUpdate{Cities: one}},
+		{member: "age_min", set: meta.TargetingUpdate{AgeMin: &ageMin}, clear: meta.TargetingUpdate{AgeMin: &lowest}},
+		{member: "age_max", set: meta.TargetingUpdate{AgeMax: &ageMax}, clear: meta.TargetingUpdate{AgeMax: &highest}},
+		{member: "genders", set: meta.TargetingUpdate{Genders: []string{"female"}}, clear: meta.TargetingUpdate{Genders: none}},
+		{member: "custom_audiences", set: meta.TargetingUpdate{CustomAudiences: one}, clear: meta.TargetingUpdate{CustomAudiences: none}},
+		{member: "excluded_custom_audiences", set: meta.TargetingUpdate{ExcludedCustomAudiences: one}, clear: meta.TargetingUpdate{ExcludedCustomAudiences: none}},
+		{member: "advantage_audience", set: meta.TargetingUpdate{AdvantageAudience: &on}, clear: meta.TargetingUpdate{AdvantageAudience: &off}},
+		{member: "locales", set: meta.TargetingUpdate{Locales: []int{1}}, clear: meta.TargetingUpdate{Locales: []int{}}},
+		{member: "interests", set: meta.TargetingUpdate{Interests: one}, clear: meta.TargetingUpdate{Interests: none}},
+		{member: "behaviors", set: meta.TargetingUpdate{Behaviors: one}, clear: meta.TargetingUpdate{Behaviors: none}},
+		{member: "work_positions", set: meta.TargetingUpdate{WorkPositions: one}, clear: meta.TargetingUpdate{WorkPositions: none}},
+		{member: "countries", geo: true, set: meta.TargetingUpdate{Countries: []string{"US"}}, clear: meta.TargetingUpdate{Countries: none}},
+		{member: "regions", geo: true, set: meta.TargetingUpdate{Regions: one}, clear: meta.TargetingUpdate{Regions: none}},
+		{member: "cities", geo: true, set: meta.TargetingUpdate{Cities: one}, clear: meta.TargetingUpdate{Cities: none}},
 	}
 }
 
@@ -61,8 +64,8 @@ func metaTargetingProbes() []metaTargetingProbe {
 // resolved: the read exists only to feed that update), then openMetaAdSets' identity checks (409). A
 // targeting that is no object at all is a 409.
 //
-// A member the update would refuse to change is listed with why (metaTargetingNotEditable). A rule that
-// depends on the new value is the update's to judge.
+// A member the update would refuse to change, or only let be cleared, is listed with why
+// (metaTargetingEditability). Any other rule that depends on the new value is the update's to judge.
 func (d *MetaDispatcher) ReadTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error) {
 	if !metaTargetingUpdateEnabled() {
 		return nil, &rejectedTargetingError{
@@ -95,7 +98,7 @@ func (d *MetaDispatcher) ReadTargeting(ctx context.Context, projectID string, pl
 		held := current.Held()
 		s := metaAdSetTargetingReadback(t.adSetID, held)
 		s.Name = names[t.adSetID]
-		s.NotEditable = metaTargetingNotEditable(campaign, t, current, held, len(categories) > 0, probes)
+		s.NotEditable, s.ClearOnly = metaTargetingEditability(campaign, t, current, held, len(categories) > 0, probes)
 		if len(s.NotEditable) < len(probes) {
 			out.Editable = true
 		}
@@ -107,41 +110,52 @@ func (d *MetaDispatcher) ReadTargeting(ctx context.Context, projectID string, pl
 	return out, nil
 }
 
-// metaTargetingNotEditable maps each member whose change the update would refuse whatever its new value
-// to why, by asking the update's own checks in its order.
-func metaTargetingNotEditable(campaign *model.Campaign, t *metaAdSetTarget, current *meta.AdSetTargeting, held meta.HeldTargeting, specialAds bool, probes []metaTargetingProbe) map[string]string {
-	out := map[string]string{}
-	unreadable := map[string]bool{}
-	for _, m := range held.Unreadable {
-		unreadable[m] = true
-	}
+// metaTargetingEditability asks the update's own checks, in its order, about each member. notEditable
+// holds those whose change is refused either way, clearOnly those that can still be cleared but not
+// given a restricting value, each with why. A member held in a shape this service cannot show is
+// notEditable too, although the update might replace it: the editor could not say what it replaces.
+func metaTargetingEditability(campaign *model.Campaign, t *metaAdSetTarget, current *meta.AdSetTargeting, held meta.HeldTargeting, specialAds bool, probes []metaTargetingProbe) (notEditable, clearOnly map[string]string) {
+	notEditable, clearOnly = map[string]string{}, map[string]string{}
 	closed, _ := metaClosedStatus(t.settings, "targeting")
+	refusal := func(p metaTargetingProbe, u meta.TargetingUpdate) error {
+		if err := metaTargetingUpdateGates(u); err != nil {
+			return err
+		}
+		if p.geo {
+			if err := checkMetaCallTargetingUpdate(campaign, &model.MetaTargetingChange{Countries: u.Countries, Regions: u.Regions, Cities: u.Cities}); err != nil {
+				return err
+			}
+		}
+		if specialAds {
+			if err := checkMetaSpecialAdCategoryUpdate(u, p.geo); err != nil {
+				return err
+			}
+		}
+		if err := current.Accepts(u); err != nil {
+			return metaTargetingFailure(err)
+		}
+		return nil
+	}
 	for _, p := range probes {
 		if closed != "" {
-			out[p.member] = closed
+			notEditable[p.member] = closed
 			continue
 		}
-		err := metaTargetingUpdateGates(p.u)
-		if err == nil && p.geo {
-			err = checkMetaCallTargetingUpdate(campaign, &model.MetaTargetingChange{Countries: p.u.Countries, Regions: p.u.Regions, Cities: p.u.Cities})
+		if slices.Contains(held.Unreadable, p.member) {
+			notEditable[p.member] = metaTargetingReason(metaTargetingFailure(meta.ErrTargetingUnreadable))
+			continue
 		}
-		if err == nil && specialAds {
-			err = checkMetaSpecialAdCategoryUpdate(p.u, p.geo)
-		}
+		err := refusal(p, p.set)
 		if err == nil {
-			planErr := current.Accepts(p.u)
-			if planErr == nil && unreadable[p.member] {
-				planErr = meta.ErrTargetingUnreadable
-			}
-			if planErr != nil {
-				err = metaTargetingFailure(planErr)
-			}
+			continue
 		}
-		if err != nil {
-			out[p.member] = metaTargetingReason(err)
+		if refusal(p, p.clear) == nil {
+			clearOnly[p.member] = metaTargetingReason(err)
+		} else {
+			notEditable[p.member] = metaTargetingReason(err)
 		}
 	}
-	return out
+	return notEditable, clearOnly
 }
 
 // metaRecordedAdSetNames is the name each of several ad sets was created with (#1161), by id. A campaign

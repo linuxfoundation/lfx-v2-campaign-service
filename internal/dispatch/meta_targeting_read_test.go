@@ -63,7 +63,7 @@ func TestMeta_ReadTargeting_ReportsWhatMetaHolds(t *testing.T) {
 		Interests: []model.MetaTargetingRef{{ID: "11", Name: "Kubernetes"}}, Behaviors: []model.MetaTargetingRef{{ID: "12", Name: "Admins"}},
 		WorkPositions: []model.MetaTargetingRef{{ID: "13"}}, Countries: []string{"US"},
 		Regions: []model.MetaTargetingRef{{ID: "3847", Name: "Ontario"}}, Cities: []model.MetaTargetingRef{{ID: "77", Name: "Paris"}},
-		NotEditable: map[string]string{},
+		NotEditable: map[string]string{}, ClearOnly: map[string]string{},
 	}}}}
 	if !reflect.DeepEqual(rb, want) {
 		t.Errorf("readback =\n %+v\nwant\n %+v", rb.Meta, want.Meta)
@@ -79,7 +79,7 @@ func TestMeta_ReadTargeting_ReportsWhatMetaHolds(t *testing.T) {
 	}
 }
 
-// Each member the update would refuse is listed with the update's own reason, and only those.
+// Each member the update would refuse, or only let be cleared, is listed with why, and only those.
 func TestMeta_ReadTargeting_NotEditable(t *testing.T) {
 	detailed, geo := []string{"behaviors", "interests", "work_positions"}, []string{"cities", "countries", "regions"}
 	held := func(more string) string { return `{"geo_locations":{"countries":["US"]}` + more + `}` }
@@ -92,6 +92,7 @@ func TestMeta_ReadTargeting_NotEditable(t *testing.T) {
 		off     string
 		row     func(*model.Campaign)
 		members []string
+		clear   []string
 		reason  string
 	}{
 		{name: "nothing in the way", members: []string{}},
@@ -99,12 +100,13 @@ func TestMeta_ReadTargeting_NotEditable(t *testing.T) {
 		{name: "postal codes", a: metaTargetingAnswers{held: `{"geo_locations":{"zips":[{"key":"US:94105"}]}}`}, members: geo, reason: "postal codes"},
 		{name: "excluded places", a: metaTargetingAnswers{held: held(`,"excluded_geo_locations":{"regions":[{"key":"1"}]}`)}, members: geo, reason: "excludes places"},
 		{name: "an unknown gender code", a: metaTargetingAnswers{held: held(`,"genders":[9]`)}, members: []string{"genders"}, reason: "cannot replace safely"},
-		{name: "a create flag off", off: constants.EnvMetaInterestTargetingEnabled, members: []string{"interests"}, reason: constants.EnvMetaInterestTargetingEnabled},
+		{name: "a create flag off", off: constants.EnvMetaInterestTargetingEnabled, members: []string{}, clear: []string{"interests"}, reason: constants.EnvMetaInterestTargetingEnabled},
+		{name: "a flag off for a location", off: constants.EnvMetaRegionTargetingEnabled, members: []string{}, clear: []string{"cities", "regions"}, reason: constants.EnvMetaRegionTargetingEnabled},
 		{name: "a phone call campaign", row: calls, members: geo, reason: "phone number"},
 		{name: "archived ad set", a: metaTargetingAnswers{adSet: `{"id":"777","campaign_id":"555","status":"ARCHIVED"}`}, members: allMetaTargetingMembers(), reason: "deleted or archived"},
 		{name: "no status", a: metaTargetingAnswers{adSet: `{"id":"777","campaign_id":"555"}`}, members: allMetaTargetingMembers(), reason: "did not report"},
 		{name: "a special ad category", a: metaTargetingAnswers{campaign: `{"id":"555","status":"PAUSED","account_id":"777","special_ad_categories":["HOUSING"]}`},
-			members: []string{"advantage_audience", "age_max", "age_min", "behaviors", "cities", "countries", "genders", "interests", "regions", "work_positions"}, reason: "special ad category"},
+			members: geo, clear: []string{"advantage_audience", "age_max", "age_min", "behaviors", "genders", "interests", "work_positions"}, reason: "special ad category"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newMetaTargetingStub(t, tc.a)
@@ -119,13 +121,15 @@ func TestMeta_ReadTargeting_NotEditable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ReadTargeting: %v", err)
 			}
-			got := rb.Meta.AdSets[0].NotEditable
-			if !reflect.DeepEqual(notEditableMembers(got), tc.members) {
-				t.Errorf("not editable = %v, want %v", got, tc.members)
+			got := rb.Meta.AdSets[0]
+			if !slices.Equal(notEditableMembers(got.NotEditable), tc.members) || !slices.Equal(notEditableMembers(got.ClearOnly), tc.clear) {
+				t.Errorf("not editable = %v, want %v; clear only = %v, want %v", got.NotEditable, tc.members, got.ClearOnly, tc.clear)
 			}
-			for m, reason := range got {
-				if !strings.Contains(reason, tc.reason) {
-					t.Errorf("%s: %q does not say %q", m, reason, tc.reason)
+			for _, reasons := range []map[string]string{got.NotEditable, got.ClearOnly} {
+				for m, reason := range reasons {
+					if !strings.Contains(reason, tc.reason) {
+						t.Errorf("%s: %q does not say %q", m, reason, tc.reason)
+					}
 				}
 			}
 			if all := len(tc.members) == len(allMetaTargetingMembers()); rb.Editable == all || (rb.NotEditableReason != "") != all {

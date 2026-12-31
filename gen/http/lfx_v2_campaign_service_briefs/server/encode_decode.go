@@ -18983,6 +18983,14 @@ func marshalLfxv2campaignservicebriefsMetaAdSetTargetingReadToMetaAdSetTargeting
 			res.NotEditableReasons[tk] = tv
 		}
 	}
+	if v.ClearOnlyReasons != nil {
+		res.ClearOnlyReasons = make(map[string]string, len(v.ClearOnlyReasons))
+		for key, val := range v.ClearOnlyReasons {
+			tk := key
+			tv := val
+			res.ClearOnlyReasons[tk] = tv
+		}
+	}
 
 	return res
 }
