@@ -2010,7 +2010,9 @@ app:
     # No such update has been sent to a live Meta ad account. Set it to exactly
     # "true" in lfx-v2-argocd once a paused probe campaign confirms it. While
     # off, the endpoint answers 400 for Meta campaigns before Meta is
-    # contacted. Any value other than "true" is treated as off.
+    # contacted. It also gates the read-only Meta arm of
+    # get-campaign-targeting (cs#1248), 400 while off. Any value other than
+    # "true" is treated as off.
     META_TARGETING_UPDATE_ENABLED:
       value: "false"
 

@@ -165,6 +165,41 @@ type CampaignTargetingReadback struct {
 	// Reddit is a Reddit campaign's readback (#912), set instead of every LinkedIn member above;
 	// nil on every LinkedIn readback.
 	Reddit *RedditTargetingReadback
+	// Meta is a Meta campaign's readback (#1248), set instead of every member above.
+	Meta *MetaTargetingReadback
+}
+
+// MetaTargetingReadback is a Meta campaign's CURRENT audience on each ad set this service created for it
+// (#1248), in create order: what the editor opens on before it sends meta_targeting. An OBSERVATION,
+// never persisted.
+type MetaTargetingReadback struct {
+	AdSets []MetaAdSetTargetingReadback
+}
+
+// MetaTargetingRef is something a Meta targeting names by id, with Meta's name for it ("" when none).
+type MetaTargetingRef struct{ ID, Name string }
+
+// MetaAdSetTargetingReadback is one ad set's audience, in MetaTargetingChange's members.
+type MetaAdSetTargetingReadback struct {
+	AdSetID string
+	// Name is the name the create gave one of several ad sets; "" for a campaign's only one.
+	Name string
+	// AgeMin and AgeMax are Meta's defaults, 18 and 65, when it reports no bound.
+	AgeMin, AgeMax int
+	// Genders is empty when everyone is targeted.
+	Genders                                  []string
+	CustomAudiences, ExcludedCustomAudiences []MetaTargetingRef
+	// AdvantageAudience is nil when the ad set does not say.
+	AdvantageAudience                   *bool
+	Locales                             []int
+	Interests, Behaviors, WorkPositions []MetaTargetingRef
+	Countries                           []string
+	Regions, Cities                     []MetaTargetingRef
+	// NotEditable maps each member that cannot be changed to a service-authored reason:
+	// update-campaign-targeting would refuse any change to it, or it is held in an unknown shape.
+	// ClearOnly does the same for each member the update would still clear (an empty list, ages 18 and
+	// 65, Advantage+ off) but not restrict. A member absent from both can be changed.
+	NotEditable, ClearOnly map[string]string
 }
 
 // RedditTargetingReadback is a Reddit campaign's CURRENT audience members as its recorded ad groups

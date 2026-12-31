@@ -320,13 +320,14 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 // GetCampaignTargeting reads a LinkedIn campaign's CURRENT audience targeting from LinkedIn in
 // update-campaign-targeting's request shape, with the row's version for If-Match (#851). A pure
 // read: the platform is only read and the row is never written. A Reddit campaign (#912) answers
-// reddit_targeting instead, in the update's reddit_targeting shape.
+// reddit_targeting instead, in the update's reddit_targeting shape, and a Meta campaign (#1248)
+// meta_targeting, one entry per ad set.
 //
 // MARKETING-OPS ONLY, EXCEPT ON A REDDIT ROW. The row is loaded first (project-scoped), then every
 // row that is not Reddit's — LinkedIn's and any unsupported platform's alike — takes the
 // global_marketing_ops check BEFORE anything resolves credentials or reads the platform, with the
 // same 403/503 update-campaign-targeting gives its segment facets: LinkedIn's targeting names
-// resources of the ad account (segments, the staff exclusions). A Reddit row skips it because
+// resources of the ad account (segments, the staff exclusions), and Meta's its custom audiences. A Reddit row skips it because
 // update-campaign-targeting never applies it to reddit_targeting — its only ops check is
 // TargetingUpdateMarketingOpsInputs, over the LinkedIn targeting member — so a caller who may write
 // a Reddit campaign's targeting may also read it.
@@ -361,6 +362,9 @@ func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCa
 func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
 	if rb.Reddit != nil {
 		return redditTargetingReadbackResult(c, rb)
+	}
+	if rb.Meta != nil {
+		return metaTargetingReadbackResult(c, rb)
 	}
 	include := rb.Include
 	if include == nil {
@@ -461,6 +465,56 @@ func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetin
 	return out
 }
 
+// metaTargetingReadbackResult renders a Meta readback (#1248): the identity and version as for LinkedIn
+// and meta_targeting in place of every LinkedIn member. editable and its reason are the dispatcher's,
+// with the row check on top.
+func metaTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
+	refs := func(in []model.MetaTargetingRef) []*briefs.MetaTargetingRef {
+		out := make([]*briefs.MetaTargetingRef, len(in))
+		for i, r := range in {
+			out[i] = &briefs.MetaTargetingRef{ID: r.ID}
+			if r.Name != "" {
+				out[i].Name = optStr(r.Name)
+			}
+		}
+		return out
+	}
+	mt := &briefs.MetaTargetingRead{AdSets: make([]*briefs.MetaAdSetTargetingRead, len(rb.Meta.AdSets))}
+	for i, s := range rb.Meta.AdSets {
+		r := &briefs.MetaAdSetTargetingRead{
+			AdSetID: s.AdSetID, AgeMin: s.AgeMin, AgeMax: s.AgeMax, AdvantageAudience: s.AdvantageAudience,
+			Genders: append([]string{}, s.Genders...), Locales: append([]int{}, s.Locales...), Countries: append([]string{}, s.Countries...),
+			CustomAudiences: refs(s.CustomAudiences), ExcludedCustomAudiences: refs(s.ExcludedCustomAudiences),
+			Interests: refs(s.Interests), Behaviors: refs(s.Behaviors), WorkPositions: refs(s.WorkPositions),
+			Regions: refs(s.Regions), Cities: refs(s.Cities),
+		}
+		if s.Name != "" {
+			r.Name = optStr(s.Name)
+		}
+		if len(s.NotEditable) > 0 {
+			r.NotEditableReasons = s.NotEditable
+		}
+		if len(s.ClearOnly) > 0 {
+			r.ClearOnlyReasons = s.ClearOnly
+		}
+		mt.AdSets[i] = r
+	}
+	out := &briefs.LinkedinCampaignTargeting{
+		CampaignID:         c.ID,
+		PlatformCampaignID: rb.PlatformCampaignID,
+		Version:            c.Version,
+		Etag:               optStr(briefETag(c.Version)),
+		Editable:           rb.Editable,
+		MetaTargeting:      mt,
+	}
+	if rowReason := rowTargetingNotEditable(c); rowReason != "" {
+		out.Editable, out.NotEditableReason = false, optStr(rowReason)
+	} else if !rb.Editable {
+		out.NotEditableReason = optStr(rb.NotEditableReason)
+	}
+	return out
+}
+
 // targetingReadError maps a ReadCampaignTargeting failure to the API error, logging each, with
 // GetCampaignSettings' arms and order (see there for why each sits where it does).
 func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPayload, existing *model.Campaign, rerr error) error {
@@ -469,13 +523,13 @@ func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPaylo
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform,
 	}
-	// Reddit's refusals (#912) carry a service-authored sentence, as the update's do; LinkedIn's
+	// Reddit's (#912) and Meta's (#1248) refusals carry a service-authored sentence, as the update's do; LinkedIn's
 	// readback never returns one, so its arms below are unchanged.
 	var rejected interface{ TargetingRejectedReason() string }
 	var unwritable interface{ TargetingUnwritableReason() string }
 	switch {
 	case errors.Is(rerr, domain.ErrTargetingReadUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "targeting readback is supported for LinkedIn and Reddit campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "targeting readback is supported for LinkedIn, Reddit and Meta campaigns only"}
 	case errors.Is(rerr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
 	case errors.As(rerr, &rejected):
@@ -530,6 +584,9 @@ func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPaylo
 	slog.WarnContext(ctx, "campaign targeting readback failed", append(logArgs, "error", safeErrSummary(rerr))...)
 	if existing.Platform == model.ProviderRedditAds {
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from Reddit"}
+	}
+	if existing.Platform == model.ProviderMetaAds {
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from Meta"}
 	}
 	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from LinkedIn"}
 }
