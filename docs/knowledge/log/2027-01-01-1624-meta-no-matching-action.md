@@ -1,6 +1,6 @@
 # 2027-01-01 — No matching Meta action is no data, not 0 (lfx-self-serve#1624)
 
-**Change** — Meta lists no `actions` entry both when nobody converted and when it does not receive the
+**Fix** — Meta lists no `actions` entry both when nobody converted and when it does not receive the
 event, so a missing entry no longer reads as a measured 0.
 
 - **Campaign metrics:** `conversions` is absent. The status is `unavailable`, or `no_conversions` when
