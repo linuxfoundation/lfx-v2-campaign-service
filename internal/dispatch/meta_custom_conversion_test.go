@@ -170,7 +170,7 @@ func TestMeta_ReadMetrics_CustomConversion(t *testing.T) {
 	}{
 		"counted":              {"true", `{"CustomConversionID":"7788"}`, 7},
 		"counts over an event": {"true", `{"CustomConversionID":"7788","ConversionEvent":"LEAD"}`, 7},
-		"not listed":           {"true", `{"CustomConversionID":"99"}`, 0},
+		"not listed":           {"true", `{"CustomConversionID":"99"}`, -1},
 		"flag off":             {"TRUE", `{"CustomConversionID":"7788"}`, -1},
 		"not recorded":         {"true", `{}`, -1},
 		"malformed":            {"true", `{"CustomConversionID":"7788 ","ConversionEvent":"LEAD"}`, -1},

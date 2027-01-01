@@ -82,8 +82,9 @@ func adSetResultAction(goal, promoted json.RawMessage) (action string, wants boo
 // request is skipped when no campaign has a countable result.
 //
 // A campaign is absent when it has no conversion ad set, when its ad sets want different results or
-// one this client cannot name, or when its own `actions` cannot be read. One with a countable result
-// and no Insights row, or no such entry, is a measured zero. Everything else that is malformed, and
+// one this client cannot name, or when its own `actions` cannot be read or list no such entry (Meta
+// does not say whether that is a zero). One with a countable result and no Insights row had no
+// delivery, a measured zero. Everything else that is malformed, and
 // a page past the cap, fails the read: a partial answer would report false zeros. The default ad set
 // listing may leave out ARCHIVED and DELETED ad sets; a campaign with none listed is absent.
 func (c *Client) ReadAccountConversions(ctx context.Context, accountID, since, until string) (map[string]float64, error) {
@@ -125,11 +126,11 @@ func (c *Client) ReadAccountConversions(ctx context.Context, accountID, since, u
 			return nil
 		}
 		n, cerr := countAction(w.Actions, action)
-		if cerr != nil {
+		if cerr != nil || n == nil {
 			delete(out, cid) // unknown for this campaign only
 			return nil
 		}
-		out[cid] = n
+		out[cid] = *n
 		return nil
 	})
 	if err != nil {

@@ -1854,10 +1854,16 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 		ResultIndicator:     m.ResultIndicator,
 		CostPerResultMicros: m.CostPerResultMicros,
 	}
-	if actionType != "" {
-		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
-		// clicks into no_conversions, as for every other channel.
+	switch {
+	case actionType == "":
+	case m.Conversions != nil:
+		// ResolvedConversionsStatus turns a zero against zero clicks into no_conversions, as for
+		// every other channel.
 		out.Conversions, out.ConversionsStatus = m.Conversions, model.ConversionsReported
+	case m.Clicks == 0:
+		out.ConversionsStatus = model.ConversionsNoConversions
+		// Otherwise Meta listed no such action against real clicks. That is no data, not a zero, so it
+		// stays unavailable and the no_conversions rule does not fire on it (lfx-self-serve#1624).
 	}
 	// Leads only where the ads carry an instant form: on any other campaign a 0 would read as a
 	// form nobody filled in.

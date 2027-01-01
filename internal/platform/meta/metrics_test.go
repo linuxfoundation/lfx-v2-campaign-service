@@ -432,12 +432,13 @@ func TestGetCampaignMetricsWithConversions(t *testing.T) {
 	const lead = "offsite_conversion.fb_pixel_lead"
 	for _, tc := range []struct {
 		name, body string
-		want       float64
+		want       float64 // -1: no data
 		wantErr    string
 	}{
 		{"match", `{"data":[{"impressions":"100","clicks":"5","actions":[{"action_type":"link_click","value":"5"},{"action_type":"offsite_conversion.fb_pixel_lead","value":"2.5"}]}]}`, 2.5, ""},
-		{"no actions is zero", `{"data":[{"impressions":"100","clicks":"5"}]}`, 0, ""},
-		{"no matching action is zero", `{"data":[{"impressions":"100","clicks":"5","actions":[{"action_type":"link_click","value":"5"}]}]}`, 0, ""},
+		{"no actions is no data", `{"data":[{"impressions":"100","clicks":"5"}]}`, -1, ""},
+		{"no matching action is no data", `{"data":[{"impressions":"100","clicks":"5","actions":[{"action_type":"link_click","value":"5"}]}]}`, -1, ""},
+		{"an entry of 0 is zero", `{"data":[{"impressions":"100","clicks":"5","actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"0"}]}]}`, 0, ""},
 		{"no delivery is zero", `{"data":[]}`, 0, ""},
 		{"duplicate", `{"data":[{"actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"1"},{"action_type":"offsite_conversion.fb_pixel_lead","value":"1"}]}]}`, 0, "twice"},
 		{"null actions", `{"data":[{"actions":null}]}`, 0, "explicit null"},
@@ -471,7 +472,7 @@ func TestGetCampaignMetricsWithConversions(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || m.Conversions == nil || *m.Conversions != tc.want {
+			if err != nil || (m.Conversions == nil) != (tc.want < 0) || (m.Conversions != nil && *m.Conversions != tc.want) {
 				t.Fatalf("m = %+v err = %v, want conversions %v", m, err, tc.want)
 			}
 			mu.Lock()
