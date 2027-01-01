@@ -105,3 +105,16 @@ func TestMeta_ReadMetrics_ZeroClicksZeroConversionsIsNoConversions(t *testing.T)
 		t.Fatalf("status = %q reported = %v, want no_conversions with no total", m.ResolvedConversionsStatus(), m.ReportedConversions())
 	}
 }
+
+// A count Meta does list is reported even in a window with no clicks: a view can convert.
+func TestMeta_ReadMetrics_ZeroClicksKeepsAListedCount(t *testing.T) {
+	t.Setenv(constants.EnvMetaConversionsMetricsEnabled, "true")
+	d, _ := metaInsightsServer(t, strings.Replace(metaInsightsWithActions, `"clicks":"40"`, `"clicks":"0"`, 1))
+	m, err := d.ReadMetrics(context.Background(), "proj", model.ProviderMetaAds, metaCampaignWithEvent("PURCHASE"), model.MetricsWindowLast30Days)
+	if err != nil {
+		t.Fatalf("ReadMetrics: %v", err)
+	}
+	if m.Clicks != 0 || m.Conversions == nil || *m.Conversions != 12 || m.ConversionsStatus != model.ConversionsReported {
+		t.Fatalf("clicks = %v conversions = %v status = %q, want 0 clicks and 12 reported", m.Clicks, m.Conversions, m.ConversionsStatus)
+	}
+}

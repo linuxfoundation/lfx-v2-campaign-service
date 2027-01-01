@@ -68,8 +68,9 @@ type CampaignMetrics struct {
 	Ctr float64 `json:"ctr"`
 	// Conversions is the count of the requested conversion action over the window (#550 gap 6),
 	// set ONLY by a read with MetricsOptions.ConversionActionType; nil otherwise. A non-nil 0 is
-	// a measured zero: the row carried no entry for the action (Meta omits empty action lists),
-	// or there was no delivery. Meta's value can be fractional and is kept as is.
+	// a measured zero: an entry of 0, or no delivery. Nil after such a read means Meta listed no such
+	// action, which it does both for none and for an event it does not receive
+	// (lfx-self-serve#1624). Meta's value can be fractional and is kept as is.
 	Conversions *float64 `json:"conversions,omitempty"`
 	// Reach, Frequency, LandingPageViews and OnFacebookLeads (#987) are set only by a read with
 	// MetricsOptions.Extended, and only when the campaign had delivery and Meta's value could be
@@ -171,16 +172,19 @@ type actionStat struct {
 	Value      json.RawMessage `json:"value"`
 }
 
-// countAction returns the value of the ONE entry whose action_type is actionType, 0 when there is
-// none or the list is absent. Two entries for the same type, an unreadable list or a value that is
+// countAction returns the value of the ONE entry whose action_type is actionType, nil when there is
+// none or the list is absent: Meta does not say whether that is a zero. Two entries for the same type, an unreadable list or a value that is
 // not a non-negative finite number is an error: summing duplicates could double count, and a
 // guessed number is worse than none. Errors never echo a value.
-func countAction(raw json.RawMessage, actionType string) (float64, error) {
-	v, _, err := findAction(raw, actionType)
-	return v, err
+func countAction(raw json.RawMessage, actionType string) (*float64, error) {
+	v, found, err := findAction(raw, actionType)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &v, nil
 }
 
-// findAction is countAction that also reports whether the list carried an entry for actionType.
+// findAction is countAction with the value and whether the list carried an entry for actionType.
 func findAction(raw json.RawMessage, actionType string) (total float64, found bool, err error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return 0, false, nil
@@ -371,7 +375,7 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, wind
 
 // GetCampaignMetricsWithConversions is GetCampaignMetrics that also requests the Insights
 // `actions` list and reports, in Conversions, the value of the entry whose action_type is
-// actionType (ConversionActionType). Meta's `value` is the default attribution window's count.
+// actionType (ConversionActionType), nil when there is no such entry. Meta's `value` is the default attribution window's count.
 // An empty actionType is refused: there is nothing to count.
 func (c *Client) GetCampaignMetricsWithConversions(ctx context.Context, campaignID string, window MetricsWindow, actionType string) (*CampaignMetrics, error) {
 	if actionType == "" {
@@ -486,7 +490,7 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 				Err:    fmt.Errorf("decode campaign metrics row: %w", cerr),
 			}
 		}
-		m.Conversions = &conv
+		m.Conversions = conv
 	}
 	// A row without impressions is no delivery, the same as an empty list.
 	if opts.Extended && impressions > 0 {

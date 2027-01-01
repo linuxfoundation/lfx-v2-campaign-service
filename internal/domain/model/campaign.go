@@ -947,8 +947,8 @@ type CampaignMetrics struct {
 	// choice is recorded for a campaign this service created with the conversions objective
 	// or as a website leads campaign (meta.CampaignResult.ConversionEvent or
 	// CustomConversionID), and only for such a campaign, while META_CONVERSIONS_METRICS_ENABLED is "true", is the matching action type's value read. A
-	// row with no matching entry is a measured zero (Meta omits empty action lists). Every other
-	// Meta campaign leaves it nil with ConversionsUnavailable.
+	// row with no matching entry leaves it nil, since Meta does not say whether that is a zero
+	// (lfx-self-serve#1624). Every other Meta campaign leaves it nil with ConversionsUnavailable.
 	//
 	// The other three leave it nil, and each for a reason that is a property of the platform
 	// rather than an unfinished task here:
@@ -1415,8 +1415,8 @@ const (
 	// ConversionsReported: a complete measurement; Conversions holds it (a 0 is a measured 0).
 	ConversionsReported ConversionsStatus = "reported"
 	// ConversionsUnavailable: the channel, or this account on it, does not report a
-	// campaign-level conversion count (X, email; Meta without a recorded conversion event or
-	// with META_CONVERSIONS_METRICS_ENABLED off; Reddit likewise, with
+	// campaign-level conversion count (X, email; Meta without a recorded conversion event,
+	// with META_CONVERSIONS_METRICS_ENABLED off, or when Meta listed no such action against clicks; Reddit likewise, with
 	// REDDIT_CONVERSIONS_METRICS_ENABLED (#857); LinkedIn when no returned element
 	// carried the metric; Microsoft without the ConversionsQualified column or with every cell
 	// blank). No total.

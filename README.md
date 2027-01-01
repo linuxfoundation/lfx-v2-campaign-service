@@ -715,8 +715,9 @@ openssl rand -base64 32
   `conversions` (#175 statuses). Only the exact value `true`
   enables it; anything else keeps the read as before (conversions
   `unavailable`, no `actions` requested). Read-only, but the event-to-action
-  mapping is unverified live and a wrong one would publish a false zero. The
-  chart sets it to `"false"`.
+  mapping is unverified live and a wrong one would count another action, or
+  leave conversions `unavailable` and hide real ones. The chart sets it to
+  `"false"`.
 - `TWITTER_CUSTOM_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to X custom audiences (#564): the create inputs
   `twitterConfig.customAudienceIds` / `excludedCustomAudienceIds`
