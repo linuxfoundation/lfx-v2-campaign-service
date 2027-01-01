@@ -324,7 +324,9 @@ and Microsoft does so on a missing column or a blank `ConversionsQualified` cell
 fire: a platform that cannot report has no measurement to be zero, and a partial read says nothing
 about whether the campaign converted. Google Ads, LinkedIn and Microsoft populate it, and Meta
 does for a campaign this service created with the conversions objective or as a website leads campaign while
-`META_CONVERSIONS_METRICS_ENABLED` is on (it reads the action type of the recorded event, #550, or custom conversion, #1139); X
+`META_CONVERSIONS_METRICS_ENABLED` is on (it reads the action type of the recorded event, #550, or custom conversion, #1139),
+but only when Meta lists that action: a window with clicks and no such entry stays unmeasured, so the rule does not fire
+(lfx-self-serve#1624); X
 exposes conversions solely as per-action-type structures with no scalar to read, Meta does
 likewise for every other campaign,
 Reddit's reporting read requests a conversion field only for a campaign that recorded its event,

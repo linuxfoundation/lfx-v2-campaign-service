@@ -1829,7 +1829,7 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// CustomConversionID, #1139), so only such a campaign, and only while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
 	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
-	// would publish a false zero, which the no_conversions rule would flag.
+	// would count another action, or leave conversions unavailable and hide real ones.
 	actionType := metaConversionActionType(campaign)
 	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
 	m, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow, meta.MetricsOptions{ConversionActionType: actionType, Extended: extended})

@@ -190,8 +190,12 @@ func TestMeta_ReadMetrics_CustomConversion(t *testing.T) {
 			if m.Conversions != nil {
 				got = *m.Conversions
 			}
-			if got != tc.want || (m.ConversionsStatus == model.ConversionsReported) != (tc.want >= 0) || m.Leads != nil {
-				t.Errorf("conversions = %v %q, leads = %v; want %v and no leads", got, m.ConversionsStatus, m.Leads, tc.want)
+			wantStatus := model.ConversionsReported
+			if tc.want < 0 {
+				wantStatus = model.ConversionsUnavailable
+			}
+			if got != tc.want || m.ConversionsStatus != wantStatus || m.Leads != nil {
+				t.Errorf("conversions = %v %q, leads = %v; want %v %q and no leads", got, m.ConversionsStatus, m.Leads, tc.want, wantStatus)
 			}
 		})
 	}
