@@ -80,6 +80,11 @@ type AudienceTargeting struct {
 	// added to `geo_locations` as `geo_markets` (#1181, geo_markets.go). Gated by its own deployment
 	// flag.
 	GeoMarkets []string `json:"geoMarkets"`
+	// CustomLocations are points and the distance the ad set reaches around each (#1229,
+	// custom_locations.go), at most MaxGeoKeys, added to `geo_locations` as `custom_locations`. Refused
+	// beside Regions, Cities, Zips and GeoMarkets: whether they overlap cannot be checked. Gated by its
+	// own deployment flag.
+	CustomLocations []CustomLocation `json:"customLocations"`
 	// CityRadius is the distance around every one of Cities (#1048); nil leaves Meta's default. Refused
 	// without a city. Gated with the location options above.
 	CityRadius *CityRadius `json:"cityRadius"`
@@ -145,13 +150,13 @@ func (t *AudienceTargeting) IsZero() bool {
 		len(t.Locales) == 0 && len(t.DevicePlatforms) == 0 && len(t.Interests) == 0 &&
 		len(t.Regions) == 0 && len(t.Cities) == 0 && len(t.Behaviors) == 0 && len(t.WorkPositions) == 0 &&
 		len(t.UserOS) == 0 && len(t.Zips) == 0 && len(t.ExcludedRegions) == 0 && len(t.ExcludedCities) == 0 &&
-		t.CityRadius == nil && len(t.Narrow) == 0 && len(t.GeoMarkets) == 0)
+		t.CityRadius == nil && len(t.Narrow) == 0 && len(t.GeoMarkets) == 0 && len(t.CustomLocations) == 0)
 }
 
 // HasAudienceFields reports whether t sets any of the six fields META_AUDIENCE_TARGETING_ENABLED
 // gates — age, gender, the two custom audience lists, advantageAudience — as opposed to only the
 // later fields (locales, devicePlatforms, interests, regions, cities, behaviors, workPositions,
-// userOs, zips, excludedRegions, excludedCities, cityRadius, narrow, geoMarkets) that have their own deployment flags.
+// userOs, zips, excludedRegions, excludedCities, cityRadius, narrow, geoMarkets, customLocations) that have their own deployment flags.
 func (t *AudienceTargeting) HasAudienceFields() bool {
 	return t != nil && (t.AgeMin != nil || t.AgeMax != nil || len(t.Genders) > 0 ||
 		len(t.CustomAudiences) > 0 || len(t.ExcludedCustomAudiences) > 0 || t.AdvantageAudience != nil)
@@ -236,6 +241,12 @@ func NormalizeAudienceTargeting(t *AudienceTargeting) (*AudienceTargeting, error
 	}
 	if out.GeoMarkets, err = normalizeGeoMarkets(t.GeoMarkets); err != nil {
 		return nil, err
+	}
+	if out.CustomLocations, err = normalizeCustomLocations(t.CustomLocations); err != nil {
+		return nil, err
+	}
+	if len(out.CustomLocations) > 0 && (out.lookedUpGeo() || len(out.GeoMarkets) > 0) {
+		return nil, targetingInvalid("customLocations cannot be combined with regions, cities, zips or geoMarkets, because whether they overlap cannot be checked and Meta refuses overlapping locations")
 	}
 	if out.ExcludedRegions, err = normalizeNumericIDs("excludedRegions", "Meta region key", t.ExcludedRegions, MaxGeoKeys); err != nil {
 		return nil, err

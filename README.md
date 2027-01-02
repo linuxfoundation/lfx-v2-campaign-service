@@ -1432,6 +1432,12 @@ openssl rand -base64 32
   country or a US region, city or postal code. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_POINT_RADIUS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.targeting.customLocations` (#1229): a distance around a point.
+  The countries a circle reaches are worked out from outlines the service
+  carries, before any request. Same rules as `META_LOCALE_TARGETING_ENABLED`.
+  The chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_BEHAVIOR_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.behaviors` and
   `targeting.workPositions` (#550), detailed targeting ids sent in the ad

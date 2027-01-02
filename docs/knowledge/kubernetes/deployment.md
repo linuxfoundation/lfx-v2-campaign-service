@@ -400,6 +400,10 @@ rules as `META_LOCALE_TARGETING_ENABLED`.
 `metaConfig.targeting.geoMarkets` (US metro areas added to the targeting, confirmed with one delivery
 estimate before anything is created).
 
+`META_POINT_RADIUS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1229), for
+`metaConfig.targeting.customLocations` (a distance around a point; the countries a circle reaches are
+worked out from outlines the service carries, before any request).
+
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated
 with Meta's ad account targeting validation read before anything is created), with the same rules

@@ -1893,9 +1893,27 @@ of a city that stays and sends an added one without (`recordMetaTargeting` then 
 radius, which stands for every city), and the settings readback does not report it. The
 overlap and country checks (sanctions, DSA, special ad category countries) look at the city itself, not
 the area its radius covers, so a border city can reach into a country they would refuse; check what Meta
-does there before the flag goes on. Not built: a radius around a
-point or an address (`custom_locations`), because the lookup that proves a place's country does not
-cover them.
+does there before the flag goes on.
+
+**A radius around a point (#1229, `custom_locations.go`, `country_outlines.go`).**
+`AudienceTargeting.CustomLocations` holds up to 25 points, each with a distance of 1 to 50 miles or 1 to 80
+kilometers, sent as `geo_locations.custom_locations`. Meta documents no call that names a point's country,
+so `countriesWithin` works it out from `country_outlines.txt`: Natural Earth's public domain 1:10m country
+polygons, simplified by `country_outlines_gen.go` to within about 3 km. It returns every country the circle
+reaches, widened by `outlineMarginKm` (5 km). `normalizeCustomLocations` refuses a circle that reaches an
+ineligible or regulated country, Donetsk or Luhansk (under US sanctions of their own; the generator draws
+them a second time as `??`), an area without an ISO country code (Kosovo and a few disputed places), or
+no country, so these are a 400 before any job exists. `checkCustomLocations` refuses one that reaches a
+country targeted whole, or the EU without the DSA disclosures, and returns the countries as parents: the
+special ad category countries and the phone call ad's one-country rule use them. Points are refused beside
+regions, cities, postal codes and metro areas, since an overlap cannot be checked; whether two points overlap
+is left to Meta. A special ad category asks for the city radius minimum. Crimea is drawn as RU. Overseas parts are
+drawn as their state's (`outlineOf`): Réunion is FR, so it asks for the DSA fields, Meta is told FR for a
+special ad category there, and a point in either is refused beside the other as a whole country. Behind `META_POINT_RADIUS_ENABLED`. The
+targeting update refuses new locations on such an ad set, and the settings readback does not report them.
+Not verified live: whether a point needs a country beside it, on which Meta's pages disagree, and how Meta
+answers for several points (its reference mentions an error and recommends one ad for each). Not built:
+street addresses and excluded points.
 
 ## Instant Form list (`lead_forms.go`, #550 gap 8 picker read)
 

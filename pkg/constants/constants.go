@@ -1424,6 +1424,10 @@ const (
 	// before anything is created. Same rules as EnvMetaRegionTargetingEnabled.
 	EnvMetaGeoMarketTargetingEnabled = "META_GEO_MARKET_TARGETING_ENABLED"
 
+	// EnvMetaPointRadiusEnabled opts a deployment IN to metaConfig.targeting.customLocations (#1229), a
+	// distance around a point. Same rules as EnvMetaRegionTargetingEnabled.
+	EnvMetaPointRadiusEnabled = "META_POINT_RADIUS_ENABLED"
+
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
 	// and hours, in the ad account's time zone, sent as the ad set's adset_schedule with pacing_type
 	// day_parting; lifetime budgets only. Only the exact value "true" enables it; anything else
