@@ -131,7 +131,8 @@ const (
 	// monitor (#1183): one paged ad set read for the result each campaign is optimized for and one
 	// paged campaign-level Insights `actions` read that counts it. Only the exact value "true"
 	// enables it; anything else leaves conversions absent. Off by default: the action types have not
-	// been checked against a live account, and a wrong one would publish a false zero.
+	// been checked against a live account, and a wrong one would count another action or hide real
+	// conversions.
 	EnvMetaMonitorConversionsEnabled = "META_MONITOR_CONVERSIONS_ENABLED"
 
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
@@ -815,7 +816,8 @@ const (
 	// "true" enables it; unset or any other value keeps the read exactly as before (conversions
 	// unavailable, no `actions` requested). A read-only change, but the event-to-action-type mapping
 	// comes from Meta's reference and has not been checked against a live account, and a wrong
-	// mapping would publish a false zero. Turn it on per environment, in lfx-v2-argocd.
+	// mapping would count another action, or leave conversions unavailable and hide real ones. Turn it
+	// on per environment, in lfx-v2-argocd.
 	EnvMetaConversionsMetricsEnabled = "META_CONVERSIONS_METRICS_ENABLED"
 
 	// EnvMicrosoftAudiencesEnabled opts a deployment IN to microsoftConfig.audienceIds,

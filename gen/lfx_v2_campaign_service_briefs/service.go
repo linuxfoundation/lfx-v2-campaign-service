@@ -4765,21 +4765,21 @@ type CampaignMetrics struct {
 	// for a campaign this service created with the conversions objective or as a
 	// website leads campaign (the Insights action of its recorded conversion
 	// event, #550, or custom conversion, #1139) while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
-	// LinkedIn when no returned analytics element carried
-	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
-	// is missing or every cell is blank (no Universal Event Tracking).
-	// `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported
-	// the metric for part of the response and omitted it for the rest, so any sum
-	// would be a partial count. `no_conversions`: the window had no clicks and no
-	// conversion was reported, on any channel (a Google window with no result
-	// rows, a Microsoft report of zero-click rows, a LinkedIn window with no
-	// activity — each used to be a measured 0). A zero against zero clicks is not
-	// a conversion finding, so it carries no total and the no_conversions action
-	// item never fires on it (zero_delivery covers a campaign that delivered
-	// nothing). It does not claim conversion was impossible: a zero-click window
-	// that reports a conversion (LinkedIn counts view-through conversions) is
-	// `reported`.
+	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise,
+	// and when Meta lists no such action for a window with clicks; LinkedIn when
+	// no returned analytics element carried externalWebsiteConversions; Microsoft
+	// when the ConversionsQualified column is missing or every cell is blank (no
+	// Universal Event Tracking). `incomplete`: a conversion-capable channel
+	// (LinkedIn, Microsoft) reported the metric for part of the response and
+	// omitted it for the rest, so any sum would be a partial count.
+	// `no_conversions`: the window had no clicks and no conversion was reported,
+	// on any channel (a Google window with no result rows, a Microsoft report of
+	// zero-click rows, a LinkedIn window with no activity — each used to be a
+	// measured 0). A zero against zero clicks is not a conversion finding, so it
+	// carries no total and the no_conversions action item never fires on it
+	// (zero_delivery covers a campaign that delivered nothing). It does not claim
+	// conversion was impossible: a zero-click window that reports a conversion
+	// (LinkedIn counts view-through conversions) is `reported`.
 	ConversionsStatus string
 	// Present only when conversions_status is `reported`, like conversions itself
 	// (#175). Summed monetary value of the conversions above, over the window, in
@@ -5608,7 +5608,8 @@ type DailyPerformanceRow struct {
 	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
 	// it. Meta: the count of the campaign's recorded conversion event or custom
 	// conversion, as on get-campaign-metrics; ABSENT when neither is recorded,
-	// conversions reporting is off, or Meta's count that day is not a whole number.
+	// conversions reporting is off, Meta listed no such action that day, or Meta's
+	// count that day is not a whole number.
 	Conversions *int64
 	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
 	// not report it, and always on Meta.

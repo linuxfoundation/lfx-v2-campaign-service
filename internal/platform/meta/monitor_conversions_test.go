@@ -99,19 +99,21 @@ func TestReadAccountConversions_CountsEachCampaignsOwnResult(t *testing.T) {
 				resultAdSet("21", "2", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("41", "4", "LINK_CLICKS", `{}`),
 			resultAdSet("22", "2", "OFFSITE_CONVERSIONS", buyPixel) + "," + resultAdSet("31", "3", "LEAD_GENERATION", `{"page_id":"5"}`) + "," +
 				resultAdSet("51", "5", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("61", "6", "OFFSITE_CONVERSIONS", leadPixel) + "," +
-				resultAdSet("71", "7", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("72", "7", "APP_INSTALLS", `{"application_id":"9"}`),
+				resultAdSet("71", "7", "OFFSITE_CONVERSIONS", leadPixel) + "," + resultAdSet("72", "7", "APP_INSTALLS", `{"application_id":"9"}`) + "," +
+				resultAdSet("81", "8", "OFFSITE_CONVERSIONS", leadPixel),
 		},
 		[]string{
 			`{"campaign_id":"1","actions":[{"action_type":"link_click","value":"40"},{"action_type":"offsite_conversion.fb_pixel_lead","value":"3"}]},` +
 				`{"campaign_id":"2","actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"9"}]}`,
 			`{"campaign_id":"3","actions":[{"action_type":"onsite_conversion.lead_grouped","value":"7"}]},` +
-				`{"campaign_id":"4","actions":[{"action_type":"link_click","value":"5"}]},{"campaign_id":"5","actions":null}`,
+				`{"campaign_id":"4","actions":[{"action_type":"link_click","value":"5"}]},{"campaign_id":"5","actions":null},` +
+				`{"campaign_id":"8","actions":[{"action_type":"link_click","value":"5"}]}`,
 		})
 	got, err := c.ReadAccountConversions(context.Background(), "act_777", "2026-12-01", "2026-12-29")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2 and 7 want two results, 4 wants none, 5 has unreadable actions; 6 had no delivery.
+	// 2 and 7 want two results, 4 wants none, 5 has unreadable actions, 8 lists no such action; 6 had no delivery.
 	if want := map[string]float64{"1": 3, "3": 7, "6": 0}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

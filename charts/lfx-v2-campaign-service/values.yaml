@@ -825,9 +825,10 @@ app:
     # `actions` and reports the action type of the recorded event, or of the
     # recorded custom conversion (#1139), as conversions.
     # Read-only, but the event-to-action-type mapping has not been checked
-    # against a live account and a wrong one would publish a false zero. While
-    # off, Meta conversions stay unavailable, as before. Any value other than
-    # "true" is treated as off.
+    # against a live account and a wrong one would count another action, or
+    # leave conversions unavailable and hide real ones. While off, Meta
+    # conversions stay unavailable, as before. Any value other than "true" is
+    # treated as off.
     META_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
@@ -2488,10 +2489,10 @@ app:
     # sets (which result each campaign is optimized for) and campaign-level
     # Insights `actions` (its count). A campaign with no single countable
     # result, or a read that fails, reports no conversions. The action types
-    # have not been checked against a live account and a wrong one would publish
-    # a false zero, so set it to exactly "true" in lfx-v2-argocd only once one
-    # live monitor read matches Ads Manager. Any value other than "true" is
-    # treated as off.
+    # have not been checked against a live account and a wrong one would count
+    # another action or hide real conversions, so set it to exactly "true" in
+    # lfx-v2-argocd only once one live monitor read matches Ads Manager. Any
+    # value other than "true" is treated as off.
     META_MONITOR_CONVERSIONS_ENABLED:
       value: "false"
 

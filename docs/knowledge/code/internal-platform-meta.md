@@ -1083,8 +1083,8 @@ account's ad sets with `optimization_goal` and `promoted_object`, maps each to t
 `action_type` of its result (`adSetResultAction`: OFFSITE_CONVERSIONS and VALUE by custom conversion
 or event, LEAD_GENERATION and QUALITY_LEAD as on-Facebook leads), then counts that action in one
 campaign-level Insights read. Ad sets with a listed goal that is not a conversion (clicks, views, reach,
-engagement) do not take part. Any other goal, ad sets that want different results, or a result it cannot
-name leaves the campaign absent. A countable campaign with no Insights row
+engagement) do not take part. Any other goal, ad sets that want different results, a result it cannot
+name, or no such action in the campaign's Insights row leaves the campaign absent. A countable campaign with no Insights row
 is a measured zero, so a malformed row or a page past the cap fails the whole read. Not checked
 against a live account. Tests: `monitor_conversions_test.go`.
 
@@ -2152,8 +2152,9 @@ entry whose `action_type` is the one asked for. `ConversionActionType` maps a re
 `CustomConversionActionType` does so for a recorded custom conversion (#1139):
 `offsite_conversion.custom.<id>`, and none for a malformed stored id.
 
-The following are a measured zero: a row with no matching entry, a row with no `actions` (Meta
-omits empty lists), and no delivery (`data: []`). These fail the read as a malformed row
+A row with no matching entry, or with no `actions`, has no data: Meta lists nothing both for none and
+for an event it does not receive (lfx-self-serve#1624). An entry of `0` and no delivery (`data: []`)
+are a measured zero. These fail the read as a malformed row
 (`transportError`) and never publish a number: two entries for the type, a null or non-list
 `actions`, a null entry or one whose `action_type` is missing, null, not a string or blank (an
 entry this client cannot identify could be the conversion itself), and a value that is not a JSON
@@ -2165,7 +2166,8 @@ conversion event (`CampaignResult.ConversionEvent`, set when this service create
 the conversions objective or for website leads) or a custom conversion (`CustomConversionID`, #1139, which
 is then the only thing counted), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
-into `no_conversions` as for every channel. Any other Meta campaign stays
+into `no_conversions` as for every channel. With no data it is `no_conversions` against zero clicks
+and `unavailable` otherwise, so the `no_conversions` rule does not fire on it. Any other Meta campaign stays
 `ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.
 
 Not verified live: no Meta call was made, and the action-type mapping is from the reference.

@@ -1835,7 +1835,7 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// CustomConversionID, #1139), so only such a campaign, and only while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
 	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
-	// would publish a false zero, which the no_conversions rule would flag.
+	// would count another action, or leave conversions unavailable and hide real ones.
 	actionType := metaConversionActionType(campaign)
 	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
 	m, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow, meta.MetricsOptions{ConversionActionType: actionType, Extended: extended})
@@ -1860,10 +1860,16 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 		ResultIndicator:     m.ResultIndicator,
 		CostPerResultMicros: m.CostPerResultMicros,
 	}
-	if actionType != "" {
-		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
-		// clicks into no_conversions, as for every other channel.
+	switch {
+	case actionType == "":
+	case m.Conversions != nil:
+		// ResolvedConversionsStatus turns a zero against zero clicks into no_conversions, as for
+		// every other channel.
 		out.Conversions, out.ConversionsStatus = m.Conversions, model.ConversionsReported
+	case m.Clicks == 0:
+		out.ConversionsStatus = model.ConversionsNoConversions
+		// Otherwise Meta listed no such action against real clicks. That is no data, not a zero, so it
+		// stays unavailable and the no_conversions rule does not fire on it (lfx-self-serve#1624).
 	}
 	// Leads only where the ads carry an instant form: on any other campaign a 0 would read as a
 	// form nobody filled in.

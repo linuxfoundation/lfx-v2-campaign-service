@@ -87,7 +87,7 @@ func TestCampaignDailyPerformance_ReadsEveryPageOldestFirst(t *testing.T) {
 	}
 }
 
-// A day with no entry for the action is a measured zero; a fractional count is not reported.
+// A day with no entry for the action has no data; a fractional count is not reported.
 func TestCampaignDailyPerformance_CountsTheRequestedConversion(t *testing.T) {
 	const lead = "offsite_conversion.fb_pixel_lead"
 	action := func(v string) string {
@@ -108,8 +108,8 @@ func TestCampaignDailyPerformance_CountsTheRequestedConversion(t *testing.T) {
 	if n := got.Days[0].Conversions; n == nil || *n != 3 {
 		t.Errorf("day 1 conversions = %v, want 3", n)
 	}
-	if n := got.Days[1].Conversions; n == nil || *n != 0 {
-		t.Errorf("day 2 conversions = %v, want a measured 0", n)
+	if n := got.Days[1].Conversions; n != nil {
+		t.Errorf("day 2 conversions = %d, want none when Meta lists no such action", *n)
 	}
 	if n := got.Days[2].Conversions; n != nil {
 		t.Errorf("day 3 conversions = %d, want none for a fractional count", *n)

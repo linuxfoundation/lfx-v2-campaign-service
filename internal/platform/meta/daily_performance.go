@@ -35,7 +35,7 @@ type DailyPerformanceRow struct {
 	Clicks      int64
 	CostMicros  int64
 	// Conversions is the count of the requested action type that day; nil when none was requested,
-	// or when Meta's count is not a whole number (it can credit a fraction of a conversion).
+	// when Meta listed no such action that day, or when Meta's count is not a whole number (it can credit a fraction of a conversion).
 	Conversions *int64
 }
 
@@ -168,7 +168,9 @@ func (c *Client) CampaignDailyPerformance(ctx context.Context, campaignID, accou
 				if aerr != nil {
 					return nil, malformed("page %d row %d: %w", page, i, aerr)
 				}
-				d.Conversions = wholeCount(n)
+				if n != nil {
+					d.Conversions = wholeCount(*n)
+				}
 			}
 			out.Days = append(out.Days, d)
 		}
